@@ -1,5 +1,6 @@
 name: iOS
 
+# Runs on push to mastermachinist-v1, including before this file is on the default branch.
 on:
   push:
     branches:
