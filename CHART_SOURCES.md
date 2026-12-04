@@ -6,8 +6,8 @@ The calculated hole and the actual percent still use the formulas below. Only th
 
 ## Rules in the app
 
-- Cut taps target **75%** thread: hole = major − (% × pitch / **76.98**).
-- Form taps target **65%** thread: hole = major − (**0.0068** × % × pitch).
+- The calculated hole for a cut tap uses **75%** thread: hole = major − (% × pitch / **76.98**).
+- The calculated hole for a form tap uses **65%** thread: hole = major − (**0.0068** × % × pitch).
 - Pitch and the major diameter are in the same unit. 76.98 is the percent form of the cut-tap constant. OSG USA prints the same relation as `major − 0.01299 × % / TPI`, and `1/76.98` differs from `0.01299` only past the sixth decimal. Those formulas choose the calculated hole and the actual percent. They do not choose the shipped drill.
 - **Cutting taps** use the recommended drill OSG prints, including **0.05 mm** sizes (M2.5×0.45 is 2.05 mm, M12×1.75 is 10.2 mm). OSG's recommended drills are millimetres. Tapmatic's Drill and Tap Chart names a number, letter, or fraction drill for inch threads and prints millimetres for metric threads.
 - An inch cutting-tap row keeps Tapmatic's drill name when that drill is within **0.05 mm** of OSG's printed size. A difference of 0.05 mm or more is a disagreement, and the row uses OSG's millimetre size. A row Tapmatic does not print also uses OSG.

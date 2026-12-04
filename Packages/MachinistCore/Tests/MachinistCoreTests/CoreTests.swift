@@ -319,6 +319,9 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(ShopCopy.chartNote.contains("not cutting speeds"))
         XCTAssertTrue(ShopCopy.chartFootnote.contains("OSG"))
         XCTAssertTrue(ShopCopy.chartFormFootnote.contains("6HX"))
+        XCTAssertFalse(ShopCopy.chartNote.contains("target 65%"))
+        XCTAssertFalse(ShopCopy.chartFootnote.contains("75% thread target"))
+        XCTAssertFalse(ShopCopy.chartFormFootnote.contains("target 65%"))
     }
 
     func testTieBreakPicksTheLargerDrill() {
@@ -413,6 +416,34 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fromCSV.chart.overrides.first?.drillInches ?? 0, 0.201, accuracy: 1e-9)
         XCTAssertEqual(fromCSV.chart.customRows.first?.designation, "1-14 UNS")
         XCTAssertEqual(fromCSV.customMaterials.first?.name, "MIC-6")
+        XCTAssertEqual(fromCSV.defaultUnit, .inch)
+    }
+
+    func testExcelCSVKeepsUnitPrecisionAndLineEndings() throws {
+        let toolID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+        let materialID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+        var tool = ToolSnapshot(id: toolID, kind: .endMill, name: "Excel end mill")
+        tool.diameterInches = 0.0123456789
+        tool.fluteCount = 4
+        tool.materials = [MaterialSnapshot(
+            id: materialID,
+            name: "6061",
+            surfaceFeetPerMinute: 800,
+            chipInches: 0.0123456789,
+            notes: "ran fine",
+            sortIndex: 0
+        )]
+        let original = LibrarySnapshot(defaultUnit: .metric, tools: [tool])
+        var csv = BackupCodec.encodeCSV(original)
+        XCTAssertTrue(csv.contains("default_unit"))
+        XCTAssertTrue(csv.contains("metric"))
+        csv = "\u{feff}" + csv.replacingOccurrences(of: "\n", with: "\r\n")
+        let decoded = try BackupCodec.decode(data: Data(csv.utf8))
+        XCTAssertEqual(decoded.defaultUnit, .metric)
+        XCTAssertEqual(decoded.tools[0].diameterInches, 0.0123456789)
+        XCTAssertEqual(decoded.tools[0].materials[0].chipInches, 0.0123456789)
+        XCTAssertEqual(decoded.tools[0].materials[0].notes, "ran fine")
+        XCTAssertEqual(decoded.tools[0].name, "Excel end mill")
     }
 
     func testMergeAndReplace() {
@@ -437,10 +468,10 @@ final class CoreTests: XCTestCase {
         )
         let merged = LibraryMerge.apply(existing: existing, incoming: incoming, mode: .merge)
         XCTAssertEqual(merged.defaultUnit, .inch)
-        XCTAssertEqual(merged.tools.map(\.name).sorted(), ["Added", "Kept", "New"])
-        XCTAssertEqual(merged.tools.first { $0.id == shared }?.materials.first?.name, "304 stainless")
+        XCTAssertEqual(merged.tools.map(\.name).sorted(), ["Added", "Kept", "Old"])
+        XCTAssertEqual(merged.tools.first { $0.id == shared }?.materials.first?.name, "4140 steel")
         XCTAssertEqual(Set(merged.chart.hiddenIDs), Set(["a", "b"]))
-        XCTAssertEqual(merged.chart.overrides.first { $0.id == "a" }?.note, "new")
+        XCTAssertEqual(merged.chart.overrides.first { $0.id == "a" }?.note, "old")
         XCTAssertEqual(merged.chart.customRows.count, 1)
 
         let replaced = LibraryMerge.apply(existing: existing, incoming: incoming, mode: .replace)
@@ -474,6 +505,9 @@ final class CoreTests: XCTestCase {
         tool.materials = [MaterialSnapshot(id: UUID(), name: "4140 steel", notes: "watch the chips")]
         XCTAssertTrue(LibraryText.matches(tool, query: "4140"))
         XCTAssertTrue(LibraryText.matches(tool, query: "1/4-20"))
+        let metricThread = ToolSnapshot(id: UUID(), kind: .tap, name: "M12 × 1.75")
+        XCTAssertTrue(LibraryText.matches(metricThread, query: "m12x1.75"))
+        XCTAssertTrue(LibraryText.matches(metricThread, query: "m12*1.75"))
         XCTAssertFalse(LibraryText.matches(tool, query: "titanium"))
         XCTAssertEqual(LibraryText.subtitle(for: tool), "Cut & form · 1 material")
         let copy = LibraryText.duplicate(tool, newToolID: UUID(), newMaterialIDs: [UUID()], now: "now")!
@@ -500,12 +534,20 @@ final class CoreTests: XCTestCase {
     }
 
     func testParseDecimals() {
-        XCTAssertEqual(ShopFormat.parseDecimal("0.004"), 0.004)
-        XCTAssertEqual(ShopFormat.parseDecimal("6,112"), 6112)
-        XCTAssertEqual(ShopFormat.parseDecimal("0,004"), 0.004)
-        XCTAssertEqual(ShopFormat.parseDecimal(".25"), 0.25)
-        XCTAssertEqual(ShopFormat.parseDecimal("97.79"), 97.79)
-        XCTAssertNil(ShopFormat.parseDecimal("  "))
+        let us = Locale(identifier: "en_US")
+        let de = Locale(identifier: "de_DE")
+        XCTAssertEqual(ShopFormat.parseDecimal("0.004", locale: us), 0.004)
+        XCTAssertEqual(ShopFormat.parseDecimal("6,112", locale: us), 6112)
+        XCTAssertEqual(ShopFormat.parseDecimal("1,250", locale: us), 1250)
+        XCTAssertEqual(ShopFormat.parseDecimal("1,250.5", locale: us), 1250.5)
+        XCTAssertEqual(ShopFormat.parseDecimal("1,250", locale: de), 1.25)
+        XCTAssertEqual(ShopFormat.parseDecimal("0,004", locale: de), 0.004)
+        XCTAssertEqual(ShopFormat.parseDecimal("12,700", locale: de), 12.7)
+        XCTAssertEqual(ShopFormat.parseDecimal("1.250,5", locale: de), 1250.5)
+        XCTAssertEqual(ShopFormat.parseDecimal("6.112", locale: de), 6112)
+        XCTAssertEqual(ShopFormat.parseDecimal(".25", locale: us), 0.25)
+        XCTAssertEqual(ShopFormat.parseDecimal("97.79", locale: us), 97.79)
+        XCTAssertNil(ShopFormat.parseDecimal("  ", locale: us))
     }
 }
 

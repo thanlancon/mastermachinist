@@ -256,8 +256,7 @@ public enum LibraryMerge {
     ) -> [CustomMaterialSnapshot] {
         var result = existing
         for item in incoming {
-            if let index = result.firstIndex(where: { $0.id == item.id }) {
-                result[index] = item
+            if result.contains(where: { $0.id == item.id }) {
                 continue
             }
             let key = (item.group + "|" + item.name).lowercased()
@@ -272,11 +271,10 @@ public enum LibraryMerge {
     static func mergeTools(_ existing: [ToolSnapshot], _ incoming: [ToolSnapshot]) -> [ToolSnapshot] {
         var result = existing
         for tool in incoming {
-            if let index = result.firstIndex(where: { $0.id == tool.id }) {
-                result[index] = tool
-            } else {
-                result.append(tool)
+            if result.contains(where: { $0.id == tool.id }) {
+                continue
             }
+            result.append(tool)
         }
         return result
     }
@@ -287,20 +285,12 @@ public enum LibraryMerge {
             hidden.append(id)
         }
         var overrides = existing.overrides
-        for override in incoming.overrides {
-            if let index = overrides.firstIndex(where: { $0.id == override.id }) {
-                overrides[index] = override
-            } else {
-                overrides.append(override)
-            }
+        for override in incoming.overrides where !overrides.contains(where: { $0.id == override.id }) {
+            overrides.append(override)
         }
         var custom = existing.customRows
-        for row in incoming.customRows {
-            if let index = custom.firstIndex(where: { $0.id == row.id }) {
-                custom[index] = row
-            } else {
-                custom.append(row)
-            }
+        for row in incoming.customRows where !custom.contains(where: { $0.id == row.id }) {
+            custom.append(row)
         }
         return ChartSnapshot(hiddenIDs: hidden, overrides: overrides, customRows: custom)
     }
@@ -344,9 +334,10 @@ public enum LibraryText {
         return blob.contains(normalize(trimmed))
     }
 
-    static func normalize(_ text: String) -> String {
+    public static func normalize(_ text: String) -> String {
         text.lowercased()
             .replacingOccurrences(of: "×", with: "x")
+            .replacingOccurrences(of: "*", with: "x")
             .replacingOccurrences(of: " ", with: "")
     }
 
@@ -472,12 +463,16 @@ public enum BackupCodec {
         "created_at", "updated_at",
         "chart_series", "chart_style", "chart_designation", "chart_major_in", "chart_pitch_in",
         "chart_target_percent", "chart_drill_in", "chart_hidden", "chart_note", "chart_custom",
-        "chart_drill_set",
+        "chart_drill_set", "default_unit",
     ]
 
     public static func encodeCSV(_ snapshot: LibrarySnapshot) -> String {
         var lines = ["# MasterMachinist CSV version 1. Lengths are inches. Surface speed is ft/min. Chip is inches per tooth, or inches per revolution for drills."]
         lines.append(csvHeaders.joined(separator: ","))
+        var library = blankRow()
+        library["record_type"] = "library"
+        library["default_unit"] = snapshot.defaultUnit.rawValue
+        lines.append(emit(library))
         for material in snapshot.customMaterials {
             var row = blankRow()
             row["record_type"] = "material"
@@ -542,7 +537,7 @@ public enum BackupCodec {
     }
 
     public static func decodeCSV(_ text: String) throws -> LibrarySnapshot {
-        let table = try CSVTable.parse(text)
+        let table = try CSVTable.parse(strippingBOM(text))
         guard table.headers.contains("record_type"), table.headers.contains("id") else {
             throw BackupError.invalidDocument("The CSV is missing the MasterMachinist header.")
         }
@@ -552,9 +547,16 @@ public enum BackupCodec {
         var hidden: [String] = []
         var overrides: [ChartOverride] = []
         var customRows: [CustomChartRow] = []
+        var defaultUnit: UnitSystem = .inch
 
         for row in table.rows {
             let type = row["record_type", default: ""].trimmingCharacters(in: .whitespaces)
+            if type == "library" {
+                if let unit = UnitSystem(rawValue: row["default_unit", default: ""]) {
+                    defaultUnit = unit
+                }
+                continue
+            }
             if type == "material" {
                 guard let id = UUID(uuidString: row["id", default: ""]) else {
                     throw BackupError.invalidDocument("A material row has an invalid id.")
@@ -656,10 +658,15 @@ public enum BackupCodec {
         }
         let ordered = toolOrder.compactMap { tools[$0] }
         return LibrarySnapshot(
+            defaultUnit: defaultUnit,
             customMaterials: materials,
             tools: ordered,
             chart: ChartSnapshot(hiddenIDs: hidden, overrides: overrides, customRows: customRows)
         )
+    }
+
+    static func strippingBOM(_ text: String) -> String {
+        text.hasPrefix("\u{feff}") ? String(text.dropFirst()) : text
     }
 
     static func toolRow(_ tool: ToolSnapshot) -> [String: String] {
@@ -712,18 +719,31 @@ public enum BackupCodec {
 
     static func number(_ value: Double) -> String {
         guard value.isFinite else { return "" }
-        return ShopFormat.trimmed(value, maxDigits: 8, minDigits: 0)
+        let posix = Locale(identifier: "en_US_POSIX")
+        for digits in 0...17 {
+            let text = String(format: "%.\(digits)f", locale: posix, value)
+            guard let parsed = Double(text), parsed == value else { continue }
+            guard text.contains(".") else { return text }
+            var trimmed = text
+            while trimmed.last == "0" { trimmed.removeLast() }
+            if trimmed.last == "." { trimmed.removeLast() }
+            return trimmed.isEmpty ? "0" : trimmed
+        }
+        return String(format: "%.17g", locale: posix, value)
     }
 
     static func double(_ text: String) -> Double {
-        ShopFormat.parseDecimal(text) ?? 0
+        ShopFormat.parseDecimal(text, locale: csvLocale) ?? 0
     }
 
     static func optionalDouble(_ text: String) -> Double? {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         if trimmed.isEmpty { return nil }
-        return ShopFormat.parseDecimal(trimmed)
+        return ShopFormat.parseDecimal(trimmed, locale: csvLocale)
     }
+
+    /// Exported numbers always use a dot decimal, independent of the phone's region.
+    static let csvLocale = Locale(identifier: "en_US_POSIX")
 }
 
 enum CSVTable {
@@ -741,7 +761,11 @@ enum CSVTable {
         guard let header = content.first else {
             throw BackupError.invalidDocument("The CSV has no header.")
         }
-        let headers = header.map { $0.trimmingCharacters(in: .whitespaces) }
+        let headers = header.map { field -> String in
+            var name = field.trimmingCharacters(in: .whitespacesAndNewlines)
+            if name.hasPrefix("\u{feff}") { name.removeFirst() }
+            return name
+        }
         let rows = content.dropFirst().map { record -> [String: String] in
             var dict: [String: String] = [:]
             for (index, name) in headers.enumerated() where index < record.count {
@@ -795,7 +819,7 @@ enum CSVTable {
                 index += 1
                 continue
             }
-            if character == "\n" || character == "\r" {
+            if character == "\n" || character == "\r" || character == "\r\n" {
                 if character == "\r", index + 1 < chars.count, chars[index + 1] == "\n" {
                     index += 1
                 }

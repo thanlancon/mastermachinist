@@ -277,25 +277,20 @@ public enum CuttingMath {
 }
 
 public enum ShopFormat {
-    public static func parseDecimal(_ text: String) -> Double? {
+    /// `locale` chooses the decimal mark. In `de_DE`, `1,250` is 1.25. In `en_US`, it is 1,250.
+    public static func parseDecimal(_ text: String, locale: Locale = .current) -> Double? {
         var raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if raw.isEmpty { return nil }
         raw = raw.replacingOccurrences(of: " ", with: "")
-        if raw.contains(","), raw.contains(".") {
-            if let comma = raw.lastIndex(of: ","), let dot = raw.lastIndex(of: ".") {
-                if comma > dot {
-                    raw = raw.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".")
-                } else {
-                    raw = raw.replacingOccurrences(of: ",", with: "")
-                }
-            }
-        } else if raw.contains(",") {
-            let parts = raw.split(separator: ",", omittingEmptySubsequences: false)
-            if parts.count == 2, parts[0] == "0" || parts[0].isEmpty || (parts[1].count != 3) {
-                raw = raw.replacingOccurrences(of: ",", with: ".")
-            } else {
-                raw = raw.replacingOccurrences(of: ",", with: "")
-            }
+        raw = raw.replacingOccurrences(of: "\u{00a0}", with: "")
+        raw = raw.replacingOccurrences(of: "\u{202f}", with: "")
+        let decimal = locale.decimalSeparator ?? "."
+        let grouping = locale.groupingSeparator ?? ""
+        if !grouping.isEmpty, grouping != decimal {
+            raw = raw.replacingOccurrences(of: grouping, with: "")
+        }
+        if decimal != "." {
+            raw = raw.replacingOccurrences(of: decimal, with: ".")
         }
         return Double(raw)
     }
@@ -406,9 +401,9 @@ public enum ShopFormat {
 
 public enum ShopCopy {
     public static let disclaimer = "Speeds, feeds, and tap drill sizes are entered by you or calculated from what you entered. They are not recommendations."
-    public static let chartNote = "Cut taps target 75% thread: hole = major − (% × pitch / 76.98). Form taps target 65% thread: hole = major − (0.0068 × % × pitch). The drill is the size printed on the OSG and Tapmatic tap drill charts. Where those charts disagree, the row uses OSG. A forming tap uses a 0.05 mm drill inside OSG's published 6HX range, because Tapmatic's chart does not list forming taps. Actual percent is for that drill and often differs from the target. These are hole sizes, not cutting speeds. Edit or hide a row, or add your own."
-    public static let chartFootnote = "Cut taps, 75% thread target. The drill follows the OSG and Tapmatic charts, and OSG when they differ. Actual percent may differ. Edit or hide a row, or add your own."
-    public static let chartFormFootnote = "Form taps target 65% thread and use a larger pre-hole. The drill is a 0.05 mm size inside OSG's 6HX range. Actual percent is for that drill. Edit or hide a row, or add your own."
+    public static let chartNote = "The drill on each shipped row is the size printed on the OSG and Tapmatic charts. Actual percent is computed from that drill: hole = major − (% × pitch / 76.98) for a cut tap, and hole = major − (0.0068 × % × pitch) for a form tap. Where the charts disagree, the row uses OSG. A forming tap uses a 0.05 mm drill inside OSG's published 6HX range, because Tapmatic's chart does not list forming taps. These are hole sizes, not cutting speeds. Edit or hide a row, or add your own."
+    public static let chartFootnote = "Cut taps. The drill follows the OSG and Tapmatic charts, and OSG when they differ. Actual percent is for that drill. Edit or hide a row, or add your own."
+    public static let chartFormFootnote = "Form taps use a larger pre-hole than cut taps. The drill is a 0.05 mm size inside OSG's 6HX range. Actual percent is for that drill. Edit or hide a row, or add your own."
     public static let backupHint = "These numbers stay on this iPhone. Export a backup from Settings."
     public static let noRecommendedSpeeds = "MasterMachinist does not ship recommended cutting speeds."
 }
