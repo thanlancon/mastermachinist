@@ -208,7 +208,7 @@ final class CoreTests: XCTestCase {
             rows.first { $0.designation == designation }!
         }
         let expected: [(String, String, String, String)] = [
-            ("#4-40 UNC", "0.0876", "2.35 mm", "60.0%"),
+            ("#4-40 UNC", "0.0876", "#43", "70.8%"),
             ("#6-32 UNC", "0.1076", "#36", "77.6%"),
             ("#8-32 UNC", "0.1336", "#29", "69.0%"),
             ("#10-24 UNC", "0.1494", "#25", "74.8%"),
@@ -218,7 +218,7 @@ final class CoreTests: XCTestCase {
             ("7/16-14 UNC", "0.3679", "U", "74.9%"),
             ("1/2-13 UNC", "0.4251", "27/64", "78.2%"),
             ("5/8-11 UNC", "0.5364", "17/32", "79.4%"),
-            ("3/4-10 UNC", "0.6526", "16.5 mm", "77.3%"),
+            ("3/4-10 UNC", "0.6526", "21/32", "72.2%"),
         ]
         for item in expected {
             let found = row(item.0)
@@ -305,11 +305,12 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(rows["mf-cut-M12x1.25"]?.drill.name, "10.75 mm")
         XCTAssertEqual(rows["mf-cut-M6x0.75"]?.drill.name, "5.25 mm")
 
-        XCTAssertEqual(rows["unc-cut-4-40"]?.drill.name, "2.35 mm")
-        XCTAssertEqual(ShopFormat.percent(rows["unc-cut-4-40"]?.actualPercent), "60.0%")
-        XCTAssertEqual(rows["unf-cut-4-48"]?.drill.name, "2.4 mm")
-        XCTAssertEqual(rows["unc-form-1_4-20"]?.drill.name, "5.7 mm")
-        XCTAssertEqual(ShopFormat.percent(rows["unc-form-1_4-20"]?.actualPercent), "75.3%")
+        XCTAssertEqual(rows["unc-cut-4-40"]?.drill.name, "#43")
+        XCTAssertEqual(ShopFormat.percent(rows["unc-cut-4-40"]?.actualPercent), "70.8%")
+        XCTAssertEqual(rows["unf-cut-4-48"]?.drill.name, "#42")
+        XCTAssertEqual(ShopFormat.percent(rows["unf-cut-4-48"]?.actualPercent), "68.4%")
+        XCTAssertEqual(rows["unc-form-1_4-20"]?.drill.name, "#1")
+        XCTAssertEqual(ShopFormat.percent(rows["unc-form-1_4-20"]?.actualPercent), "64.7%")
         XCTAssertEqual(rows["unf-form-1_2-20"]?.drill.name, "12.1 mm")
         XCTAssertEqual(ShopFormat.percent(rows["unf-form-1_2-20"]?.actualPercent), "69.5%")
         XCTAssertEqual(rows["mc-form-M6x1"]?.drill.name, "5.55 mm")
@@ -322,6 +323,84 @@ final class CoreTests: XCTestCase {
         XCTAssertFalse(ShopCopy.chartNote.contains("target 65%"))
         XCTAssertFalse(ShopCopy.chartFootnote.contains("75% thread target"))
         XCTAssertFalse(ShopCopy.chartFormFootnote.contains("target 65%"))
+    }
+
+    func testInchRowsUseUSNumberLetterAndFractionDrills() {
+        let rows = TapChart.shippedRows()
+        let inch = rows.filter { $0.family == .inch }
+        XCTAssertEqual(inch.count, 72)
+        // Form rows where no US drill leaves a 55-75% thread keep a metric stock drill.
+        let metricFallback: Set<String> = [
+            "unc-form-5_8-11", "unf-form-3-56", "unf-form-1_2-20", "unf-form-9_16-18", "unf-form-5_8-18",
+        ]
+        XCTAssertEqual(Set(inch.map(\.id)).intersection(metricFallback).count, metricFallback.count)
+        for row in inch {
+            if metricFallback.contains(row.id) {
+                XCTAssertTrue(row.drill.name.hasSuffix(" mm"), row.id)
+                let stock = DrillCatalog.nearest(toInches: row.drill.inches, family: .metric)
+                XCTAssertEqual(stock.name, row.drill.name, row.id)
+                continue
+            }
+            XCTAssertFalse(row.drill.name.hasSuffix(" mm"), row.id)
+            let stock = DrillCatalog.nearest(toInches: row.drill.inches, family: .inch)
+            XCTAssertEqual(stock.name, row.drill.name, row.id)
+            XCTAssertEqual(stock.inches, row.drill.inches, accuracy: 1e-9, row.id)
+        }
+        let metric = rows.filter { $0.family == .metric }
+        XCTAssertEqual(metric.count, 56)
+        XCTAssertTrue(metric.allSatisfy { $0.drill.name.hasSuffix(" mm") })
+
+        let cut = Dictionary(uniqueKeysWithValues: rows.filter { $0.style == .cut }.map { ($0.designation, $0) })
+        let sanity: [(String, String, String)] = [
+            ("1/4-20 UNC", "#7", "75.4%"),
+            ("#2-56 UNC", "#50", "69.0%"),
+            ("#4-40 UNC", "#43", "70.8%"),
+            ("#5-40 UNC", "#38", "72.4%"),
+        ]
+        for item in sanity {
+            XCTAssertEqual(cut[item.0]?.drill.name, item.1, item.0)
+            XCTAssertEqual(ShopFormat.percent(cut[item.0]?.actualPercent), item.2, item.0)
+        }
+    }
+
+    func testOSGUSAPrintedFormTapHoles() {
+        let osg: [(String, Double)] = [
+            ("#2-56 UNC", 0.0781), ("#3-48 UNC", 0.0898), ("#4-40 UNC", 0.1010),
+            ("#5-40 UNC", 0.1140), ("#6-32 UNC", 0.1243), ("#8-32 UNC", 0.1503),
+            ("#10-24 UNC", 0.1716), ("#12-24 UNC", 0.1976), ("1/4-20 UNC", 0.2279),
+            ("5/16-18 UNC", 0.2879), ("3/8-16 UNC", 0.3474), ("7/16-14 UNC", 0.4059),
+            ("1/2-13 UNC", 0.4660), ("9/16-12 UNC", 0.5257), ("5/8-11 UNC", 0.5848),
+            ("3/4-10 UNC", 0.7058), ("7/8-9 UNC", 0.8259), ("1-8 UNC", 0.9448),
+            ("#2-64 UNF", 0.0791), ("#3-56 UNF", 0.0911), ("#4-48 UNF", 0.1028),
+            ("#5-44 UNF", 0.1150), ("#6-40 UNF", 0.1270), ("#8-36 UNF", 0.1518),
+            ("#10-32 UNF", 0.1762), ("#12-28 UNF", 0.2002), ("1/4-28 UNF", 0.2342),
+            ("5/16-24 UNF", 0.2941), ("3/8-24 UNF", 0.3566), ("7/16-20 UNF", 0.4154),
+            ("1/2-20 UNF", 0.4779), ("9/16-18 UNF", 0.5379), ("5/8-18 UNF", 0.6004),
+            ("3/4-16 UNF", 0.7224), ("7/8-14 UNF", 0.8434), ("1-12 UNF", 0.9632),
+        ]
+        let rows = TapChart.shippedRows().filter { $0.style == .form }
+        for item in osg {
+            let row = rows.first { $0.designation == item.0 }!
+            XCTAssertEqual(row.calculatedHoleInches, item.1, accuracy: 0.00015, item.0)
+            // Every shipped inch form drill leaves a usable 55-75% thread.
+            XCTAssertGreaterThanOrEqual(row.actualPercent, 55 - 1e-9, item.0)
+            XCTAssertLessThanOrEqual(row.actualPercent, 75 + 1e-9, item.0)
+        }
+        let expected: [(String, String, String)] = [
+            ("#12-24 UNC", "#9", "70.6%"), ("3/8-16 UNC", "11/32", "73.5%"),
+            ("7/16-14 UNC", "Y", "69.0%"), ("#12-28 UNF", "#8", "70.0%"),
+            ("5/8-11 UNC", "14.9 mm", "62.1%"), ("#3-56 UNF", "2.3 mm", "69.6%"),
+            ("1/2-20 UNF", "12.1 mm", "69.5%"), ("9/16-18 UNF", "13.7 mm", "61.2%"),
+            ("5/8-18 UNF", "15.3 mm", "59.9%"),
+        ]
+        for item in expected {
+            let row = rows.first { $0.designation == item.0 }!
+            XCTAssertEqual(row.drill.name, item.1, item.0)
+            XCTAssertEqual(ShopFormat.percent(row.actualPercent), item.2, item.0)
+        }
+        let quarter = rows.first { $0.designation == "1/4-20 UNC" }!
+        XCTAssertEqual(quarter.drill.name, "#1")
+        XCTAssertEqual(ShopFormat.percent(quarter.actualPercent), "64.7%")
     }
 
     func testTieBreakPicksTheLargerDrill() {
@@ -594,13 +673,13 @@ final class CoreTests: XCTestCase {
             targetPercent: 75,
             family: .inch
         )
-        XCTAssertEqual(seeded?.name, "1.85 mm")
+        XCTAssertEqual(seeded?.name, "#50")
         let percent = seeded?.percent ?? 0
         let shownPercent = ShopFormat.trimmed(percent, maxDigits: 1, minDigits: 1, locale: us)
-        XCTAssertEqual(shownPercent, "56.8")
+        XCTAssertEqual(shownPercent, "69.0")
         XCTAssertNil(NumberEntry.editedValue(text: shownPercent, displayed: shownPercent, locale: us))
-        XCTAssertEqual(seeded?.name, "1.85 mm")
-        XCTAssertEqual(ShopFormat.percent(percent), "56.8%")
+        XCTAssertEqual(seeded?.name, "#50")
+        XCTAssertEqual(ShopFormat.percent(percent), "69.0%")
         let roundedPercent = ShopFormat.parseDecimal(shownPercent, locale: us) ?? 0
         XCTAssertGreaterThan(abs(roundedPercent - percent), 0.0000001)
         let swapped = TapChart.seededDrill(
@@ -611,8 +690,8 @@ final class CoreTests: XCTestCase {
             family: .inch,
             preferChart: false
         )
-        XCTAssertEqual(swapped?.name, "#49")
-        XCTAssertEqual(ShopFormat.percent(swapped?.percent), "56.0%")
+        XCTAssertEqual(swapped?.name, "#50")
+        XCTAssertEqual(ShopFormat.percent(swapped?.percent), "69.0%")
 
         let smm = UnitConversion.metersPerMinute(surfaceFeetPerMinute: 800)
         let shownSpeed = ShopFormat.trimmed(smm, maxDigits: 1, minDigits: 1, locale: us)
