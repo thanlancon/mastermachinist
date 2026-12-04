@@ -99,8 +99,9 @@ final class SmokeUITests: XCTestCase {
 
     private func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
-        element.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
-        element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
+        element.tap()
+        element.typeText(String(repeating: XCUIKeyboardKey.rightArrow.rawValue, count: 8))
+        element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
         element.typeText(text)
     }
 
