@@ -45,12 +45,18 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["48.90"].waitForExistence(timeout: 5))
         capture("05-end-mill-saved", app: app)
 
-        app.buttons["Metric"].tap()
+        let units = app.segmentedControls["Units"]
+        XCTAssertTrue(units.waitForExistence(timeout: 5))
+        units.buttons["Metric"].tap()
         app.buttons["Edit"].tap()
         let saveEdited = app.buttons["save-tool"]
         XCTAssertTrue(saveEdited.waitForExistence(timeout: 5))
+        XCTAssertTrue(saveEdited.isEnabled, "Save stayed disabled while editing the metric tool.")
         saveEdited.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'mm'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["End Mill"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Edit tool"].exists)
+        XCTAssertTrue(units.buttons["Metric"].isSelected, "Edit and save dropped the metric unit override.")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '12.7 mm'")).firstMatch.waitForExistence(timeout: 5))
         capture("05b-metric-kept", app: app)
 
         app.navigationBars.buttons["MasterMachinist"].tap()
@@ -89,7 +95,9 @@ final class SmokeUITests: XCTestCase {
 
         app.terminate()
         app.launch()
-        app.buttons["All"].tap()
+        let filter = app.segmentedControls["library-filter"]
+        XCTAssertTrue(filter.waitForExistence(timeout: 5))
+        filter.buttons["All"].tap()
         XCTAssertTrue(app.staticTexts["Half inch EM"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Quarter twenty"].waitForExistence(timeout: 5))
         capture("09-relaunch", app: app)
