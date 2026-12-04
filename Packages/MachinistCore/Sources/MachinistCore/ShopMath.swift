@@ -406,8 +406,8 @@ public enum ShopFormat {
 
 public enum ShopCopy {
     public static let disclaimer = "Speeds, feeds, and tap drill sizes are entered by you or calculated from what you entered. They are not recommendations."
-    public static let chartNote = "Cut taps target 75% thread: hole = major − (% × pitch / 76.98). Form taps target 65% thread: hole = major − (0.0068 × % × pitch). The drill is the nearest standard size — number, letter, or 1/64 in fraction for inch threads, and 0.1 mm for metric threads. A tie goes to the larger drill. Actual percent is for that drill and often differs from the target. These are hole sizes, not cutting speeds. Edit or hide a row, or add your own."
-    public static let chartFootnote = "Cut taps, 75% thread target. The drill is the nearest standard size; actual percent may differ. Form taps target 65% and need a larger pre-hole. Edit or hide a row, or add your own."
+    public static let chartNote = "Cut taps target 75% thread: hole = major − (% × pitch / 76.98). Form taps target 65% thread: hole = major − (0.0068 × % × pitch). The drill follows the OSG and Tapmatic published charts. Where those charts disagree, the row uses OSG. Actual percent is for that drill and often differs from the target. These are hole sizes, not cutting speeds. Edit or hide a row, or add your own."
+    public static let chartFootnote = "Cut taps, 75% thread target. The drill follows the OSG and Tapmatic published charts. Actual percent may differ. Form taps target 65% and need a larger pre-hole. Edit or hide a row, or add your own."
     public static let backupHint = "These numbers stay on this iPhone. Export a backup from Settings."
     public static let noRecommendedSpeeds = "MasterMachinist does not ship recommended cutting speeds."
 }

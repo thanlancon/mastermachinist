@@ -98,7 +98,7 @@ struct ChartScreen: View {
 
                 List {
                     Section {
-                        Text(style == .cut ? ShopCopy.chartFootnote : "Form taps target 65% thread and use a larger pre-hole than cut taps. The drill is the nearest standard size. Actual percent is for that drill.")
+                        Text(style == .cut ? ShopCopy.chartFootnote : "Form taps target 65% thread and use a larger pre-hole than cut taps. The drill follows the OSG and Tapmatic published charts. Actual percent is for that drill.")
                             .font(.footnote)
                             .foregroundStyle(Theme.secondary)
                         DisclosureGroup("How the numbers are calculated") {

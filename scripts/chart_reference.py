@@ -6,9 +6,11 @@ second implementation of the same rules, and against published drill sizes.
 
 Cut hole = major - (percent * pitch / 76.98)
 Form hole = major - (0.0068 * percent * pitch)
-Inch threads: nearest number, letter, or 1/64-inch drill.
-Metric threads: nearest 0.1 mm drill.
-A distance tie goes to the larger drill.
+The calculated hole still uses those formulas. The shipped drill is the size
+OSG prints. Where Tapmatic prints a different drill, OSG wins.
+Form rows use the midpoint of OSG's 6HX window, rounded to 0.01 mm, because
+OSG prints a range and Tapmatic does not print a per-size forming drill.
+A row neither chart prints uses the 65% formula hole rounded to 0.01 mm.
 """
 
 from __future__ import annotations
@@ -217,6 +219,86 @@ FORM_REFERENCES = {
 }
 
 
+def mm_name(mm: float) -> str:
+    text = f"{mm:.2f}".rstrip("0").rstrip(".")
+    return f"{text} mm"
+
+
+def round_hundredth(mm: float) -> float:
+    return math.floor(mm * 100 + 0.5 + 1e-9) / 100
+
+
+def range_midpoint_mm(low: float, high: float) -> float:
+    low_cents = int(round(low * 100))
+    high_cents = int(round(high * 100))
+    total = low_cents + high_cents
+    return ((total + 1) // 2) / 100
+
+
+# OSG Europe "Guide to tap drill sizes", cutting taps. Millimetres.
+# UNC/UNF: CUTTING TAPS-UNC.pdf and CUTTING TAPS-UNF.pdf.
+# Metric coarse: OSG Europe pilot-hole poster, 2020, column M.
+# Metric fine: CUTTING TAPS-METRIC FINE_1.pdf.
+OSG_CUT_MM = {
+    "#2-56 UNC": 1.85, "#3-48 UNC": 2, "#4-40 UNC": 2.35, "#5-40 UNC": 2.65,
+    "#6-32 UNC": 2.7, "#8-32 UNC": 3.5, "#10-24 UNC": 3.8, "#12-24 UNC": 4.5,
+    "1/4-20 UNC": 5.1, "5/16-18 UNC": 6.5, "3/8-16 UNC": 7.9, "7/16-14 UNC": 9.3,
+    "1/2-13 UNC": 10.7, "9/16-12 UNC": 12.3, "5/8-11 UNC": 13.5, "3/4-10 UNC": 16.5,
+    "7/8-9 UNC": 19.3, "1-8 UNC": 22.25,
+    "#2-64 UNF": 1.85, "#3-56 UNF": 2.15, "#4-48 UNF": 2.4, "#5-44 UNF": 2.7,
+    "#6-40 UNF": 2.95, "#8-36 UNF": 3.5, "#10-32 UNF": 4.1, "#12-28 UNF": 4.6,
+    "1/4-28 UNF": 5.5, "5/16-24 UNF": 6.9, "3/8-24 UNF": 8.5, "7/16-20 UNF": 9.9,
+    "1/2-20 UNF": 11.5, "9/16-18 UNF": 12.9, "5/8-18 UNF": 14.5, "3/4-16 UNF": 17.5,
+    "7/8-14 UNF": 20.4, "1-12 UNF": 23.25,
+    "M2 × 0.4": 1.6, "M2.5 × 0.45": 2.05, "M3 × 0.5": 2.5, "M3.5 × 0.6": 2.9,
+    "M4 × 0.7": 3.3, "M5 × 0.8": 4.2, "M6 × 1": 5, "M8 × 1.25": 6.8,
+    "M10 × 1.5": 8.5, "M12 × 1.75": 10.2, "M14 × 2": 12, "M16 × 2": 14,
+    "M18 × 2.5": 15.5, "M20 × 2.5": 17.5, "M22 × 2.5": 19.5, "M24 × 3": 21,
+    "M6 × 0.75": 5.25, "M8 × 1": 7, "M10 × 1.25": 8.75, "M10 × 1": 9,
+    "M12 × 1.5": 10.5, "M12 × 1.25": 10.75, "M14 × 1.5": 12.5, "M16 × 1.5": 14.5,
+    "M18 × 1.5": 16.5, "M20 × 1.5": 18.5, "M22 × 1.5": 20.5, "M24 × 2": 22,
+}
+
+# OSG Europe forming-tap 6HX windows, millimetres.
+# Coarse metric and the small sizes: FORMING TAPS-M.pdf.
+# UNC: FORMING TAPS-UNC.pdf. UNF: FORMING TAPS-UNF.pdf.
+# Metric fine: the 2020 pilot-hole poster, forming-tap MF column.
+OSG_FORM_RANGE_MM = {
+    "#5-40 UNC": (2.86, 2.93), "#6-32 UNC": (3.09, 3.17), "#8-32 UNC": (3.76, 3.84),
+    "#10-24 UNC": (4.26, 4.35), "1/4-20 UNC": (5.66, 5.76), "5/16-18 UNC": (7.18, 7.29),
+    "3/8-16 UNC": (8.66, 8.78), "7/16-14 UNC": (10.12, 10.27), "1/2-13 UNC": (11.62, 11.78),
+    "9/16-12 UNC": (13.14, 13.28), "5/8-11 UNC": (14.61, 14.76), "3/4-10 UNC": (17.65, 17.80),
+    "7/8-9 UNC": (20.66, 20.84), "1-8 UNC": (23.63, 23.84),
+    "#6-40 UNF": (3.19, 3.26), "#10-32 UNF": (4.41, 4.47), "1/4-28 UNF": (5.87, 5.94),
+    "5/16-24 UNF": (7.39, 7.47), "3/8-24 UNF": (8.98, 9.06), "7/16-20 UNF": (10.45, 10.55),
+    "1/2-20 UNF": (12.04, 12.14), "9/16-18 UNF": (13.56, 13.64), "5/8-18 UNF": (15.15, 15.23),
+    "3/4-16 UNF": (18.22, 18.30), "7/8-14 UNF": (21.27, 21.38), "1-12 UNF": (24.26, 24.37),
+    "M2 × 0.4": (1.82, 1.84), "M2.5 × 0.45": (2.31, 2.34), "M3 × 0.5": (2.77, 2.81),
+    "M3.5 × 0.6": (3.23, 3.27), "M4 × 0.7": (3.66, 3.72), "M5 × 0.8": (4.61, 4.68),
+    "M6 × 1": (5.51, 5.59), "M8 × 1.25": (7.37, 7.45), "M10 × 1.5": (9.24, 9.33),
+    "M12 × 1.75": (11.10, 11.20), "M14 × 2": (12.96, 13.08), "M16 × 2": (14.96, 15.08),
+    "M18 × 2.5": (16.66, 16.81), "M20 × 2.5": (18.66, 18.81), "M22 × 2.5": (20.66, 20.81),
+    "M24 × 3": (22.39, 22.56),
+    "M6 × 0.75": (5.65, 5.71), "M8 × 1": (7.51, 7.59), "M10 × 1.25": (9.37, 9.45),
+    "M10 × 1": (9.51, 9.59), "M12 × 1.5": (11.25, 11.34), "M12 × 1.25": (11.39, 11.46),
+    "M14 × 1.5": (13.25, 13.34), "M16 × 1.5": (15.25, 15.34), "M18 × 1.5": (17.25, 17.34),
+    "M20 × 1.5": (19.25, 19.34), "M22 × 1.5": (21.25, 21.34),
+}
+
+
+def published_drill(designation: str, form: bool, major: float, pitch: float):
+    if not form:
+        mm = OSG_CUT_MM[designation]
+        return mm_name(mm), mm / MM_PER_INCH
+    window = OSG_FORM_RANGE_MM.get(designation)
+    if window is not None:
+        mm = range_midpoint_mm(window[0], window[1])
+        return mm_name(mm), mm / MM_PER_INCH
+    calc_mm = hole(major, pitch, FORM_TARGET, True) * MM_PER_INCH
+    mm = round_hundredth(calc_mm)
+    return mm_name(mm), mm / MM_PER_INCH
+
+
 def inch_rows(series_key: str, series_label: str, threads):
     rows = []
     for size, major, tpi in threads:
@@ -226,7 +308,7 @@ def inch_rows(series_key: str, series_label: str, threads):
         for form, style in ((False, "cut"), (True, "form")):
             target = FORM_TARGET if form else CUT_TARGET
             calc = hole(major, pitch, target, form)
-            name, drill = nearest(calc, metric=False)
+            name, drill = published_drill(designation, form, major, pitch)
             rows.append({
                 "id": f"{series_key}-{style}-{token}-{tpi}",
                 "series": series_key,
@@ -253,7 +335,7 @@ def metric_rows(series_key: str, threads):
         for form, style in ((False, "cut"), (True, "form")):
             target = FORM_TARGET if form else CUT_TARGET
             calc = hole(major, pitch, target, form)
-            name, drill = nearest(calc, metric=True)
+            name, drill = published_drill(designation, form, major, pitch)
             rows.append({
                 "id": f"{series_key}-{style}-M{trim_number(major_mm)}x{trim_number(pitch_mm)}",
                 "series": "metricCoarse" if series_key == "mc" else "metricFine",
