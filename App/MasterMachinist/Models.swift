@@ -75,6 +75,10 @@ final class SDTool {
         set { kindRaw = newValue.rawValue }
     }
 
+    var cuttingDiameterInches: Double {
+        kind == .tap ? majorDiameterInches : diameterInches
+    }
+
     var unitOverride: UnitSystem? {
         get { unitOverrideRaw.isEmpty ? nil : UnitSystem(rawValue: unitOverrideRaw) }
         set { unitOverrideRaw = newValue?.rawValue ?? "" }
