@@ -43,8 +43,8 @@ jobs:
         run: |
           set -euo pipefail
           xcrun simctl list devices available
-          NAME=$(python3 - << 'PY'
-          import subprocess, re, sys
+          python3 - << 'PY'
+          import os, re, subprocess, sys
           out = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available"], text=True)
           phones = []
           for line in out.splitlines():
@@ -54,14 +54,15 @@ jobs:
               name = match.group(1).strip()
               if "SE" in name:
                   continue
-              phones.append(name)
+              phones.append((name, match.group(2)))
           if not phones:
               sys.exit("No iPhone simulator is available")
-          print(phones[-1])
+          name, udid = phones[-1]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"name={name}\n")
+              handle.write(f"udid={udid}\n")
+          print(f"Using simulator: {name} ({udid})")
           PY
-          )
-          echo "name=$NAME" >> "$GITHUB_OUTPUT"
-          echo "Using simulator: $NAME"
 
       - name: Build and test on the simulator
         run: |
@@ -84,9 +85,25 @@ jobs:
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/MasterMachinist-iOS-Simulator.zip"
           ls -lh "$RUNNER_TEMP/MasterMachinist-iOS-Simulator.zip"
 
+      - name: Boot the app and screenshot the home screen
+        run: |
+          set -euo pipefail
+          UDID="${{ steps.sim.outputs.udid }}"
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -type d -name "MasterMachinist.app" | head -1)
+          test -n "$APP"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.happyhaa.mastermachinist
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/MasterMachinist-home.png"
+          ls -lh "$RUNNER_TEMP/MasterMachinist-home.png"
+
       - name: Upload simulator app
         uses: actions/upload-artifact@v4
         with:
           name: MasterMachinist-iOS-Simulator
-          path: ${{ runner.temp }}/MasterMachinist-iOS-Simulator.zip
+          path: |
+            ${{ runner.temp }}/MasterMachinist-iOS-Simulator.zip
+            ${{ runner.temp }}/MasterMachinist-home.png
           if-no-files-found: error
