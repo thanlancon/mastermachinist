@@ -1,0 +1,485 @@
+import XCTest
+import MachinistCore
+
+final class CoreTests: XCTestCase {
+    func testExactSpeedFactorMatchesMockupEndMill() {
+        let inputs = CuttingInputs(surfaceFeetPerMinute: 800, chipInches: 0.004)
+        let derived = CuttingMath.derive(
+            kind: .endMill,
+            diameterInches: 0.5,
+            flutes: 4,
+            pitchInches: 0,
+            inputs: inputs
+        )
+        XCTAssertEqual(derived.rpm, 6112)
+        XCTAssertEqual(ShopFormat.rpm(derived.rpm), "6,112")
+        XCTAssertEqual(ShopFormat.feed(derived.inchesPerMinute, unit: .inch), "97.79")
+        XCTAssertEqual(ShopFormat.chip(0.004, unit: .inch), "0.0040")
+        XCTAssertEqual(ShopFormat.surface(800, unit: .inch), "800")
+
+        let cases: [(Double, Double, Int, String)] = [
+            (250, 0.0020, 1910, "15.28"),
+            (150, 0.0015, 1146, "6.88"),
+            (100, 0.0010, 764, "3.06"),
+        ]
+        for item in cases {
+            let cut = CuttingMath.derive(
+                kind: .endMill,
+                diameterInches: 0.5,
+                flutes: 4,
+                pitchInches: 0,
+                inputs: CuttingInputs(surfaceFeetPerMinute: item.0, chipInches: item.1)
+            )
+            XCTAssertEqual(cut.rpm, item.2)
+            XCTAssertEqual(ShopFormat.feed(cut.inchesPerMinute, unit: .inch), item.3)
+        }
+    }
+
+    func testUsesTwelveOverPiNotTheShopRounding() {
+        let exact = 800 * 12 / (Double.pi * 0.5)
+        let roundedConstant = 800 * 3.82 / 0.5
+        XCTAssertEqual(exact, 19200 / Double.pi, accuracy: 1e-9)
+        XCTAssertNotEqual(exact, roundedConstant, accuracy: 0.1)
+        XCTAssertEqual(ShopMath.wholeRPM(exact), 6112)
+        XCTAssertEqual(ShopMath.wholeRPM(roundedConstant), 6112)
+    }
+
+    func testRPMRoundTrip() {
+        let diameters = [0.125, 0.25, 0.5, 1.0, 6 / 25.4]
+        let speeds = [100.0, 764.0, 1910.0, 6112.0, 10000.0]
+        for diameter in diameters {
+            for rpm in speeds {
+                let sfm = ShopMath.surfaceFeetPerMinute(rpm: rpm, diameterInches: diameter)!
+                let back = ShopMath.rpm(surfaceFeetPerMinute: sfm, diameterInches: diameter)!
+                XCTAssertEqual(ShopMath.wholeRPM(back), Int(rpm))
+            }
+        }
+    }
+
+    func testMetricSpeedIsTheSameRPM() {
+        let sfm = 250.0
+        let inches = 0.5
+        let inchRPM = ShopMath.rpm(surfaceFeetPerMinute: sfm, diameterInches: inches)!
+        let smm = UnitConversion.metersPerMinute(surfaceFeetPerMinute: sfm)
+        let mm = UnitConversion.millimeters(inches: inches)
+        let metricRPM = smm * 1000 / (Double.pi * mm)
+        XCTAssertEqual(inchRPM, metricRPM, accuracy: 1e-6)
+        XCTAssertEqual(ShopFormat.surface(sfm, unit: .metric), "76.2")
+        let chipMM = UnitConversion.millimeters(inches: 0.004)
+        XCTAssertEqual(chipMM, 0.1016, accuracy: 1e-9)
+        XCTAssertEqual(ShopFormat.chip(0.004, unit: .metric), "0.1016")
+    }
+
+    func testDrillFeedAndTapRigidFeed() {
+        let drill = CuttingMath.derive(
+            kind: .drill,
+            diameterInches: 0.5,
+            flutes: 0,
+            pitchInches: 0,
+            inputs: CuttingInputs(surfaceFeetPerMinute: 100, chipInches: 0.006)
+        )
+        XCTAssertEqual(drill.rpm, 764)
+        XCTAssertEqual(drill.inchesPerMinute!, 764 * 0.006, accuracy: 1e-9)
+
+        let tap = CuttingMath.derive(
+            kind: .tap,
+            diameterInches: 0.25,
+            flutes: 0,
+            pitchInches: 0.05,
+            inputs: CuttingInputs(surfaceFeetPerMinute: 50, chipInches: 0)
+        )
+        XCTAssertEqual(tap.rpm, 764)
+        XCTAssertEqual(tap.rigidTapInchesPerMinute!, 38.2, accuracy: 1e-9)
+        XCTAssertEqual(ShopFormat.feed(tap.rigidTapInchesPerMinute, unit: .inch), "38.20")
+        XCTAssertEqual(ShopFormat.length(0.05, unit: .inch), "0.050")
+    }
+
+    func testEditingOneFieldUpdatesTheLinkedField() {
+        var inputs = CuttingInputs(surfaceFeetPerMinute: 800, chipInches: 0.004)
+        inputs = CuttingMath.apply(
+            .rpm(3000),
+            kind: .endMill,
+            diameterInches: 0.5,
+            flutes: 4,
+            pitchInches: 0,
+            current: inputs
+        )
+        let afterRPM = CuttingMath.derive(kind: .endMill, diameterInches: 0.5, flutes: 4, pitchInches: 0, inputs: inputs)
+        XCTAssertEqual(afterRPM.rpm, 3000)
+        XCTAssertEqual(inputs.chipInches, 0.004, accuracy: 1e-12)
+        XCTAssertEqual(afterRPM.inchesPerMinute!, 48, accuracy: 1e-9)
+
+        inputs = CuttingMath.apply(
+            .feed(24, .inch),
+            kind: .endMill,
+            diameterInches: 0.5,
+            flutes: 4,
+            pitchInches: 0,
+            current: inputs
+        )
+        XCTAssertEqual(inputs.chipInches, 24 / (3000 * 4), accuracy: 1e-12)
+
+        inputs = CuttingMath.apply(
+            .surfaceSpeed(30, .metric),
+            kind: .endMill,
+            diameterInches: 0.5,
+            flutes: 4,
+            pitchInches: 0,
+            current: inputs
+        )
+        XCTAssertEqual(inputs.surfaceFeetPerMinute, 30 / 0.3048, accuracy: 1e-9)
+    }
+
+    func testZeroDiameterDoesNotProduceNaN() {
+        let derived = CuttingMath.derive(
+            kind: .endMill,
+            diameterInches: 0,
+            flutes: 4,
+            pitchInches: 0,
+            inputs: CuttingInputs(surfaceFeetPerMinute: 100, chipInches: 0.001)
+        )
+        XCTAssertNil(derived.rpm)
+        XCTAssertNil(derived.inchesPerMinute)
+        XCTAssertFalse(String(describing: derived).contains("nan"))
+    }
+
+    func testCutAndFormDrillLinkBothWays() {
+        let major = 0.25
+        let pitch = 1.0 / 20.0
+        let cut = ShopMath.drillDiameter(major: major, pitch: pitch, percent: 75, style: .cut)!
+        XCTAssertEqual(ShopFormat.fixed(cut, fractionDigits: 4), "0.2013")
+        let cutPercent = ShopMath.percentOfThread(major: major, pitch: pitch, drill: 0.201, style: .cut)!
+        XCTAssertEqual(ShopFormat.percent(cutPercent), "75.4%")
+
+        let form = ShopMath.drillDiameter(major: major, pitch: pitch, percent: 65, style: .form)!
+        XCTAssertEqual(form, 0.2279, accuracy: 0.0000001)
+        let formPercent = ShopMath.percentOfThread(major: major, pitch: pitch, drill: 0.2215, style: .form)!
+        XCTAssertEqual(ShopFormat.percent(formPercent), "83.8%")
+        XCTAssertEqual(UnitConversion.millimeters(inches: 0.2215), 5.6261, accuracy: 0.0001)
+        XCTAssertEqual(ShopFormat.drillSize(0.2215, unit: .metric), "5.626")
+
+        let back = ShopMath.drillDiameter(major: major, pitch: pitch, percent: cutPercent, style: .cut)!
+        XCTAssertEqual(back, 0.201, accuracy: 1e-12)
+    }
+
+    func testMetricCutFormulaMatchesTheInchForm() {
+        let major = 8.0
+        let pitch = 1.25
+        let mm = ShopMath.drillDiameter(major: major, pitch: pitch, percent: 75, style: .cut)!
+        let inches = ShopMath.drillDiameter(
+            major: major / 25.4,
+            pitch: pitch / 25.4,
+            percent: 75,
+            style: .cut
+        )! * 25.4
+        XCTAssertEqual(mm, inches, accuracy: 1e-9)
+        let osg = ShopMath.osgCutDrill(major: major, pitch: pitch, percent: 75)!
+        XCTAssertEqual(mm, osg, accuracy: 0.0002)
+    }
+
+    func testShippedChartMatchesIndependentFixture() throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/expected_chart.json")
+        let data = try Data(contentsOf: url)
+        let fixture = try JSONDecoder().decode(ExpectedChart.self, from: data)
+        let rows = TapChart.shippedRows()
+        XCTAssertEqual(rows.count, fixture.rows.count)
+        XCTAssertEqual(rows.count, 128)
+        let byID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
+        for expected in fixture.rows {
+            guard let row = byID[expected.id] else {
+                XCTFail("Missing row \(expected.id)")
+                continue
+            }
+            XCTAssertEqual(row.designation, expected.designation, expected.id)
+            XCTAssertEqual(row.series.rawValue, expected.series, expected.id)
+            XCTAssertEqual(row.style.rawValue, expected.style, expected.id)
+            XCTAssertEqual(row.calculatedHoleInches, expected.calcInches, accuracy: 1e-8, expected.id)
+            XCTAssertEqual(row.drill.name, expected.drillName, expected.id)
+            XCTAssertEqual(row.drill.inches, expected.drillInches, accuracy: 1e-8, expected.id)
+            XCTAssertEqual(row.actualPercent, expected.actualPercent, accuracy: 1e-6, expected.id)
+        }
+    }
+
+    func testMockupChartRows() {
+        let rows = TapChart.shippedRows().filter { $0.style == .cut && $0.series == .unc }
+        func row(_ designation: String) -> TapChartRow {
+            rows.first { $0.designation == designation }!
+        }
+        let expected: [(String, String, String, String)] = [
+            ("#4-40 UNC", "0.0876", "#43", "70.8%"),
+            ("#6-32 UNC", "0.1076", "#36", "77.6%"),
+            ("#8-32 UNC", "0.1336", "#29", "69.0%"),
+            ("#10-24 UNC", "0.1494", "#25", "74.8%"),
+            ("1/4-20 UNC", "0.2013", "#7", "75.4%"),
+            ("5/16-18 UNC", "0.2584", "F", "76.9%"),
+            ("3/8-16 UNC", "0.3141", "5/16", "77.0%"),
+            ("7/16-14 UNC", "0.3679", "U", "74.9%"),
+            ("1/2-13 UNC", "0.4251", "27/64", "78.2%"),
+            ("5/8-11 UNC", "0.5364", "17/32", "79.4%"),
+            ("3/4-10 UNC", "0.6526", "21/32", "72.2%"),
+        ]
+        for item in expected {
+            let found = row(item.0)
+            XCTAssertEqual(ShopFormat.calculatedHole(found.calculatedHoleInches, metric: false), item.1, item.0)
+            XCTAssertEqual(found.drill.name, item.2, item.0)
+            XCTAssertEqual(ShopFormat.percent(found.actualPercent), item.3, item.0)
+        }
+    }
+
+    func testOSGPrinted75PercentDiameters() {
+        let osg: [(String, Double)] = [
+            ("#4-40 UNC", 0.0876), ("#5-40 UNC", 0.1006), ("#6-32 UNC", 0.1076),
+            ("#8-32 UNC", 0.1336), ("#10-24 UNC", 0.1494), ("#12-24 UNC", 0.1754),
+            ("1/4-20 UNC", 0.2013), ("5/16-18 UNC", 0.2584), ("3/8-16 UNC", 0.3141),
+            ("7/16-14 UNC", 0.3679), ("1/2-13 UNC", 0.4251), ("9/16-12 UNC", 0.4813),
+            ("5/8-11 UNC", 0.5364), ("3/4-10 UNC", 0.6526), ("7/8-9 UNC", 0.7668),
+            ("1-8 UNC", 0.8782),
+            ("#4-48 UNF", 0.0917), ("#5-44 UNF", 0.1029), ("#6-40 UNF", 0.1136),
+            ("#8-36 UNF", 0.1369), ("#10-32 UNF", 0.1596), ("#12-28 UNF", 0.1812),
+            ("1/4-28 UNF", 0.2152), ("5/16-24 UNF", 0.2719), ("3/8-24 UNF", 0.3344),
+            ("7/16-20 UNF", 0.3888), ("1/2-20 UNF", 0.4513), ("9/16-18 UNF", 0.5084),
+            ("5/8-18 UNF", 0.5709), ("3/4-16 UNF", 0.6891), ("7/8-14 UNF", 0.8054),
+            ("1-12 UNF", 0.9188),
+        ]
+        let rows = TapChart.shippedRows().filter { $0.style == .cut }
+        for item in osg {
+            let row = rows.first { $0.designation == item.0 }!
+            if item.0 == "7/8-9 UNC" {
+                XCTAssertEqual(ShopFormat.fixed(row.calculatedHoleInches, fractionDigits: 4), "0.7667")
+                XCTAssertEqual(row.calculatedHoleInches, item.1, accuracy: 0.00006)
+            } else {
+                XCTAssertEqual(ShopFormat.fixed(row.calculatedHoleInches, fractionDigits: 4), ShopFormat.fixed(item.1, fractionDigits: 4), item.0)
+            }
+            let pitch = row.pitchInches
+            let osgHole = row.majorInches - 0.01299 * 75 / (1 / pitch)
+            XCTAssertEqual(row.calculatedHoleInches, osgHole, accuracy: 0.00005, item.0)
+        }
+    }
+
+    func testPublishedCutDrillsThatAgree() {
+        let agreed = [
+            "#4-40 UNC": "#43", "#6-32 UNC": "#36", "#8-32 UNC": "#29", "#10-24 UNC": "#25",
+            "#10-32 UNF": "#21", "1/4-20 UNC": "#7", "5/16-18 UNC": "F", "3/8-16 UNC": "5/16",
+            "7/16-14 UNC": "U", "1/2-13 UNC": "27/64", "5/8-11 UNC": "17/32", "3/4-10 UNC": "21/32",
+            "1/4-28 UNF": "#3", "5/16-24 UNF": "I", "3/8-24 UNF": "Q", "M6 × 1": "5 mm",
+            "M8 × 1.25": "6.8 mm", "M10 × 1.5": "8.5 mm", "M3 × 0.5": "2.5 mm", "M8 × 1": "7 mm",
+        ]
+        let rows = Dictionary(uniqueKeysWithValues: TapChart.shippedRows().filter { $0.style == .cut }.map { ($0.designation, $0) })
+        for (designation, drill) in agreed {
+            XCTAssertEqual(rows[designation]?.drill.name, drill, designation)
+        }
+    }
+
+    func testKnownChartDisagreementsStayVisible() {
+        let rows = Dictionary(uniqueKeysWithValues: TapChart.shippedRows().map { ($0.id, $0) })
+        XCTAssertEqual(rows["mc-cut-M12x1.75"]?.drill.name, "10.3 mm")
+        XCTAssertEqual(rows["mc-cut-M8x1.25"]?.drill.name, "6.8 mm")
+        XCTAssertEqual(rows["unc-form-1_4-20"]?.drill.name, "#1")
+        XCTAssertEqual(ShopFormat.percent(rows["unf-form-1_2-20"]?.actualPercent), "46.0%")
+        XCTAssertEqual(rows["mc-cut-M2.5x0.45"]?.drill.name, "2.1 mm")
+    }
+
+    func testTieBreakPicksTheLargerDrill() {
+        let halfway = (0.201 + 0.204) / 2
+        let drill = DrillCatalog.nearest(toInches: halfway, family: .inch)
+        XCTAssertGreaterThanOrEqual(drill.inches, halfway)
+    }
+
+    func testQuarterInchPrefersTheFractionOverLetterE() {
+        let drill = DrillCatalog.nearest(toInches: 0.250, family: .inch)
+        XCTAssertEqual(drill.name, "1/4")
+    }
+
+    func testChartOverrideAndCustomRow() {
+        var state = ChartSnapshot.empty
+        state.hiddenIDs = ["unc-cut-4-40"]
+        state.overrides = [ChartOverride(id: "unc-cut-1_4-20", drillInches: 0.201, note: "Shop #7")]
+        state.customRows = [CustomChartRow(
+            id: "custom-1",
+            series: .custom,
+            style: .cut,
+            designation: "M8 × 1 special",
+            majorInches: 8 / 25.4,
+            pitchInches: 1 / 25.4,
+            targetPercent: 70,
+            family: .metric
+        )]
+        let rows = TapChart.resolve(state)
+        XCTAssertTrue(rows.first { $0.id == "unc-cut-4-40" }!.isHidden)
+        let quarter = rows.first { $0.id == "unc-cut-1_4-20" }!
+        XCTAssertEqual(quarter.drill.name, "#7")
+        XCTAssertEqual(quarter.note, "Shop #7")
+        XCTAssertTrue(quarter.drillPinned)
+        XCTAssertEqual(rows.last?.designation, "M8 × 1 special")
+        XCTAssertFalse(rows.last!.isShipped)
+    }
+
+    func testJSONAndCSVRoundTrip() throws {
+        let toolID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
+        let materialID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+        var tool = ToolSnapshot(id: toolID, kind: .endMill, name: "1/2 in, 4FL \"TiAlN\"")
+        tool.toolNumber = "12"
+        tool.maker = "Harvey"
+        tool.isFavorite = true
+        tool.diameterInches = 0.5
+        tool.fluteCount = 4
+        tool.coating = "TiAlN"
+        tool.depthOfCutInches = 0.25
+        tool.notes = "line one\nline two"
+        tool.materials = [MaterialSnapshot(
+            id: materialID,
+            name: "Aluminum 6061",
+            group: "Aluminum",
+            surfaceFeetPerMinute: 800,
+            chipInches: 0.004,
+            notes: "ran fine",
+            sortIndex: 0
+        )]
+        let original = LibrarySnapshot(
+            exportedAt: "2026-12-04T00:00:00Z",
+            defaultUnit: .inch,
+            customMaterials: [CustomMaterialSnapshot(id: UUID(uuidString: "99999999-8888-7777-6666-555555555555")!, group: "Aluminum", name: "MIC-6")],
+            tools: [tool],
+            chart: ChartSnapshot(
+                hiddenIDs: ["unc-cut-4-40"],
+                overrides: [ChartOverride(id: "unc-cut-1_4-20", drillInches: 0.201, note: "pinned")],
+                customRows: [CustomChartRow(
+                    id: "custom-9",
+                    series: .unc,
+                    style: .form,
+                    designation: "1-14 UNS",
+                    majorInches: 1,
+                    pitchInches: 1 / 14,
+                    targetPercent: 65,
+                    note: "added",
+                    family: .inch
+                )]
+            )
+        )
+        let json = try BackupCodec.encodeJSON(original)
+        let decoded = try BackupCodec.decode(data: json)
+        XCTAssertEqual(decoded, original)
+
+        let csv = BackupCodec.encodeCSV(original)
+        let fromCSV = try BackupCodec.decode(data: Data(csv.utf8))
+        XCTAssertEqual(fromCSV.tools.count, 1)
+        XCTAssertEqual(fromCSV.tools[0].name, original.tools[0].name)
+        XCTAssertEqual(fromCSV.tools[0].notes, "line one\nline two")
+        XCTAssertEqual(fromCSV.tools[0].materials[0].surfaceFeetPerMinute, 800, accuracy: 1e-6)
+        XCTAssertEqual(fromCSV.tools[0].materials[0].chipInches, 0.004, accuracy: 1e-9)
+        XCTAssertEqual(fromCSV.chart.hiddenIDs, ["unc-cut-4-40"])
+        XCTAssertEqual(fromCSV.chart.overrides.first?.drillInches ?? 0, 0.201, accuracy: 1e-9)
+        XCTAssertEqual(fromCSV.chart.customRows.first?.designation, "1-14 UNS")
+        XCTAssertEqual(fromCSV.customMaterials.first?.name, "MIC-6")
+    }
+
+    func testMergeAndReplace() {
+        let kept = ToolSnapshot(id: UUID(), kind: .drill, name: "Kept")
+        let shared = UUID()
+        var existingTool = ToolSnapshot(id: shared, kind: .tap, name: "Old")
+        existingTool.materials = [MaterialSnapshot(id: UUID(), name: "4140 steel", surfaceFeetPerMinute: 40)]
+        var incomingTool = ToolSnapshot(id: shared, kind: .tap, name: "New")
+        incomingTool.materials = [MaterialSnapshot(id: UUID(), name: "304 stainless", surfaceFeetPerMinute: 20)]
+        let added = ToolSnapshot(id: UUID(), kind: .endMill, name: "Added")
+        let existing = LibrarySnapshot(
+            defaultUnit: .inch,
+            tools: [kept, existingTool],
+            chart: ChartSnapshot(hiddenIDs: ["a"], overrides: [ChartOverride(id: "a", note: "old")])
+        )
+        let incoming = LibrarySnapshot(
+            defaultUnit: .metric,
+            tools: [incomingTool, added],
+            chart: ChartSnapshot(hiddenIDs: ["b"], overrides: [ChartOverride(id: "a", note: "new")], customRows: [
+                CustomChartRow(id: "c", series: .custom, style: .cut, designation: "X", majorInches: 0.2, pitchInches: 0.05, targetPercent: 70, family: .inch),
+            ])
+        )
+        let merged = LibraryMerge.apply(existing: existing, incoming: incoming, mode: .merge)
+        XCTAssertEqual(merged.defaultUnit, .inch)
+        XCTAssertEqual(merged.tools.map(\.name).sorted(), ["Added", "Kept", "New"])
+        XCTAssertEqual(merged.tools.first { $0.id == shared }?.materials.first?.name, "304 stainless")
+        XCTAssertEqual(Set(merged.chart.hiddenIDs), Set(["a", "b"]))
+        XCTAssertEqual(merged.chart.overrides.first { $0.id == "a" }?.note, "new")
+        XCTAssertEqual(merged.chart.customRows.count, 1)
+
+        let replaced = LibraryMerge.apply(existing: existing, incoming: incoming, mode: .replace)
+        XCTAssertEqual(replaced.defaultUnit, .metric)
+        XCTAssertEqual(replaced.tools.map(\.name).sorted(), ["Added", "New"])
+        XCTAssertEqual(replaced.chart.hiddenIDs, ["b"])
+    }
+
+    func testRejectsTheWrongFile() {
+        XCTAssertThrowsError(try BackupCodec.decode(data: Data())) { error in
+            XCTAssertEqual(error as? BackupError, .empty)
+        }
+        XCTAssertThrowsError(try BackupCodec.decode(data: Data("hello".utf8)))
+        let wrong = #"{"format":"other","version":1,"defaultUnit":"inch","customMaterials":[],"tools":[],"chart":{"hiddenIDs":[],"overrides":[],"customRows":[]}}"#
+        XCTAssertThrowsError(try BackupCodec.decode(data: Data(wrong.utf8))) { error in
+            XCTAssertEqual(error as? BackupError, .unrecognizedFormat)
+        }
+        let future = #"{"format":"mastermachinist.library","version":9,"defaultUnit":"inch","customMaterials":[],"tools":[],"chart":{"hiddenIDs":[],"overrides":[],"customRows":[]}}"#
+        XCTAssertThrowsError(try BackupCodec.decode(data: Data(future.utf8))) { error in
+            XCTAssertEqual(error as? BackupError, .unsupportedVersion(9))
+        }
+    }
+
+    func testSearchDuplicateAndValidation() {
+        var tool = ToolSnapshot(id: UUID(), kind: .tap, name: "1/4-20 UNC")
+        tool.threadDesignation = "1/4-20 UNC"
+        tool.includesCut = true
+        tool.includesForm = true
+        tool.majorDiameterInches = 0.25
+        tool.pitchInches = 0.05
+        tool.materials = [MaterialSnapshot(id: UUID(), name: "4140 steel", notes: "watch the chips")]
+        XCTAssertTrue(LibraryText.matches(tool, query: "4140"))
+        XCTAssertTrue(LibraryText.matches(tool, query: "1/4-20"))
+        XCTAssertFalse(LibraryText.matches(tool, query: "titanium"))
+        XCTAssertEqual(LibraryText.subtitle(for: tool), "Cut & form · 1 material")
+        let copy = LibraryText.duplicate(tool, newToolID: UUID(), newMaterialIDs: [UUID()], now: "now")!
+        XCTAssertEqual(copy.name, "1/4-20 UNC copy")
+        XCTAssertFalse(copy.isFavorite)
+        XCTAssertNotEqual(copy.id, tool.id)
+        XCTAssertNotEqual(copy.materials[0].id, tool.materials[0].id)
+        XCTAssertEqual(copy.materials[0].name, "4140 steel")
+
+        var blank = ToolSnapshot(id: UUID(), kind: .tap, name: " ")
+        XCTAssertFalse(LibraryText.toolIssues(blank).isEmpty)
+        blank.name = "M8"
+        blank.majorDiameterInches = 8 / 25.4
+        blank.pitchInches = 1.25 / 25.4
+        blank.includesForm = true
+        XCTAssertTrue(LibraryText.toolIssues(blank).isEmpty)
+    }
+
+    func testCopyDoesNotRecommendSpeeds() {
+        XCTAssertTrue(ShopCopy.disclaimer.contains("not recommendations"))
+        XCTAssertTrue(ShopCopy.chartNote.contains("not cutting speeds"))
+        XCTAssertTrue(ShopCopy.noRecommendedSpeeds.contains("does not ship recommended"))
+        XCTAssertFalse(MaterialCatalog.presets.contains { $0.name.contains("SFM") })
+    }
+
+    func testParseDecimals() {
+        XCTAssertEqual(ShopFormat.parseDecimal("0.004"), 0.004)
+        XCTAssertEqual(ShopFormat.parseDecimal("6,112"), 6112)
+        XCTAssertEqual(ShopFormat.parseDecimal("0,004"), 0.004)
+        XCTAssertEqual(ShopFormat.parseDecimal(".25"), 0.25)
+        XCTAssertEqual(ShopFormat.parseDecimal("97.79"), 97.79)
+        XCTAssertNil(ShopFormat.parseDecimal("  "))
+    }
+}
+
+private struct ExpectedChart: Decodable {
+    var rows: [ExpectedRow]
+}
+
+private struct ExpectedRow: Decodable {
+    var id: String
+    var series: String
+    var style: String
+    var designation: String
+    var calcInches: Double
+    var drillName: String
+    var drillInches: Double
+    var actualPercent: Double
+}

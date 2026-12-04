@@ -1,0 +1,425 @@
+import SwiftUI
+import SwiftData
+import MachinistCore
+
+private enum ChartFamily: String, CaseIterable, Identifiable {
+    case unc, unf, metric
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .unc: return "UNC"
+        case .unf: return "UNF"
+        case .metric: return "Metric"
+        }
+    }
+}
+
+struct ChartScreen: View {
+    @Environment(\.modelContext) private var context
+    @Query private var edits: [SDChartEdit]
+    @State private var family: ChartFamily = .unc
+    @State private var metricFine = false
+    @State private var style: TapStyle = .cut
+    @State private var query = ""
+    @State private var showHidden = false
+    @State private var editing: TapChartRow?
+    @State private var creating = false
+
+    private var rows: [TapChartRow] {
+        TapChart.resolve(LibraryController.chartSnapshot(edits))
+    }
+
+    private var visible: [TapChartRow] {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return rows.filter { row in
+            if row.isHidden && !showHidden { return false }
+            if row.style != style { return false }
+            if !matchesFamily(row) { return false }
+            if needle.isEmpty { return true }
+            let blob = (row.designation + " " + row.drill.name).lowercased()
+            return blob.contains(needle)
+        }
+        .sorted { lhs, rhs in
+            if lhs.majorInches != rhs.majorInches { return lhs.majorInches < rhs.majorInches }
+            return lhs.pitchInches > rhs.pitchInches
+        }
+    }
+
+    private func matchesFamily(_ row: TapChartRow) -> Bool {
+        switch family {
+        case .unc:
+            return row.series == .unc || (row.series == .custom && row.family == .inch)
+        case .unf:
+            return row.series == .unf
+        case .metric:
+            if metricFine {
+                return row.series == .metricFine
+            }
+            return row.series == .metricCoarse || (row.series == .custom && row.family == .metric)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+                Picker("Series", selection: $family) {
+                    ForEach(ChartFamily.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+
+                Picker("Tap", selection: $style) {
+                    Text("Cut").tag(TapStyle.cut)
+                    Text("Form").tag(TapStyle.form)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+
+                if family == .metric {
+                    Picker("Pitch", selection: $metricFine) {
+                        Text("Coarse").tag(false)
+                        Text("Fine").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+                }
+
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
+                    TextField("Search thread or drill", text: $query)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Theme.searchFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, 16)
+
+                List {
+                    Section {
+                        Text(style == .cut ? ShopCopy.chartFootnote : "Form taps target 65% thread and use a larger pre-hole than cut taps. The drill is the nearest standard size. Actual percent is for that drill.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.secondary)
+                        DisclosureGroup("How the numbers are calculated") {
+                            Text(ShopCopy.chartNote)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.secondary)
+                        }
+                    }
+                    Section {
+                        header
+                        if visible.isEmpty {
+                            Text(showHidden ? "No rows" : "No rows. Hidden rows stay out of the list until you show them.")
+                                .foregroundStyle(Theme.secondary)
+                        }
+                        ForEach(visible) { row in
+                            Button {
+                                editing = row
+                            } label: {
+                                chartRow(row)
+                            }
+                            .buttonStyle(.plain)
+                            .swipeActions {
+                                if row.isShipped {
+                                    Button(row.isHidden ? "Show" : "Hide") {
+                                        setHidden(row, hidden: !row.isHidden)
+                                    }
+                                    .tint(.orange)
+                                } else {
+                                    Button("Delete", role: .destructive) {
+                                        deleteCustom(row)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .listStyle(.insetGrouped)
+            }
+            .background(Theme.background)
+            .navigationTitle("Tap Drill Chart")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(showHidden ? "Showing hidden" : "Hidden") {
+                        showHidden.toggle()
+                    }
+                    .font(.subheadline)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        creating = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Add thread")
+                }
+            }
+            .sheet(item: $editing) { row in
+                ChartEditor(row: row, isNew: false)
+            }
+            .sheet(isPresented: $creating) {
+                ChartEditor(row: blankCustom(), isNew: true)
+            }
+    }
+
+    private var header: some View {
+        HStack {
+            Text("Thread").frame(maxWidth: .infinity, alignment: .leading)
+            Text("Calc").frame(width: 72, alignment: .trailing)
+            Text("Drill").frame(width: 72, alignment: .trailing)
+            Text("Actual").frame(width: 64, alignment: .trailing)
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Theme.secondary)
+    }
+
+    private func chartRow(_ row: TapChartRow) -> some View {
+        let metric = row.family == .metric
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.designation)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(row.isHidden ? Theme.tertiary : Theme.label)
+                if row.isHidden || row.drillPinned || !row.note.isEmpty {
+                    Text([row.isHidden ? "Hidden" : nil, row.drillPinned ? "Edited" : nil, row.note.isEmpty ? nil : row.note].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption2)
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(ShopFormat.calculatedHole(row.calculatedHoleInches, metric: metric))
+                .frame(width: 72, alignment: .trailing)
+            Text(row.drill.name)
+                .frame(width: 72, alignment: .trailing)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(ShopFormat.percent(row.actualPercent))
+                .frame(width: 64, alignment: .trailing)
+        }
+        .font(.subheadline)
+        .foregroundStyle(Theme.label)
+    }
+
+    private func blankCustom() -> TapChartRow {
+        let metric = family == .metric
+        let series: ThreadSeries = {
+            switch family {
+            case .unc: return .unc
+            case .unf: return .unf
+            case .metric: return metricFine ? .metricFine : .metricCoarse
+            }
+        }()
+        return TapChartRow(
+            id: "custom-\(UUID().uuidString)",
+            series: series,
+            style: style,
+            designation: "",
+            majorInches: 0,
+            pitchInches: 0,
+            targetPercent: style == .form ? TapChart.formTargetPercent : TapChart.cutTargetPercent,
+            calculatedHoleInches: 0,
+            drill: StandardDrill(name: "", inches: 0),
+            actualPercent: 0,
+            isShipped: false,
+            isHidden: false,
+            note: "",
+            drillPinned: false,
+            family: metric ? .metric : .inch
+        )
+    }
+
+    private func setHidden(_ row: TapChartRow, hidden: Bool) {
+        let edit = LibraryController.upsertChartEdit(for: row, in: context)
+        edit.isHidden = hidden
+        try? context.save()
+    }
+
+    private func deleteCustom(_ row: TapChartRow) {
+        let edits = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
+        if let edit = edits.first(where: { $0.rowID == row.id && $0.isCustom }) {
+            context.delete(edit)
+            try? context.save()
+        }
+    }
+}
+
+struct ChartEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    var row: TapChartRow
+    var isNew: Bool
+
+    @State private var designation: String
+    @State private var series: ThreadSeries
+    @State private var style: TapStyle
+    @State private var major: Double
+    @State private var pitch: Double
+    @State private var percent: Double
+    @State private var drill: Double
+    @State private var pinDrill: Bool
+    @State private var note: String
+    @State private var unit: UnitSystem
+
+    init(row: TapChartRow, isNew: Bool) {
+        self.row = row
+        self.isNew = isNew
+        _designation = State(initialValue: row.designation)
+        _series = State(initialValue: row.series == .custom ? .unc : row.series)
+        _style = State(initialValue: row.style)
+        let metric = row.family == .metric
+        _unit = State(initialValue: metric ? .metric : .inch)
+        _major = State(initialValue: metric ? UnitConversion.millimeters(inches: row.majorInches) : row.majorInches)
+        _pitch = State(initialValue: metric ? UnitConversion.millimeters(inches: row.pitchInches) : row.pitchInches)
+        _percent = State(initialValue: row.targetPercent)
+        _drill = State(initialValue: metric ? UnitConversion.millimeters(inches: row.drill.inches) : row.drill.inches)
+        _pinDrill = State(initialValue: row.drillPinned)
+        _note = State(initialValue: row.note)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Thread") {
+                    TextField("Designation", text: $designation)
+                    Picker("Series", selection: $series) {
+                        Text("UNC").tag(ThreadSeries.unc)
+                        Text("UNF").tag(ThreadSeries.unf)
+                        Text("Metric coarse").tag(ThreadSeries.metricCoarse)
+                        Text("Metric fine").tag(ThreadSeries.metricFine)
+                    }
+                    .disabled(!isNew && row.isShipped)
+                    Picker("Tap", selection: $style) {
+                        Text("Cut").tag(TapStyle.cut)
+                        Text("Form").tag(TapStyle.form)
+                    }
+                    .disabled(!isNew && row.isShipped)
+                    Picker("Units", selection: $unit) {
+                        Text("Inch").tag(UnitSystem.inch)
+                        Text("Metric").tag(UnitSystem.metric)
+                    }
+                    .disabled(!isNew && row.isShipped)
+                    NumberField(title: "Major Ø", unit: unit.lengthUnit, value: $major, digits: 4) { refreshFromPercent() }
+                        .disabled(row.isShipped && !isNew)
+                    NumberField(title: "Pitch", unit: unit.lengthUnit, value: $pitch, digits: 4) { refreshFromPercent() }
+                        .disabled(row.isShipped && !isNew)
+                }
+                Section("Hole") {
+                    NumberField(title: "Target", unit: "%", value: $percent, digits: 1) { refreshFromPercent() }
+                    NumberField(title: "Drill", unit: unit.lengthUnit, value: $drill, digits: 4) { pinDrill = true }
+                    Toggle("Keep this drill instead of the nearest size", isOn: $pinDrill)
+                    if let preview {
+                        LabeledContent("Calculated hole") {
+                            Text(ShopFormat.calculatedHole(preview.calculatedHoleInches, metric: unit == .metric))
+                        }
+                        LabeledContent("Drill") { Text(preview.drill.name) }
+                        LabeledContent("Actual thread") { Text(ShopFormat.percent(preview.actualPercent)) }
+                    }
+                    TextField("Note", text: $note)
+                }
+                Text("These are hole sizes, not cutting speeds. \(ShopCopy.disclaimer)")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.secondary)
+                if !isNew {
+                    Section {
+                        if row.isShipped {
+                            Button("Reset this shipped row", role: .destructive) { resetShipped() }
+                        } else {
+                            Button("Delete custom size", role: .destructive) { deleteCustom() }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(isNew ? "Add size" : "Edit row")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { save() }
+                        .disabled(preview == nil || major <= 0 || pitch <= 0 || designation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && isNew)
+                }
+            }
+        }
+    }
+
+    private var majorInches: Double {
+        unit == .metric ? UnitConversion.inches(millimeters: major) : major
+    }
+
+    private var pitchInches: Double {
+        unit == .metric ? UnitConversion.inches(millimeters: pitch) : pitch
+    }
+
+    private var preview: TapChartRow? {
+        TapChart.make(
+            id: row.id,
+            series: isNew || !row.isShipped ? series : row.series,
+            style: isNew || !row.isShipped ? style : row.style,
+            designation: designation,
+            major: majorInches,
+            pitch: pitchInches,
+            target: percent,
+            family: unit == .metric ? .metric : .inch,
+            pinned: pinDrill ? (unit == .metric ? UnitConversion.inches(millimeters: drill) : drill) : nil,
+            note: note,
+            shipped: row.isShipped && !isNew,
+            hidden: row.isHidden
+        )
+    }
+
+    private func refreshFromPercent() {
+        guard let hole = ShopMath.drillDiameter(major: majorInches, pitch: pitchInches, percent: percent, style: isNew || !row.isShipped ? style : row.style) else { return }
+        if !pinDrill {
+            let nearest = DrillCatalog.nearest(toInches: hole, family: unit == .metric ? .metric : .inch)
+            drill = unit == .metric ? UnitConversion.millimeters(inches: nearest.inches) : nearest.inches
+        }
+    }
+
+    private func save() {
+        guard let preview else { return }
+        let edit = LibraryController.upsertChartEdit(for: preview, in: context)
+        if isNew || !row.isShipped {
+            edit.isCustom = true
+            edit.seriesRaw = series.rawValue
+            edit.styleRaw = style.rawValue
+            edit.designation = designation.trimmingCharacters(in: .whitespacesAndNewlines)
+            edit.majorInches = majorInches
+            edit.pitchInches = pitchInches
+            edit.familyRaw = (unit == .metric ? DrillFamily.metric : DrillFamily.inch).rawValue
+            edit.targetPercent = percent
+            edit.hasTargetOverride = true
+            edit.hasDrillOverride = pinDrill
+            edit.drillInches = unit == .metric ? UnitConversion.inches(millimeters: drill) : drill
+            edit.note = note
+        } else {
+            edit.isCustom = false
+            edit.hasTargetOverride = abs(percent - (row.style == .form ? TapChart.formTargetPercent : TapChart.cutTargetPercent)) > 0.05
+            edit.targetPercent = percent
+            edit.hasDrillOverride = pinDrill
+            edit.drillInches = unit == .metric ? UnitConversion.inches(millimeters: drill) : drill
+            edit.note = note
+        }
+        try? context.save()
+        dismiss()
+    }
+
+    private func resetShipped() {
+        let all = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
+        if let edit = all.first(where: { $0.rowID == row.id && !$0.isCustom }) {
+            context.delete(edit)
+            try? context.save()
+        }
+        dismiss()
+    }
+
+    private func deleteCustom() {
+        let all = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
+        if let edit = all.first(where: { $0.rowID == row.id && $0.isCustom }) {
+            context.delete(edit)
+            try? context.save()
+        }
+        dismiss()
+    }
+}

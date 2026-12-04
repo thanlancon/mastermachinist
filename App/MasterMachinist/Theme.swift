@@ -1,0 +1,122 @@
+import SwiftUI
+import UIKit
+import MachinistCore
+
+enum Theme {
+    static let background = Color(uiColor: .systemGroupedBackground)
+    static let card = Color(uiColor: .secondarySystemGroupedBackground)
+    static let label = Color(uiColor: .label)
+    static let secondary = Color(uiColor: .secondaryLabel)
+    static let tertiary = Color(uiColor: .tertiaryLabel)
+    static let separator = Color(uiColor: .separator)
+    static let blue = Color(red: 0, green: 122.0 / 255.0, blue: 1)
+    static let star = Color(red: 1, green: 0.8, blue: 0)
+    static let searchFill = Color(uiColor: .systemGray5)
+}
+
+struct Card<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        content
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}
+
+struct NumberField: View {
+    var title: String
+    var unit: String
+    @Binding var value: Double
+    var digits: Int
+    var onEdit: () -> Void = {}
+
+    @FocusState private var focused: Bool
+    @State private var text = ""
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .foregroundStyle(Theme.label)
+            Spacer(minLength: 8)
+            TextField("0", text: $text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .focused($focused)
+                .frame(maxWidth: 140)
+                .onChange(of: text) { _, newValue in
+                    guard focused, let parsed = ShopFormat.parseDecimal(newValue) else { return }
+                    if parsed != value {
+                        value = parsed
+                        onEdit()
+                    }
+                }
+            Text(unit)
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondary)
+                .frame(width: 78, alignment: .leading)
+        }
+        .onAppear { text = rendered }
+        .onChange(of: value) { _, _ in
+            if !focused { text = rendered }
+        }
+        .onChange(of: focused) { _, isFocused in
+            if isFocused {
+                text = rendered
+            } else {
+                text = rendered
+            }
+        }
+    }
+
+    private var rendered: String {
+        ShopFormat.trimmed(value, maxDigits: digits, minDigits: min(1, digits))
+    }
+}
+
+struct MetricColumn: View {
+    var title: String
+    var value: String
+    var unit: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(Theme.secondary)
+            Text(value)
+                .font(.title3.weight(.semibold))
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+            Text(unit)
+                .font(.caption2)
+                .foregroundStyle(Theme.tertiary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct SharePayload: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+    var onDone: () -> Void
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in
+            onDone()
+        }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+struct OpenTool: Identifiable, Hashable {
+    var id: UUID
+}
