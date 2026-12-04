@@ -19,7 +19,10 @@ final class SmokeUITests: XCTestCase {
         clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
         hideKeyboard(app)
         capture("02-end-mill-editor", app: app)
-        app.buttons["save-tool"].tap()
+        let saveTool = app.buttons["save-tool"]
+        XCTAssertTrue(saveTool.waitForExistence(timeout: 5))
+        XCTAssertTrue(saveTool.isEnabled, "Save stayed disabled. Diameter field is \(app.textFields["field-Diameter"].value ?? "nil")")
+        saveTool.tap()
 
         let addMaterial = app.buttons["add-material"]
         XCTAssertTrue(addMaterial.waitForExistence(timeout: 5))
@@ -96,10 +99,8 @@ final class SmokeUITests: XCTestCase {
 
     private func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
-        element.tap()
-        if let current = element.value as? String, !current.isEmpty {
-            element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 1))
-        }
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 12))
         element.typeText(text)
     }
 
