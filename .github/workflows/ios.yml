@@ -86,7 +86,7 @@ jobs:
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/MasterMachinist-iOS-Simulator.zip"
           ls -lh "$RUNNER_TEMP/MasterMachinist-iOS-Simulator.zip"
 
-      - name: Boot the app and screenshot the home screen
+      - name: Boot the app and screenshot home and the tap drill chart
         run: |
           set -euo pipefail
           UDID="${{ steps.sim.outputs.udid }}"
