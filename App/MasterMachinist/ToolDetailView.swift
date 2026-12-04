@@ -160,6 +160,7 @@ struct ToolDetailView: View {
                     Text("Metric").tag(UnitSystem.metric)
                 }
                 .pickerStyle(.segmented)
+                .accessibilityIdentifier("tool-units")
                 .padding(.top, 4)
             }
         }

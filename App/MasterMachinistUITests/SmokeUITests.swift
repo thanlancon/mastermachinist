@@ -45,17 +45,19 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["48.90"].waitForExistence(timeout: 5))
         capture("05-end-mill-saved", app: app)
 
-        let units = app.segmentedControls["Units"]
-        XCTAssertTrue(units.waitForExistence(timeout: 5))
+        let units = app.descendants(matching: .any)["tool-units"]
+        XCTAssertTrue(units.waitForExistence(timeout: 5), "Tool unit picker was not on the detail screen.")
         units.buttons["Metric"].tap()
         app.buttons["Edit"].tap()
         let saveEdited = app.buttons["save-tool"]
         XCTAssertTrue(saveEdited.waitForExistence(timeout: 5))
         XCTAssertTrue(saveEdited.isEnabled, "Save stayed disabled while editing the metric tool.")
         saveEdited.tap()
-        XCTAssertTrue(app.navigationBars["End Mill"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.navigationBars["Edit tool"].exists)
-        XCTAssertTrue(units.buttons["Metric"].isSelected, "Edit and save dropped the metric unit override.")
+        let editorClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: saveEdited)
+        XCTAssertEqual(XCTWaiter().wait(for: [editorClosed], timeout: 5), .completed)
+        let metric = app.descendants(matching: .any)["tool-units"].buttons["Metric"]
+        XCTAssertTrue(metric.waitForExistence(timeout: 5))
+        XCTAssertTrue(metric.isSelected, "Edit and save dropped the metric unit override.")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '12.7 mm'")).firstMatch.waitForExistence(timeout: 5))
         capture("05b-metric-kept", app: app)
 
@@ -95,7 +97,7 @@ final class SmokeUITests: XCTestCase {
 
         app.terminate()
         app.launch()
-        let filter = app.segmentedControls["library-filter"]
+        let filter = app.descendants(matching: .any)["library-filter"]
         XCTAssertTrue(filter.waitForExistence(timeout: 5))
         filter.buttons["All"].tap()
         XCTAssertTrue(app.staticTexts["Half inch EM"].waitForExistence(timeout: 5))
