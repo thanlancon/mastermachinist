@@ -551,7 +551,7 @@ struct MaterialEditorView: View {
                         }
                     } else {
                         LabeledContent("Rigid feed") {
-                            Text("\(ShopFormat.fixed(model.feed, fractionDigits: 2)) \(model.unit.feedUnit)")
+                            Text("\(ShopFormat.fixed(model.feed, fractionDigits: 2, locale: .current)) \(model.unit.feedUnit)")
                         }
                         .accessibilityIdentifier("rigid-feed")
                         Text("Rigid feed is pitch × RPM. It is not a suggested cutting feed.")

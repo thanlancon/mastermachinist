@@ -34,6 +34,8 @@ struct NumberField: View {
 
     @FocusState private var focused: Bool
     @State private var text = ""
+    @State private var displayed = ""
+    @State private var replacing = false
 
     var body: some View {
         HStack(spacing: 8) {
@@ -47,28 +49,35 @@ struct NumberField: View {
                 .focused($focused)
                 .frame(maxWidth: 140)
                 .onChange(of: text) { _, newValue in
-                    guard focused, let parsed = ShopFormat.parseDecimal(newValue, locale: .current) else { return }
-                    if parsed != value {
-                        value = parsed
-                        onEdit()
+                    if replacing {
+                        replacing = false
+                        return
                     }
+                    guard focused else { return }
+                    guard let parsed = NumberEntry.editedValue(text: newValue, displayed: displayed, locale: .current) else { return }
+                    displayed = newValue
+                    guard parsed != value else { return }
+                    value = parsed
+                    onEdit()
                 }
             Text(unit)
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondary)
                 .frame(width: 78, alignment: .leading)
         }
-        .onAppear { text = rendered }
+        .onAppear { show(rendered) }
         .onChange(of: value) { _, _ in
-            if !focused { text = rendered }
+            if !focused { show(rendered) }
         }
         .onChange(of: focused) { _, isFocused in
-            if isFocused {
-                text = value == 0 ? "" : rendered
-            } else {
-                text = rendered
-            }
+            show(isFocused && value == 0 ? "" : rendered)
         }
+    }
+
+    private func show(_ next: String) {
+        if text != next { replacing = true }
+        displayed = next
+        text = next
     }
 
     private var rendered: String {
@@ -90,9 +99,11 @@ struct MetricColumn: View {
                 .font(.title3.weight(.semibold))
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
-            Text(unit)
-                .font(.caption2)
-                .foregroundStyle(Theme.tertiary)
+            if !unit.isEmpty {
+                Text(unit)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.tertiary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

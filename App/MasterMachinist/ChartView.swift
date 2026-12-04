@@ -191,13 +191,13 @@ struct ChartScreen: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(ShopFormat.calculatedHole(row.calculatedHoleInches, metric: metric))
+            Text(ShopFormat.calculatedHole(row.calculatedHoleInches, metric: metric, locale: .current))
                 .frame(width: 72, alignment: .trailing)
             Text(row.drill.name)
                 .frame(width: 72, alignment: .trailing)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(ShopFormat.percent(row.actualPercent))
+            Text(ShopFormat.percent(row.actualPercent, locale: .current))
                 .frame(width: 64, alignment: .trailing)
         }
         .font(.subheadline)
@@ -322,10 +322,10 @@ struct ChartEditor: View {
                     Toggle(row.isShipped && !isNew ? "Keep this drill instead of the chart size" : "Keep this drill instead of the nearest size", isOn: $pinDrill)
                     if let preview {
                         LabeledContent("Calculated hole") {
-                            Text(ShopFormat.calculatedHole(preview.calculatedHoleInches, metric: unit == .metric))
+                            Text(ShopFormat.calculatedHole(preview.calculatedHoleInches, metric: unit == .metric, locale: .current))
                         }
                         LabeledContent("Drill") { Text(preview.drill.name) }
-                        LabeledContent("Actual thread") { Text(ShopFormat.percent(preview.actualPercent)) }
+                        LabeledContent("Actual thread") { Text(ShopFormat.percent(preview.actualPercent, locale: .current)) }
                     }
                     TextField("Note", text: $note)
                 }

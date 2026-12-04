@@ -105,6 +105,32 @@ final class SmokeUITests: XCTestCase {
         capture("09-relaunch", app: app)
     }
 
+    func testGermanDecimalField() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ApplePersistenceIgnoreState", "YES",
+            "-AppleLanguages", "(de)",
+            "-AppleLocale", "de_DE",
+        ]
+        app.launch()
+        app.buttons["End Mill"].tap()
+        app.buttons["add-tool"].tap()
+        let name = app.textFields["tool-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        clearAndType(name, "German EM", in: app)
+        clearAndType(app.textFields["field-Diameter"], "0,5", in: app)
+        hideKeyboard(app)
+        let diameter = app.textFields["field-Diameter"]
+        let shown = diameter.value as? String ?? ""
+        XCTAssertTrue(shown.contains(","), "Diameter stayed dot-decimal: \(shown)")
+        let save = app.buttons["save-tool"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertTrue(save.isEnabled, "Save stayed disabled. Diameter field is \(shown)")
+        save.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0,500 in'")).firstMatch.waitForExistence(timeout: 5))
+        capture("10-german-decimal", app: app)
+    }
+
     private func capture(_ name: String, app: XCUIApplication) {
         let shot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
@@ -128,6 +154,10 @@ final class SmokeUITests: XCTestCase {
         }
         if app.keyboards.buttons["Done"].exists {
             app.keyboards.buttons["Done"].tap()
+            return
+        }
+        if app.keyboards.buttons["Fertig"].exists {
+            app.keyboards.buttons["Fertig"].tap()
             return
         }
         let title = app.navigationBars.staticTexts.firstMatch

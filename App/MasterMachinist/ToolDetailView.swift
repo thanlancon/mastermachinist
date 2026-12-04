@@ -169,27 +169,27 @@ struct ToolDetailView: View {
     private func geometryLine(_ tool: SDTool, unit: UnitSystem) -> String {
         switch tool.kind {
         case .endMill:
-            var parts = ["End mill", "\(ShopFormat.length(tool.diameterInches, unit: unit)) \(unit.lengthUnit)"]
+            var parts = ["End mill", "\(ShopFormat.length(tool.diameterInches, unit: unit, locale: .current)) \(unit.lengthUnit)"]
             if tool.fluteCount > 0 { parts.append("\(tool.fluteCount) flutes") }
             if tool.depthOfCutInches > 0 {
-                parts.append("DOC \(ShopFormat.length(tool.depthOfCutInches, unit: unit)) \(unit.lengthUnit)")
+                parts.append("DOC \(ShopFormat.length(tool.depthOfCutInches, unit: unit, locale: .current)) \(unit.lengthUnit)")
             }
             if !tool.coating.isEmpty { parts.append(tool.coating) }
             return parts.joined(separator: " · ")
         case .drill:
-            var parts = ["Drill", "\(ShopFormat.length(tool.diameterInches, unit: unit)) \(unit.lengthUnit)"]
-            if tool.pointAngleDegrees > 0 { parts.append("\(ShopFormat.trimmed(tool.pointAngleDegrees, maxDigits: 1, minDigits: 0))°") }
+            var parts = ["Drill", "\(ShopFormat.length(tool.diameterInches, unit: unit, locale: .current)) \(unit.lengthUnit)"]
+            if tool.pointAngleDegrees > 0 { parts.append("\(ShopFormat.trimmed(tool.pointAngleDegrees, maxDigits: 1, minDigits: 0, locale: .current))°") }
             if tool.peckInches > 0 {
-                parts.append("peck \(ShopFormat.length(tool.peckInches, unit: unit)) \(unit.lengthUnit)")
+                parts.append("peck \(ShopFormat.length(tool.peckInches, unit: unit, locale: .current)) \(unit.lengthUnit)")
             }
             return parts.joined(separator: " · ")
         case .tap:
-            var parts = ["Major Ø \(ShopFormat.length(tool.majorDiameterInches, unit: unit)) \(unit.lengthUnit)"]
+            var parts = ["Major Ø \(ShopFormat.length(tool.majorDiameterInches, unit: unit, locale: .current)) \(unit.lengthUnit)"]
             if unit == .inch, tool.threadsPerInch > 0 {
-                parts.append("\(ShopFormat.trimmed(tool.threadsPerInch, maxDigits: 1, minDigits: 0)) TPI")
+                parts.append("\(ShopFormat.trimmed(tool.threadsPerInch, maxDigits: 1, minDigits: 0, locale: .current)) TPI")
             }
             if tool.pitchInches > 0 {
-                parts.append("pitch \(ShopFormat.length(tool.pitchInches, unit: unit)) \(unit.lengthUnit)")
+                parts.append("pitch \(ShopFormat.length(tool.pitchInches, unit: unit, locale: .current)) \(unit.lengthUnit)")
             }
             return parts.joined(separator: " · ")
         }
@@ -220,7 +220,7 @@ struct ToolDetailView: View {
         let size: String = {
             guard let inches else { return "—" }
             let label = name.isEmpty ? DrillCatalog.label(forInches: inches, family: unit == .metric ? .metric : .inch) : name
-            let decimal = ShopFormat.drillSize(inches, unit: unit)
+            let decimal = ShopFormat.drillSize(inches, unit: unit, locale: .current)
             if label == decimal || label.hasSuffix(unit.lengthUnit) {
                 return "\(decimal) \(unit.lengthUnit)"
             }
@@ -231,7 +231,7 @@ struct ToolDetailView: View {
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text(size).font(.body.weight(.semibold))
-                Text(percent == nil ? "Percent not set" : "\(ShopFormat.percent(percent)) of thread")
+                Text(percent == nil ? "Percent not set" : "\(ShopFormat.percent(percent, locale: .current)) of thread")
                     .font(.caption)
                     .foregroundStyle(Theme.secondary)
             }
@@ -253,26 +253,27 @@ struct ToolDetailView: View {
                     .font(.headline)
                     .foregroundStyle(Theme.label)
                 if tool.kind == .tap {
-                    valueRow(unit == .inch ? "SFM" : "SMM", "\(ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit)) \(unit.surfaceUnit)")
-                    valueRow("RPM", "\(ShopFormat.rpm(derived.rpm)) rev/min")
-                    valueRow("Pitch", tool.pitchInches > 0 ? "\(ShopFormat.fixed(unit == .metric ? UnitConversion.millimeters(inches: tool.pitchInches) : tool.pitchInches, fractionDigits: 4)) \(unit == .inch ? "in/rev" : "mm/rev")" : "—")
-                    valueRow("Rigid feed", "\(ShopFormat.feed(derived.rigidTapInchesPerMinute, unit: unit)) \(unit.feedUnit)")
+                    valueRow(unit == .inch ? "SFM" : "SMM", "\(ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit, locale: .current)) \(unit.surfaceUnit)")
+                    valueRow("RPM", "\(ShopFormat.rpm(derived.rpm, locale: .current)) rev/min")
+                    valueRow("Pitch", tool.pitchInches > 0 ? "\(ShopFormat.fixed(unit == .metric ? UnitConversion.millimeters(inches: tool.pitchInches) : tool.pitchInches, fractionDigits: 4, locale: .current)) \(unit == .inch ? "in/rev" : "mm/rev")" : "—")
+                    valueRow("Rigid feed", "\(ShopFormat.feed(derived.rigidTapInchesPerMinute, unit: unit, locale: .current)) \(unit.feedUnit)")
                 } else if tool.kind == .drill {
                     HStack(alignment: .top) {
-                        MetricColumn(title: unit == .inch ? "SFM" : "SMM", value: ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit), unit: unit.surfaceUnit)
-                        MetricColumn(title: "RPM", value: ShopFormat.rpm(derived.rpm), unit: "rev/min")
-                        MetricColumn(title: unit == .inch ? "IPR" : "mm/rev", value: ShopFormat.chip(material.chipInches, unit: unit), unit: unit.revolutionUnit)
-                        MetricColumn(title: unit == .inch ? "IPM" : "Feed", value: ShopFormat.feed(derived.inchesPerMinute, unit: unit), unit: unit.feedUnit)
+                        MetricColumn(title: unit == .inch ? "SFM" : "SMM", value: ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit, locale: .current), unit: unit.surfaceUnit)
+                        MetricColumn(title: "RPM", value: ShopFormat.rpm(derived.rpm, locale: .current), unit: "rev/min")
+                        MetricColumn(title: unit == .inch ? "IPR" : "mm/rev", value: ShopFormat.chip(material.chipInches, unit: unit, locale: .current), unit: unit == .inch ? unit.revolutionUnit : "")
+                        MetricColumn(title: unit == .inch ? "IPM" : "Feed", value: ShopFormat.feed(derived.inchesPerMinute, unit: unit, locale: .current), unit: unit.feedUnit)
                     }
                 } else {
                     HStack(alignment: .top) {
-                        MetricColumn(title: unit == .inch ? "SFM" : "SMM", value: ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit), unit: unit.surfaceUnit)
-                        MetricColumn(title: "RPM", value: ShopFormat.rpm(derived.rpm), unit: "rev/min")
-                        MetricColumn(title: "Chip load", value: ShopFormat.chip(material.chipInches, unit: unit), unit: unit.chipUnit)
-                        MetricColumn(title: unit == .inch ? "IPM" : "Feed", value: ShopFormat.feed(derived.inchesPerMinute, unit: unit), unit: unit.feedUnit)
+                        MetricColumn(title: unit == .inch ? "SFM" : "SMM", value: ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit, locale: .current), unit: unit.surfaceUnit)
+                        MetricColumn(title: "RPM", value: ShopFormat.rpm(derived.rpm, locale: .current), unit: "rev/min")
+                        MetricColumn(title: "Chip load", value: ShopFormat.chip(material.chipInches, unit: unit, locale: .current), unit: unit.chipUnit)
+                        MetricColumn(title: unit == .inch ? "IPM" : "Feed", value: ShopFormat.feed(derived.inchesPerMinute, unit: unit, locale: .current), unit: unit.feedUnit)
                     }
                     if let ipr = derived.inchesPerRevolution {
-                        Text("\(unit == .inch ? "IPR" : "mm/rev") \(ShopFormat.chip(ipr, unit: unit)) \(unit.revolutionUnit)")
+                        let amount = ShopFormat.chip(ipr, unit: unit, locale: .current)
+                        Text(unit == .inch ? "IPR \(amount) \(unit.revolutionUnit)" : "\(amount) \(unit.revolutionUnit)")
                             .font(.caption)
                             .foregroundStyle(Theme.secondary)
                     }
@@ -303,9 +304,9 @@ struct ToolDetailView: View {
                 pitchInches: tool.pitchInches,
                 inputs: CuttingInputs(surfaceFeetPerMinute: material.surfaceFeetPerMinute, chipInches: 0)
             )
-            let pitch = ShopFormat.fixed(unit == .metric ? UnitConversion.millimeters(inches: tool.pitchInches) : tool.pitchInches, fractionDigits: 4)
-            let feed = ShopFormat.feed(derived.rigidTapInchesPerMinute, unit: unit)
-            let rpm = ShopFormat.rpm(derived.rpm)
+            let pitch = ShopFormat.fixed(unit == .metric ? UnitConversion.millimeters(inches: tool.pitchInches) : tool.pitchInches, fractionDigits: 4, locale: .current)
+            let feed = ShopFormat.feed(derived.rigidTapInchesPerMinute, unit: unit, locale: .current)
+            let rpm = ShopFormat.rpm(derived.rpm, locale: .current)
             return "Rigid tapping feed is \(pitch) \(unit == .inch ? "in/rev" : "mm/rev") × \(rpm) RPM = \(feed) \(unit.feedUnit). \(ShopCopy.disclaimer)"
         }
         return ShopCopy.disclaimer
