@@ -1,0 +1,118 @@
+import XCTest
+
+final class SmokeUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    func testLibraryChartAndRelaunch() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+        app.launch()
+        capture("01-home", app: app)
+
+        app.buttons["End Mill"].tap()
+        app.buttons["add-tool"].tap()
+        let name = app.textFields["tool-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        clearAndType(name, "Half inch EM", in: app)
+        clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
+        hideKeyboard(app)
+        capture("02-end-mill-editor", app: app)
+        app.buttons["save-tool"].tap()
+
+        let addMaterial = app.buttons["add-material"]
+        XCTAssertTrue(addMaterial.waitForExistence(timeout: 5))
+        capture("03-end-mill-detail", app: app)
+        addMaterial.tap()
+        let materialName = app.textFields["material-name"]
+        XCTAssertTrue(materialName.waitForExistence(timeout: 5))
+        clearAndType(materialName, "6061", in: app)
+        clearAndType(app.textFields["field-SFM"], "800", in: app)
+        clearAndType(app.textFields["field-Chip load"], "0.004", in: app)
+        hideKeyboard(app)
+        let rpm = app.textFields["field-RPM"]
+        let ipm = app.textFields["field-IPM"]
+        XCTAssertTrue(rpm.waitForExistence(timeout: 5))
+        XCTAssertEqual(rpm.value as? String, "6112")
+        XCTAssertEqual(ipm.value as? String, "48.9")
+        capture("04-end-mill-speed", app: app)
+        app.buttons["save-material"].tap()
+        XCTAssertTrue(app.staticTexts["6,112"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["48.90"].waitForExistence(timeout: 5))
+        capture("05-end-mill-saved", app: app)
+
+        app.navigationBars.buttons["MasterMachinist"].tap()
+        app.buttons["Tap"].tap()
+        app.buttons["add-tool"].tap()
+        let tapName = app.textFields["tool-name"]
+        XCTAssertTrue(tapName.waitForExistence(timeout: 5))
+        clearAndType(tapName, "Quarter twenty", in: app)
+        clearAndType(app.textFields["field-Major Ø"], "0.25", in: app)
+        clearAndType(app.textFields["field-TPI"], "20", in: app)
+        hideKeyboard(app)
+        app.buttons["save-tool"].tap()
+        XCTAssertTrue(addMaterial.waitForExistence(timeout: 5))
+        addMaterial.tap()
+        let tapMaterial = app.textFields["material-name"]
+        XCTAssertTrue(tapMaterial.waitForExistence(timeout: 5))
+        clearAndType(tapMaterial, "4140", in: app)
+        clearAndType(app.textFields["field-SFM"], "50", in: app)
+        hideKeyboard(app)
+        let rigid = app.otherElements["rigid-feed"]
+        XCTAssertTrue(rigid.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["38.20 in/min"].waitForExistence(timeout: 5))
+        capture("06-tap-rigid-feed", app: app)
+        app.buttons["save-material"].tap()
+        XCTAssertTrue(app.staticTexts["38.20 in/min"].waitForExistence(timeout: 5))
+        capture("07-tap-saved", app: app)
+
+        app.tabBars.buttons["Chart"].tap()
+        app.buttons["Metric"].tap()
+        let search = app.textFields["chart-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        clearAndType(search, "m12x1.75", in: app)
+        hideKeyboard(app)
+        XCTAssertTrue(app.staticTexts["M12 × 1.75"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["10.2 mm"].waitForExistence(timeout: 5))
+        capture("08-chart-m12", app: app)
+
+        app.terminate()
+        app.launch()
+        app.buttons["End Mill"].tap()
+        XCTAssertTrue(app.staticTexts["Half inch EM"].waitForExistence(timeout: 5))
+        app.buttons["Tap"].tap()
+        XCTAssertTrue(app.staticTexts["Quarter twenty"].waitForExistence(timeout: 5))
+        capture("09-relaunch", app: app)
+    }
+
+    private func capture(_ name: String, app: XCUIApplication) {
+        let shot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: shot)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        element.tap()
+        if let current = element.value as? String, !current.isEmpty {
+            element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 1))
+        }
+        element.typeText(text)
+    }
+
+    private func hideKeyboard(_ app: XCUIApplication) {
+        if app.keyboards.buttons["Return"].exists {
+            app.keyboards.buttons["Return"].tap()
+            return
+        }
+        if app.keyboards.buttons["Done"].exists {
+            app.keyboards.buttons["Done"].tap()
+            return
+        }
+        let title = app.navigationBars.staticTexts.firstMatch
+        if title.exists { title.tap() }
+    }
+}

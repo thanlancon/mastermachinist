@@ -78,16 +78,38 @@ targets:
     configFiles:
       Debug: Config/Signing.xcconfig
       Release: Config/Signing.xcconfig
+  MasterMachinistUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: App/MasterMachinistUITests
+    dependencies:
+      - target: MasterMachinist
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.happyhaa.mastermachinist.uitests
+        PRODUCT_NAME: MasterMachinistUITests
+        TEST_TARGET_NAME: MasterMachinist
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
 schemes:
   MasterMachinist:
     build:
       targets:
         MasterMachinist: all
         MasterMachinistTests: [test]
+        MasterMachinistUITests: [test]
     test:
       gatherCoverageData: false
       targets:
         - MasterMachinistTests
+        - MasterMachinistUITests
     run:
       config: Debug
     archive:

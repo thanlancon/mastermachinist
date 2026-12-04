@@ -68,15 +68,33 @@ jobs:
       - name: Build and test on the simulator
         run: |
           set -euo pipefail
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcodebuild \
             -project MasterMachinist.xcodeproj \
             -scheme MasterMachinist \
             -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
             -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             clean test
+
+      - name: Collect UI test screenshots
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ui-screenshots"
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/TestResults.xcresult" \
+            --output-path "$RUNNER_TEMP/ui-screenshots" || true
+          find "$RUNNER_TEMP/TestResults.xcresult" "$RUNNER_TEMP/DerivedData" \
+            -type f \( -iname '*.png' -o -iname '*.jpeg' \) -print0 2>/dev/null |
+            while IFS= read -r -d '' file; do
+              cp "$file" "$RUNNER_TEMP/ui-screenshots/$(basename "$file")" || true
+            done
+          find "$RUNNER_TEMP/ui-screenshots" -type f -print
+          test -n "$(find "$RUNNER_TEMP/ui-screenshots" -type f | head -1)"
 
       - name: Zip the simulator app
         run: |
@@ -112,4 +130,12 @@ jobs:
             ${{ runner.temp }}/MasterMachinist-iOS-Simulator.zip
             ${{ runner.temp }}/MasterMachinist-home.png
             ${{ runner.temp }}/MasterMachinist-chart.png
+          if-no-files-found: error
+
+      - name: Upload UI test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MasterMachinist-UITest-Screenshots
+          path: ${{ runner.temp }}/ui-screenshots
           if-no-files-found: error
