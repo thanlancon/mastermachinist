@@ -278,21 +278,48 @@ public enum CuttingMath {
 
 public enum ShopFormat {
     /// `locale` chooses the decimal mark. In `de_DE`, `1,250` is 1.25. In `en_US`, it is 1,250.
+    /// A lone comma in a dot-decimal locale, or a lone dot in a comma-decimal locale, is read as a
+    /// decimal when a leading zero or a non-group length would make the thousands reading nonsense.
+    /// `0,125` in `en_US` is 0.125. A 3-digit group after a non-zero whole number stays grouping.
     public static func parseDecimal(_ text: String, locale: Locale = .current) -> Double? {
         var raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if raw.isEmpty { return nil }
         raw = raw.replacingOccurrences(of: " ", with: "")
         raw = raw.replacingOccurrences(of: "\u{00a0}", with: "")
         raw = raw.replacingOccurrences(of: "\u{202f}", with: "")
-        let decimal = locale.decimalSeparator ?? "."
+        let decimal = locale.decimalSeparator.flatMap { $0.isEmpty ? nil : $0 } ?? "."
         let grouping = locale.groupingSeparator ?? ""
+        if let alternate = alternateDecimal(raw, decimal: decimal) {
+            return alternate
+        }
+        var normalized = raw
         if !grouping.isEmpty, grouping != decimal {
-            raw = raw.replacingOccurrences(of: grouping, with: "")
+            normalized = normalized.replacingOccurrences(of: grouping, with: "")
         }
         if decimal != "." {
-            raw = raw.replacingOccurrences(of: decimal, with: ".")
+            normalized = normalized.replacingOccurrences(of: decimal, with: ".")
         }
-        return Double(raw)
+        let dots = normalized.filter { $0 == "." }.count
+        if normalized.contains(",") || dots > 1 { return nil }
+        return Double(normalized)
+    }
+
+    /// The other separator is a decimal mark when it is not a normal thousands group.
+    private static func alternateDecimal(_ raw: String, decimal: String) -> Double? {
+        let other: Character = decimal == "," ? "." : ","
+        guard raw.contains(other), !raw.contains(decimal) else { return nil }
+        let parts = raw.split(separator: other, omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return nil }
+        let whole = String(parts[0])
+        let fraction = String(parts[1])
+        guard (1...4).contains(fraction.count), fraction.allSatisfy(\.isNumber) else { return nil }
+        let negative = whole.hasPrefix("-")
+        let digits = negative ? String(whole.dropFirst()) : whole
+        guard digits.isEmpty || digits.allSatisfy(\.isNumber) else { return nil }
+        let leadingZero = digits.isEmpty || digits.allSatisfy { $0 == "0" }
+        if fraction.count == 3, !leadingZero { return nil }
+        let wholeDigits = digits.isEmpty ? "0" : digits
+        return Double((negative ? "-" : "") + wholeDigits + "." + fraction)
     }
 
     public static func fixed(_ value: Double, fractionDigits: Int) -> String {
@@ -313,21 +340,40 @@ public enum ShopFormat {
         while fracText.count < digits {
             fracText = "0" + fracText
         }
-        return sign + String(whole) + "." + fracText
+        return applyingDecimalSeparator(sign + String(whole) + "." + fracText, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    /// Same digits as `fixed`, with `locale`'s decimal separator.
+    public static func fixed(_ value: Double, fractionDigits: Int, locale: Locale) -> String {
+        let text = fixed(value, fractionDigits: fractionDigits)
+        return applyingDecimalSeparator(text, locale: locale)
     }
 
     /// Up to `maxDigits` fraction digits, keeping at least `minDigits`.
     public static func trimmed(_ value: Double, maxDigits: Int, minDigits: Int) -> String {
+        trimmed(value, maxDigits: maxDigits, minDigits: minDigits, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    /// Up to `maxDigits` fraction digits, using `locale`'s decimal separator.
+    public static func trimmed(_ value: Double, maxDigits: Int, minDigits: Int, locale: Locale) -> String {
         let text = fixed(value, fractionDigits: maxDigits)
-        guard text.contains("."), maxDigits > minDigits else { return text }
+        guard text.contains("."), maxDigits > minDigits else {
+            return applyingDecimalSeparator(text, locale: locale)
+        }
         let parts = text.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 2 else { return text }
+        guard parts.count == 2 else { return applyingDecimalSeparator(text, locale: locale) }
         var frac = String(parts[1])
         while frac.count > minDigits, frac.last == "0" {
             frac.removeLast()
         }
-        if frac.isEmpty { return String(parts[0]) }
-        return String(parts[0]) + "." + frac
+        let trimmed = frac.isEmpty ? String(parts[0]) : String(parts[0]) + "." + frac
+        return applyingDecimalSeparator(trimmed, locale: locale)
+    }
+
+    private static func applyingDecimalSeparator(_ text: String, locale: Locale) -> String {
+        let decimal = locale.decimalSeparator.flatMap { $0.isEmpty ? nil : $0 } ?? "."
+        if decimal == "." { return text }
+        return text.replacingOccurrences(of: ".", with: decimal)
     }
 
     public static func integerGrouped(_ value: Int) -> String {

@@ -162,6 +162,43 @@ public enum TapChart {
         publishedDrills[id]
     }
 
+    /// The drill a new tap should start from. A shipped chart row for this major, pitch, and
+    /// style wins. Otherwise the nearest stock drill within 0.0015 in or 0.03 mm of the
+    /// target-percent hole, with the percent recomputed for that drill.
+    public static func seededDrill(
+        majorInches: Double,
+        pitchInches: Double,
+        style: TapStyle,
+        targetPercent: Double,
+        family: DrillFamily,
+        preferChart: Bool = true
+    ) -> (name: String, inches: Double, percent: Double)? {
+        guard majorInches > 0, pitchInches > 0 else { return nil }
+        if preferChart,
+           let row = shippedRows().first(where: {
+               $0.style == style
+                   && abs($0.majorInches - majorInches) <= 1e-6
+                   && abs($0.pitchInches - pitchInches) <= 1e-6
+           }) {
+            return (row.drill.name, row.drill.inches, row.actualPercent)
+        }
+        guard let hole = ShopMath.drillDiameter(major: majorInches, pitch: pitchInches, percent: targetPercent, style: style) else {
+            return nil
+        }
+        let nearest = DrillCatalog.nearest(toInches: hole, family: family)
+        let limit = family == .metric ? 0.03 / ShopMath.millimetersPerInch : 0.0015
+        if abs(nearest.inches - hole) <= limit {
+            let percent = ShopMath.percentOfThread(
+                major: majorInches,
+                pitch: pitchInches,
+                drill: nearest.inches,
+                style: style
+            ) ?? targetPercent
+            return (nearest.name, nearest.inches, percent)
+        }
+        return (DrillCatalog.label(forInches: hole, family: family), hole, targetPercent)
+    }
+
     public static func resolve(_ state: ChartSnapshot) -> [TapChartRow] {
         let overrides = Dictionary(state.overrides.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
         let hidden = Set(state.hiddenIDs)

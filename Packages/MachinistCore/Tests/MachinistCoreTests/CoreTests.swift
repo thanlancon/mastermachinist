@@ -547,7 +547,32 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(ShopFormat.parseDecimal("6.112", locale: de), 6112)
         XCTAssertEqual(ShopFormat.parseDecimal(".25", locale: us), 0.25)
         XCTAssertEqual(ShopFormat.parseDecimal("97.79", locale: us), 97.79)
+        XCTAssertEqual(ShopFormat.parseDecimal("0,125", locale: us), 0.125)
+        XCTAssertEqual(ShopFormat.parseDecimal("0,004", locale: us), 0.004)
+        XCTAssertEqual(ShopFormat.parseDecimal("1,25", locale: us), 1.25)
+        XCTAssertEqual(ShopFormat.parseDecimal("0.25", locale: de), 0.25)
+        XCTAssertEqual(ShopFormat.parseDecimal("0.125", locale: de), 0.125)
         XCTAssertNil(ShopFormat.parseDecimal("  ", locale: us))
+        for locale in [us, de] {
+            for value in [0.25, 0.125, 1.5, 12.7, 0.004, 800.0] {
+                let text = ShopFormat.trimmed(value, maxDigits: 4, minDigits: 1, locale: locale)
+                let parsed = ShopFormat.parseDecimal(text, locale: locale)
+                XCTAssertEqual(parsed ?? -1, value, accuracy: 0.0001, "\(locale.identifier) \(text)")
+            }
+        }
+    }
+
+    func testQuarterTwentyCutSeedsNumberSeven() {
+        let seeded = TapChart.seededDrill(
+            majorInches: 0.25,
+            pitchInches: 1.0 / 20.0,
+            style: .cut,
+            targetPercent: 75,
+            family: .inch
+        )
+        XCTAssertEqual(seeded?.name, "#7")
+        XCTAssertEqual(ShopFormat.percent(seeded?.percent), "75.4%")
+        XCTAssertEqual(seeded?.inches ?? 0, 0.201, accuracy: 0.0001)
     }
 }
 

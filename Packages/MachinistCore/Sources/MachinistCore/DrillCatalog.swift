@@ -32,10 +32,11 @@ public enum DrillCatalog {
         return StandardDrill(name: winner.name, inches: winner.inches)
     }
 
-    /// Name a hole the user typed. A stock drill within 0.0002 in keeps its name.
+    /// Name a hole the user typed. A stock drill within 0.0015 in, or 0.03 mm, keeps its name.
     public static func label(forInches inches: Double, family: DrillFamily) -> String {
         let match = nearest(toInches: inches, family: family)
-        if abs(match.inches - inches) <= 0.0002 {
+        let limit = family == .metric ? 0.03 / ShopMath.millimetersPerInch : 0.0015
+        if abs(match.inches - inches) <= limit {
             return match.name
         }
         if family == .metric {
