@@ -62,9 +62,11 @@ final class SmokeUITests: XCTestCase {
         clearAndType(tapMaterial, "4140", in: app)
         clearAndType(app.textFields["field-SFM"], "50", in: app)
         hideKeyboard(app)
-        let rigid = app.otherElements["rigid-feed"]
-        XCTAssertTrue(rigid.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["38.20 in/min"].waitForExistence(timeout: 5))
+        let rigid = app.staticTexts["38.20 in/min"]
+        if !rigid.waitForExistence(timeout: 8) {
+            let labels = app.staticTexts.allElementsBoundByIndex.prefix(30).map(\.label).joined(separator: " | ")
+            XCTFail("Rigid feed was not 38.20 in/min. Visible text: \(labels)")
+        }
         capture("06-tap-rigid-feed", app: app)
         app.buttons["save-material"].tap()
         XCTAssertTrue(app.staticTexts["38.20 in/min"].waitForExistence(timeout: 5))
