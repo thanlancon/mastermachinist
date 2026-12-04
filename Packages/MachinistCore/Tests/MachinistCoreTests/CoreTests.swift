@@ -209,15 +209,15 @@ final class CoreTests: XCTestCase {
         }
         let expected: [(String, String, String, String)] = [
             ("#4-40 UNC", "0.0876", "2.35 mm", "60.0%"),
-            ("#6-32 UNC", "0.1076", "2.7 mm", "78.1%"),
-            ("#8-32 UNC", "0.1336", "3.5 mm", "64.6%"),
-            ("#10-24 UNC", "0.1494", "3.8 mm", "74.6%"),
-            ("1/4-20 UNC", "0.2013", "5.1 mm", "75.8%"),
-            ("5/16-18 UNC", "0.2584", "6.5 mm", "78.4%"),
-            ("3/8-16 UNC", "0.3141", "7.9 mm", "78.8%"),
-            ("7/16-14 UNC", "0.3679", "9.3 mm", "76.9%"),
-            ("1/2-13 UNC", "0.4251", "10.7 mm", "78.8%"),
-            ("5/8-11 UNC", "0.5364", "13.5 mm", "79.2%"),
+            ("#6-32 UNC", "0.1076", "#36", "77.6%"),
+            ("#8-32 UNC", "0.1336", "#29", "69.0%"),
+            ("#10-24 UNC", "0.1494", "#25", "74.8%"),
+            ("1/4-20 UNC", "0.2013", "#7", "75.4%"),
+            ("5/16-18 UNC", "0.2584", "F", "76.9%"),
+            ("3/8-16 UNC", "0.3141", "5/16", "77.0%"),
+            ("7/16-14 UNC", "0.3679", "U", "74.9%"),
+            ("1/2-13 UNC", "0.4251", "27/64", "78.2%"),
+            ("5/8-11 UNC", "0.5364", "17/32", "79.4%"),
             ("3/4-10 UNC", "0.6526", "16.5 mm", "77.3%"),
         ]
         for item in expected {
@@ -260,29 +260,65 @@ final class CoreTests: XCTestCase {
 
     func testPublishedCutDrillsThatAgree() {
         let agreed = [
-            "#4-40 UNC": "2.35 mm", "#6-32 UNC": "2.7 mm", "#8-32 UNC": "3.5 mm", "#10-24 UNC": "3.8 mm",
-            "#10-32 UNF": "4.1 mm", "1/4-20 UNC": "5.1 mm", "5/16-18 UNC": "6.5 mm", "3/8-16 UNC": "7.9 mm",
-            "7/16-14 UNC": "9.3 mm", "1/2-13 UNC": "10.7 mm", "5/8-11 UNC": "13.5 mm", "3/4-10 UNC": "16.5 mm",
-            "1/4-28 UNF": "5.5 mm", "5/16-24 UNF": "6.9 mm", "3/8-24 UNF": "8.5 mm", "M6 × 1": "5 mm",
-            "M8 × 1.25": "6.8 mm", "M10 × 1.5": "8.5 mm", "M3 × 0.5": "2.5 mm", "M8 × 1": "7 mm",
+            "#6-32 UNC": "#36", "#8-32 UNC": "#29", "#10-24 UNC": "#25",
+            "1/4-20 UNC": "#7", "5/16-18 UNC": "F", "3/8-16 UNC": "5/16",
+            "7/16-14 UNC": "U", "1/2-13 UNC": "27/64", "5/8-11 UNC": "17/32",
+            "5/16-24 UNF": "I", "1/2-20 UNF": "29/64", "M6 × 1": "5 mm",
+            "M8 × 1.25": "6.8 mm", "M10 × 1.5": "8.5 mm", "M3 × 0.5": "2.5 mm",
+            "M3.5 × 0.6": "2.9 mm", "M8 × 1": "7 mm", "M12 × 1.5": "10.5 mm",
         ]
         let rows = Dictionary(uniqueKeysWithValues: TapChart.shippedRows().filter { $0.style == .cut }.map { ($0.designation, $0) })
         for (designation, drill) in agreed {
             XCTAssertEqual(rows[designation]?.drill.name, drill, designation)
+            let row = rows[designation]!
+            let computed = ShopMath.percentOfThread(
+                major: row.majorInches,
+                pitch: row.pitchInches,
+                drill: row.drill.inches,
+                style: .cut
+            )
+            XCTAssertEqual(row.actualPercent, computed ?? -1, accuracy: 1e-9, designation)
         }
     }
 
-    func testKnownChartDisagreementsStayVisible() {
+    func testPublishedDrillsAndComputedPercents() {
         let rows = Dictionary(uniqueKeysWithValues: TapChart.shippedRows().map { ($0.id, $0) })
-        XCTAssertEqual(rows["mc-cut-M12x1.75"]?.drill.name, "10.2 mm")
-        XCTAssertEqual(rows["mc-cut-M8x1.25"]?.drill.name, "6.8 mm")
-        XCTAssertEqual(rows["mc-cut-M2.5x0.45"]?.drill.name, "2.05 mm")
-        XCTAssertEqual(rows["mf-cut-M10x1.25"]?.drill.name, "8.75 mm")
+        XCTAssertEqual(rows.count, 128)
+        XCTAssertTrue(rows.values.allSatisfy { !$0.drillPinned })
+
+        let m12 = rows["mc-cut-M12x1.75"]!
+        XCTAssertEqual(m12.drill.name, "10.2 mm")
+        XCTAssertEqual(ShopFormat.percent(m12.actualPercent), "79.2%")
+        XCTAssertEqual(m12.calculatedHoleInches * 25.4, 10.295, accuracy: 0.001)
+
+        let m25 = rows["mc-cut-M2.5x0.45"]!
+        XCTAssertEqual(m25.drill.name, "2.05 mm")
+        XCTAssertEqual(ShopFormat.percent(m25.actualPercent), "77.0%")
+
+        let m8 = rows["mc-cut-M8x1.25"]!
+        XCTAssertEqual(m8.drill.name, "6.8 mm")
+        XCTAssertEqual(ShopFormat.percent(m8.actualPercent), "73.9%")
+
+        let fine = rows["mf-cut-M10x1.25"]!
+        XCTAssertEqual(fine.drill.name, "8.75 mm")
+        XCTAssertEqual(ShopFormat.percent(fine.actualPercent), "77.0%")
         XCTAssertEqual(rows["mf-cut-M12x1.25"]?.drill.name, "10.75 mm")
-        XCTAssertEqual(rows["unc-form-1_4-20"]?.drill.name, "5.71 mm")
-        XCTAssertEqual(rows["unf-form-1_2-20"]?.drill.name, "12.09 mm")
-        XCTAssertEqual(ShopFormat.percent(rows["mc-cut-M12x1.75"]?.actualPercent), "79.2%")
-        XCTAssertEqual(ShopFormat.percent(rows["unc-form-1_4-20"]?.actualPercent), "74.1%")
+        XCTAssertEqual(rows["mf-cut-M6x0.75"]?.drill.name, "5.25 mm")
+
+        XCTAssertEqual(rows["unc-cut-4-40"]?.drill.name, "2.35 mm")
+        XCTAssertEqual(ShopFormat.percent(rows["unc-cut-4-40"]?.actualPercent), "60.0%")
+        XCTAssertEqual(rows["unf-cut-4-48"]?.drill.name, "2.4 mm")
+        XCTAssertEqual(rows["unc-form-1_4-20"]?.drill.name, "5.7 mm")
+        XCTAssertEqual(ShopFormat.percent(rows["unc-form-1_4-20"]?.actualPercent), "75.3%")
+        XCTAssertEqual(rows["unf-form-1_2-20"]?.drill.name, "12.1 mm")
+        XCTAssertEqual(ShopFormat.percent(rows["unf-form-1_2-20"]?.actualPercent), "69.5%")
+        XCTAssertEqual(rows["mc-form-M6x1"]?.drill.name, "5.55 mm")
+        XCTAssertEqual(ShopFormat.percent(rows["mc-form-M6x1"]?.actualPercent), "66.2%")
+
+        XCTAssertTrue(ShopCopy.chartNote.contains("OSG and Tapmatic"))
+        XCTAssertTrue(ShopCopy.chartNote.contains("not cutting speeds"))
+        XCTAssertTrue(ShopCopy.chartFootnote.contains("OSG"))
+        XCTAssertTrue(ShopCopy.chartFormFootnote.contains("6HX"))
     }
 
     func testTieBreakPicksTheLargerDrill() {

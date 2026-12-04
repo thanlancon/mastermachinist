@@ -13,7 +13,14 @@ struct MasterMachinistApp: App {
 }
 
 struct RootView: View {
-    @State private var tab = ProcessInfo.processInfo.arguments.contains("--show-chart") ? 1 : 0
+    @State private var tab = Self.opensOnChart ? 1 : 0
+
+    /// CI passes `-TapDrillChart` so the chart screenshot is not the home tab.
+    /// A normal launch stays on the library.
+    private static var opensOnChart: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        return args.contains("-TapDrillChart") || args.contains("--show-chart")
+    }
 
     var body: some View {
         TabView(selection: $tab) {

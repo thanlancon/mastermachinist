@@ -158,6 +158,10 @@ public enum TapChart {
         resolve(.empty).filter(\.isShipped)
     }
 
+    public static func publishedDrill(id: String) -> StandardDrill? {
+        publishedDrills[id]
+    }
+
     public static func resolve(_ state: ChartSnapshot) -> [TapChartRow] {
         let overrides = Dictionary(state.overrides.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
         let hidden = Set(state.hiddenIDs)
@@ -166,6 +170,7 @@ public enum TapChart {
             let override = overrides[definition.id]
             let target = override?.targetPercent ?? definition.target
             let pinned = override?.drillInches
+            guard let published = publishedDrills[definition.id] else { continue }
             guard let row = make(
                 id: definition.id,
                 series: definition.series,
@@ -178,7 +183,8 @@ public enum TapChart {
                 pinned: pinned,
                 note: override?.note ?? "",
                 shipped: true,
-                hidden: hidden.contains(definition.id)
+                hidden: hidden.contains(definition.id),
+                published: published
             ) else { continue }
             rows.append(row)
         }
@@ -214,7 +220,8 @@ public enum TapChart {
         pinned: Double?,
         note: String,
         shipped: Bool,
-        hidden: Bool
+        hidden: Bool,
+        published: StandardDrill? = nil
     ) -> TapChartRow? {
         guard let calculated = ShopMath.drillDiameter(major: major, pitch: pitch, percent: target, style: style) else {
             return nil
@@ -224,7 +231,7 @@ public enum TapChart {
         if let pinned {
             drill = StandardDrill(name: DrillCatalog.label(forInches: pinned, family: family), inches: pinned)
             pinnedDrill = true
-        } else if shipped, let published = publishedDrill(id: id) {
+        } else if let published {
             drill = published
             pinnedDrill = false
         } else {
@@ -249,149 +256,6 @@ public enum TapChart {
             drillPinned: pinnedDrill,
             family: family
         )
-    }
-
-
-    /// Published drill diameters in millimetres, keyed by shipped row id.
-    /// Cut rows are the single drill OSG Europe prints. Form rows are the
-    /// midpoint of OSG's 6HX window, or the 65% formula hole when neither
-    /// OSG nor Tapmatic prints that size. See CHART_SOURCES.md.
-    static let publishedDrillMillimeters: [String: Double] = [
-        "unc-cut-2-56": 1.85,
-        "unc-form-2-56": 1.98,
-        "unc-cut-3-48": 2.0,
-        "unc-form-3-48": 2.28,
-        "unc-cut-4-40": 2.35,
-        "unc-form-4-40": 2.56,
-        "unc-cut-5-40": 2.65,
-        "unc-form-5-40": 2.9,
-        "unc-cut-6-32": 2.7,
-        "unc-form-6-32": 3.13,
-        "unc-cut-8-32": 3.5,
-        "unc-form-8-32": 3.8,
-        "unc-cut-10-24": 3.8,
-        "unc-form-10-24": 4.31,
-        "unc-cut-12-24": 4.5,
-        "unc-form-12-24": 5.02,
-        "unc-cut-1_4-20": 5.1,
-        "unc-form-1_4-20": 5.71,
-        "unc-cut-5_16-18": 6.5,
-        "unc-form-5_16-18": 7.24,
-        "unc-cut-3_8-16": 7.9,
-        "unc-form-3_8-16": 8.72,
-        "unc-cut-7_16-14": 9.3,
-        "unc-form-7_16-14": 10.2,
-        "unc-cut-1_2-13": 10.7,
-        "unc-form-1_2-13": 11.7,
-        "unc-cut-9_16-12": 12.3,
-        "unc-form-9_16-12": 13.21,
-        "unc-cut-5_8-11": 13.5,
-        "unc-form-5_8-11": 14.69,
-        "unc-cut-3_4-10": 16.5,
-        "unc-form-3_4-10": 17.73,
-        "unc-cut-7_8-9": 19.3,
-        "unc-form-7_8-9": 20.75,
-        "unc-cut-1-8": 22.25,
-        "unc-form-1-8": 23.74,
-        "unf-cut-2-64": 1.85,
-        "unf-form-2-64": 2.01,
-        "unf-cut-3-56": 2.15,
-        "unf-form-3-56": 2.31,
-        "unf-cut-4-48": 2.4,
-        "unf-form-4-48": 2.61,
-        "unf-cut-5-44": 2.7,
-        "unf-form-5-44": 2.92,
-        "unf-cut-6-40": 2.95,
-        "unf-form-6-40": 3.23,
-        "unf-cut-8-36": 3.5,
-        "unf-form-8-36": 3.85,
-        "unf-cut-10-32": 4.1,
-        "unf-form-10-32": 4.44,
-        "unf-cut-12-28": 4.6,
-        "unf-form-12-28": 5.09,
-        "unf-cut-1_4-28": 5.5,
-        "unf-form-1_4-28": 5.91,
-        "unf-cut-5_16-24": 6.9,
-        "unf-form-5_16-24": 7.43,
-        "unf-cut-3_8-24": 8.5,
-        "unf-form-3_8-24": 9.02,
-        "unf-cut-7_16-20": 9.9,
-        "unf-form-7_16-20": 10.5,
-        "unf-cut-1_2-20": 11.5,
-        "unf-form-1_2-20": 12.09,
-        "unf-cut-9_16-18": 12.9,
-        "unf-form-9_16-18": 13.6,
-        "unf-cut-5_8-18": 14.5,
-        "unf-form-5_8-18": 15.19,
-        "unf-cut-3_4-16": 17.5,
-        "unf-form-3_4-16": 18.26,
-        "unf-cut-7_8-14": 20.4,
-        "unf-form-7_8-14": 21.33,
-        "unf-cut-1-12": 23.25,
-        "unf-form-1-12": 24.32,
-        "mc-cut-M2x0.4": 1.6,
-        "mc-form-M2x0.4": 1.83,
-        "mc-cut-M2.5x0.45": 2.05,
-        "mc-form-M2.5x0.45": 2.33,
-        "mc-cut-M3x0.5": 2.5,
-        "mc-form-M3x0.5": 2.79,
-        "mc-cut-M3.5x0.6": 2.9,
-        "mc-form-M3.5x0.6": 3.25,
-        "mc-cut-M4x0.7": 3.3,
-        "mc-form-M4x0.7": 3.69,
-        "mc-cut-M5x0.8": 4.2,
-        "mc-form-M5x0.8": 4.65,
-        "mc-cut-M6x1": 5.0,
-        "mc-form-M6x1": 5.55,
-        "mc-cut-M8x1.25": 6.8,
-        "mc-form-M8x1.25": 7.41,
-        "mc-cut-M10x1.5": 8.5,
-        "mc-form-M10x1.5": 9.29,
-        "mc-cut-M12x1.75": 10.2,
-        "mc-form-M12x1.75": 11.15,
-        "mc-cut-M14x2": 12.0,
-        "mc-form-M14x2": 13.02,
-        "mc-cut-M16x2": 14.0,
-        "mc-form-M16x2": 15.02,
-        "mc-cut-M18x2.5": 15.5,
-        "mc-form-M18x2.5": 16.74,
-        "mc-cut-M20x2.5": 17.5,
-        "mc-form-M20x2.5": 18.74,
-        "mc-cut-M22x2.5": 19.5,
-        "mc-form-M22x2.5": 20.74,
-        "mc-cut-M24x3": 21.0,
-        "mc-form-M24x3": 22.48,
-        "mf-cut-M6x0.75": 5.25,
-        "mf-form-M6x0.75": 5.68,
-        "mf-cut-M8x1": 7.0,
-        "mf-form-M8x1": 7.55,
-        "mf-cut-M10x1.25": 8.75,
-        "mf-form-M10x1.25": 9.41,
-        "mf-cut-M10x1": 9.0,
-        "mf-form-M10x1": 9.55,
-        "mf-cut-M12x1.5": 10.5,
-        "mf-form-M12x1.5": 11.3,
-        "mf-cut-M12x1.25": 10.75,
-        "mf-form-M12x1.25": 11.43,
-        "mf-cut-M14x1.5": 12.5,
-        "mf-form-M14x1.5": 13.3,
-        "mf-cut-M16x1.5": 14.5,
-        "mf-form-M16x1.5": 15.3,
-        "mf-cut-M18x1.5": 16.5,
-        "mf-form-M18x1.5": 17.3,
-        "mf-cut-M20x1.5": 18.5,
-        "mf-form-M20x1.5": 19.3,
-        "mf-cut-M22x1.5": 20.5,
-        "mf-form-M22x1.5": 21.3,
-        "mf-cut-M24x2": 22.0,
-        "mf-form-M24x2": 23.12,
-    ]
-
-    static func publishedDrill(id: String) -> StandardDrill? {
-        guard let millimeters = publishedDrillMillimeters[id] else { return nil }
-        let name = ShopFormat.trimmed(millimeters, maxDigits: 2, minDigits: 0) + " mm"
-        let inches = millimeters / ShopMath.millimetersPerInch
-        return StandardDrill(name: name, inches: inches)
     }
 
     struct Definition {

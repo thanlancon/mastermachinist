@@ -406,8 +406,9 @@ public enum ShopFormat {
 
 public enum ShopCopy {
     public static let disclaimer = "Speeds, feeds, and tap drill sizes are entered by you or calculated from what you entered. They are not recommendations."
-    public static let chartNote = "Cut taps target 75% thread: hole = major − (% × pitch / 76.98). Form taps target 65% thread: hole = major − (0.0068 × % × pitch). The drill follows the OSG and Tapmatic published charts. Where those charts disagree, the row uses OSG. Actual percent is for that drill and often differs from the target. These are hole sizes, not cutting speeds. Edit or hide a row, or add your own."
-    public static let chartFootnote = "Cut taps, 75% thread target. The drill follows the OSG and Tapmatic published charts. Actual percent may differ. Form taps target 65% and need a larger pre-hole. Edit or hide a row, or add your own."
+    public static let chartNote = "Cut taps target 75% thread: hole = major − (% × pitch / 76.98). Form taps target 65% thread: hole = major − (0.0068 × % × pitch). The drill is the size printed on the OSG and Tapmatic tap drill charts. Where those charts disagree, the row uses OSG. A forming tap uses a 0.05 mm drill inside OSG's published 6HX range, because Tapmatic's chart does not list forming taps. Actual percent is for that drill and often differs from the target. These are hole sizes, not cutting speeds. Edit or hide a row, or add your own."
+    public static let chartFootnote = "Cut taps, 75% thread target. The drill follows the OSG and Tapmatic charts, and OSG when they differ. Actual percent may differ. Edit or hide a row, or add your own."
+    public static let chartFormFootnote = "Form taps target 65% thread and use a larger pre-hole. The drill is a 0.05 mm size inside OSG's 6HX range. Actual percent is for that drill. Edit or hide a row, or add your own."
     public static let backupHint = "These numbers stay on this iPhone. Export a backup from Settings."
     public static let noRecommendedSpeeds = "MasterMachinist does not ship recommended cutting speeds."
 }

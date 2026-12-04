@@ -98,7 +98,7 @@ struct ChartScreen: View {
 
                 List {
                     Section {
-                        Text(style == .cut ? ShopCopy.chartFootnote : "Form taps target 65% thread and use a larger pre-hole than cut taps. The drill follows the OSG and Tapmatic published charts. Actual percent is for that drill.")
+                        Text(style == .cut ? ShopCopy.chartFootnote : ShopCopy.chartFormFootnote)
                             .font(.footnote)
                             .foregroundStyle(Theme.secondary)
                         DisclosureGroup("How the numbers are calculated") {
@@ -309,7 +309,7 @@ struct ChartEditor: View {
                 Section("Hole") {
                     NumberField(title: "Target", unit: "%", value: $percent, digits: 1) { refreshFromPercent() }
                     NumberField(title: "Drill", unit: unit.lengthUnit, value: $drill, digits: 4) { pinDrill = true }
-                    Toggle("Keep this drill instead of the nearest size", isOn: $pinDrill)
+                    Toggle(row.isShipped && !isNew ? "Keep this drill instead of the chart size" : "Keep this drill instead of the nearest size", isOn: $pinDrill)
                     if let preview {
                         LabeledContent("Calculated hole") {
                             Text(ShopFormat.calculatedHole(preview.calculatedHoleInches, metric: unit == .metric))
@@ -365,16 +365,20 @@ struct ChartEditor: View {
             pinned: pinDrill ? (unit == .metric ? UnitConversion.inches(millimeters: drill) : drill) : nil,
             note: note,
             shipped: row.isShipped && !isNew,
-            hidden: row.isHidden
+            hidden: row.isHidden,
+            published: (row.isShipped && !isNew) ? TapChart.publishedDrill(id: row.id) : nil
         )
     }
 
     private func refreshFromPercent() {
-        guard let hole = ShopMath.drillDiameter(major: majorInches, pitch: pitchInches, percent: percent, style: isNew || !row.isShipped ? style : row.style) else { return }
-        if !pinDrill {
-            let nearest = DrillCatalog.nearest(toInches: hole, family: unit == .metric ? .metric : .inch)
-            drill = unit == .metric ? UnitConversion.millimeters(inches: nearest.inches) : nearest.inches
+        guard !pinDrill else { return }
+        if row.isShipped && !isNew, let published = TapChart.publishedDrill(id: row.id) {
+            drill = unit == .metric ? UnitConversion.millimeters(inches: published.inches) : published.inches
+            return
         }
+        guard let hole = ShopMath.drillDiameter(major: majorInches, pitch: pitchInches, percent: percent, style: isNew || !row.isShipped ? style : row.style) else { return }
+        let nearest = DrillCatalog.nearest(toInches: hole, family: unit == .metric ? .metric : .inch)
+        drill = unit == .metric ? UnitConversion.millimeters(inches: nearest.inches) : nearest.inches
     }
 
     private func save() {
