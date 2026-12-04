@@ -13,15 +13,20 @@ struct MasterMachinistApp: App {
 }
 
 struct RootView: View {
+    @State private var tab = ProcessInfo.processInfo.arguments.contains("--show-chart") ? 1 : 0
+
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
             LibraryView()
+                .tag(0)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2.fill") }
             NavigationStack {
                 ChartScreen()
             }
+            .tag(1)
             .tabItem { Label("Chart", systemImage: "tablecells.fill") }
             SettingsView()
+                .tag(2)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
         }
     }

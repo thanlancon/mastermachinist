@@ -98,7 +98,11 @@ jobs:
           xcrun simctl launch "$UDID" com.happyhaa.mastermachinist
           sleep 8
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/MasterMachinist-home.png"
-          ls -lh "$RUNNER_TEMP/MasterMachinist-home.png"
+          xcrun simctl terminate "$UDID" com.happyhaa.mastermachinist || true
+          xcrun simctl launch "$UDID" com.happyhaa.mastermachinist --show-chart
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/MasterMachinist-chart.png"
+          ls -lh "$RUNNER_TEMP/MasterMachinist-home.png" "$RUNNER_TEMP/MasterMachinist-chart.png"
 
       - name: Upload simulator app
         uses: actions/upload-artifact@v4
@@ -107,4 +111,5 @@ jobs:
           path: |
             ${{ runner.temp }}/MasterMachinist-iOS-Simulator.zip
             ${{ runner.temp }}/MasterMachinist-home.png
+            ${{ runner.temp }}/MasterMachinist-chart.png
           if-no-files-found: error
