@@ -36,8 +36,8 @@ struct ChartScreen: View {
             if row.style != style { return false }
             if !matchesFamily(row) { return false }
             if needle.isEmpty { return true }
-            let blob = (row.designation + " " + row.drill.name).lowercased()
-            return blob.contains(needle)
+            let blob = row.designation + " " + row.drill.name
+            return LibraryText.normalize(blob).contains(LibraryText.normalize(needle))
         }
         .sorted { lhs, rhs in
             if lhs.majorInches != rhs.majorInches { return lhs.majorInches < rhs.majorInches }
@@ -90,6 +90,7 @@ struct ChartScreen: View {
                     TextField("Search thread or drill", text: $query)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .accessibilityIdentifier("chart-search")
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
@@ -296,7 +297,16 @@ struct ChartEditor: View {
                         Text("Form").tag(TapStyle.form)
                     }
                     .disabled(!isNew && row.isShipped)
-                    Picker("Units", selection: $unit) {
+                    Picker("Units", selection: Binding(
+                        get: { unit },
+                        set: { newUnit in
+                            guard newUnit != unit else { return }
+                            major = Self.convert(major, from: unit, to: newUnit)
+                            pitch = Self.convert(pitch, from: unit, to: newUnit)
+                            drill = Self.convert(drill, from: unit, to: newUnit)
+                            unit = newUnit
+                        }
+                    )) {
                         Text("Inch").tag(UnitSystem.inch)
                         Text("Metric").tag(UnitSystem.metric)
                     }
@@ -342,6 +352,11 @@ struct ChartEditor: View {
                 }
             }
         }
+    }
+
+    private static func convert(_ value: Double, from: UnitSystem, to: UnitSystem) -> Double {
+        let inches = from == .metric ? UnitConversion.inches(millimeters: value) : value
+        return to == .metric ? UnitConversion.millimeters(inches: inches) : inches
     }
 
     private var majorInches: Double {

@@ -12,6 +12,7 @@ struct ToolDetailView: View {
     @State private var addingMaterial = false
     @State private var editingMaterial: SDMaterial?
     @State private var confirmDelete = false
+    @State private var openedCopy: OpenTool?
 
     private var tool: SDTool? { tools.first { $0.id == toolID } }
     private var preference: SDPreference? { preferences.first }
@@ -50,13 +51,16 @@ struct ToolDetailView: View {
         }
         .sheet(isPresented: $addingMaterial) {
             if let tool {
-                MaterialEditorView(tool: tool, existing: nil)
+                MaterialEditorView(tool: tool, existing: nil, unit: displayUnit(for: tool))
             }
         }
         .sheet(item: $editingMaterial) { material in
             if let tool {
-                MaterialEditorView(tool: tool, existing: material)
+                MaterialEditorView(tool: tool, existing: material, unit: displayUnit(for: tool))
             }
+        }
+        .navigationDestination(item: $openedCopy) { item in
+            ToolDetailView(toolID: item.id)
         }
         .confirmationDialog("Delete this tool?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -103,13 +107,17 @@ struct ToolDetailView: View {
                         .padding(.vertical, 12)
                 }
                 .buttonStyle(.bordered)
+                .accessibilityIdentifier("add-material")
                 Text(footer(tool, unit: unit))
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Duplicate tool") {
-                    _ = LibraryController.duplicate(tool, in: context)
+                    if let id = LibraryController.duplicate(tool, in: context) {
+                        openedCopy = OpenTool(id: id)
+                    }
                 }
+                .accessibilityIdentifier("duplicate-tool")
                 .font(.subheadline)
                 Button("Delete tool", role: .destructive) {
                     confirmDelete = true
@@ -252,7 +260,7 @@ struct ToolDetailView: View {
                     HStack(alignment: .top) {
                         MetricColumn(title: unit == .inch ? "SFM" : "SMM", value: ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit), unit: unit.surfaceUnit)
                         MetricColumn(title: "RPM", value: ShopFormat.rpm(derived.rpm), unit: "rev/min")
-                        MetricColumn(title: "IPR", value: ShopFormat.chip(material.chipInches, unit: unit), unit: unit.revolutionUnit)
+                        MetricColumn(title: unit == .inch ? "IPR" : "mm/rev", value: ShopFormat.chip(material.chipInches, unit: unit), unit: unit.revolutionUnit)
                         MetricColumn(title: unit == .inch ? "IPM" : "Feed", value: ShopFormat.feed(derived.inchesPerMinute, unit: unit), unit: unit.feedUnit)
                     }
                 } else {
@@ -263,7 +271,7 @@ struct ToolDetailView: View {
                         MetricColumn(title: unit == .inch ? "IPM" : "Feed", value: ShopFormat.feed(derived.inchesPerMinute, unit: unit), unit: unit.feedUnit)
                     }
                     if let ipr = derived.inchesPerRevolution {
-                        Text("IPR \(ShopFormat.chip(ipr, unit: unit)) \(unit.revolutionUnit)")
+                        Text("\(unit == .inch ? "IPR" : "mm/rev") \(ShopFormat.chip(ipr, unit: unit)) \(unit.revolutionUnit)")
                             .font(.caption)
                             .foregroundStyle(Theme.secondary)
                     }

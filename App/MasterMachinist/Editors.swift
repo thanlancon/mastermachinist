@@ -32,10 +32,13 @@ final class ToolEditorModel: ObservableObject {
     @Published var formDrill: Double
     @Published var formPercent: Double
     @Published var formName: String
+    /// The Settings default. A saved tool keeps a unit override only when the editor differs from this.
+    let preferredUnit: UnitSystem
 
     init(tool: SDTool?, defaultUnit: UnitSystem, initialKind: ToolKind = .endMill) {
         let snapshot = tool?.snapshot() ?? ToolSnapshot(id: UUID(), kind: initialKind, name: "")
         original = snapshot
+        preferredUnit = defaultUnit
         let unit = snapshot.unitOverride ?? defaultUnit
         self.unit = unit
         name = snapshot.name
@@ -162,6 +165,17 @@ final class ToolEditorModel: ObservableObject {
         }
     }
 
+    func seedTapStyle(_ style: TapStyle) {
+        if style == .cut {
+            if cutPercent <= 0 { cutPercent = 75 }
+        } else if formPercent <= 0 {
+            formPercent = 65
+        }
+        if major > 0, pitch > 0 {
+            editedPercent(style: style)
+        }
+    }
+
     func snapshot() -> ToolSnapshot {
         var copy = original
         copy.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -170,7 +184,7 @@ final class ToolEditorModel: ObservableObject {
         copy.notes = notes
         copy.kind = kind
         copy.isFavorite = isFavorite
-        copy.unitOverride = unit
+        copy.unitOverride = unit == preferredUnit ? nil : unit
         copy.diameterInches = Self.inches(diameter, unit: unit)
         copy.fluteCount = flutes
         copy.coating = coating == "Custom" ? customCoating : (coating == "Uncoated" ? "Uncoated" : coating)
@@ -218,8 +232,7 @@ struct ToolEditorView: View {
     var onSaved: (UUID) -> Void
 
     init(existing: SDTool?, defaultUnit: UnitSystem, initialKind: ToolKind = .endMill, onSaved: @escaping (UUID) -> Void) {
-        let unit = existing?.unitOverride ?? defaultUnit
-        _model = StateObject(wrappedValue: ToolEditorModel(tool: existing, defaultUnit: unit, initialKind: initialKind))
+        _model = StateObject(wrappedValue: ToolEditorModel(tool: existing, defaultUnit: defaultUnit, initialKind: initialKind))
         existingID = existing?.id
         self.onSaved = onSaved
     }
@@ -229,16 +242,20 @@ struct ToolEditorView: View {
             Form {
                 Section("Tool") {
                     TextField("Name", text: $model.name)
+                        .accessibilityIdentifier("tool-name")
                     TextField("Tool number", text: $model.toolNumber)
                     TextField("Maker", text: $model.maker)
                     Picker("Type", selection: $model.kind) {
                         ForEach(ToolKind.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
+                    .accessibilityIdentifier("tool-type")
                     .onChange(of: model.kind) { _, newKind in
-                        if newKind == .tap && !model.includesCut && !model.includesForm {
-                            model.includesCut = true
-                            model.cutPercent = 75
-                            model.editedPercent(style: .cut)
+                        if newKind == .tap {
+                            if !model.includesCut && !model.includesForm {
+                                model.includesCut = true
+                            }
+                            if model.includesCut { model.seedTapStyle(.cut) }
+                            model.seedTapStyle(.form)
                         }
                         if newKind == .endMill && model.flutes < 1 {
                             model.flutes = 4
@@ -278,6 +295,7 @@ struct ToolEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
                         .disabled(!issues.isEmpty)
+                        .accessibilityIdentifier("save-tool")
                 }
             }
         }
@@ -329,6 +347,9 @@ struct ToolEditorView: View {
             }
             NumberField(title: "Pitch", unit: model.lengthUnit, value: $model.pitch, digits: 4) { model.editedPitch() }
             Toggle("Cut tap", isOn: $model.includesCut)
+                .onChange(of: model.includesCut) { _, on in
+                    if on { model.seedTapStyle(.cut) }
+                }
             if model.includesCut {
                 NumberField(title: "Cut drill", unit: model.lengthUnit, value: $model.cutDrill, digits: 4) {
                     model.editedDrill(style: .cut)
@@ -341,6 +362,9 @@ struct ToolEditorView: View {
                 }
             }
             Toggle("Form tap", isOn: $model.includesForm)
+                .onChange(of: model.includesForm) { _, on in
+                    if on { model.seedTapStyle(.form) }
+                }
             if model.includesForm {
                 NumberField(title: "Form drill", unit: model.lengthUnit, value: $model.formDrill, digits: 4) {
                     model.editedDrill(style: .form)
@@ -479,10 +503,9 @@ struct MaterialEditorView: View {
     @State private var showMaterials = false
     @State private var customName = ""
 
-    init(tool: SDTool, existing: SDMaterial?) {
+    init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem) {
         self.tool = tool
         self.existing = existing
-        let unit = tool.unitOverride ?? .inch
         _model = StateObject(wrappedValue: MaterialEditorModel(tool: tool, existing: existing, unit: unit))
     }
 
@@ -491,6 +514,7 @@ struct MaterialEditorView: View {
             Form {
                 Section("Material") {
                     TextField("Name", text: $model.name)
+                        .accessibilityIdentifier("material-name")
                     Button("Choose from the list") { showMaterials = true }
                     if !model.group.isEmpty {
                         Text(model.group).font(.footnote).foregroundStyle(Theme.secondary)
@@ -511,7 +535,7 @@ struct MaterialEditorView: View {
                             model.editedFeed()
                         }
                     } else if tool.kind == .drill {
-                        NumberField(title: "IPR", unit: model.unit.revolutionUnit, value: $model.chip, digits: 4) {
+                        NumberField(title: model.unit == .inch ? "IPR" : "mm/rev", unit: model.unit.revolutionUnit, value: $model.chip, digits: 4) {
                             model.editedChip()
                         }
                         NumberField(title: model.unit == .inch ? "IPM" : "Feed", unit: model.unit.feedUnit, value: $model.feed, digits: 2) {
@@ -521,6 +545,7 @@ struct MaterialEditorView: View {
                         LabeledContent("Rigid feed") {
                             Text("\(ShopFormat.fixed(model.feed, fractionDigits: 2)) \(model.unit.feedUnit)")
                         }
+                        .accessibilityIdentifier("rigid-feed")
                         Text("Rigid feed is pitch × RPM. It is not a suggested cutting feed.")
                             .font(.footnote)
                             .foregroundStyle(Theme.secondary)
@@ -546,6 +571,7 @@ struct MaterialEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
                         .disabled(model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("save-material")
                 }
             }
             .sheet(isPresented: $showMaterials) { materialPicker }

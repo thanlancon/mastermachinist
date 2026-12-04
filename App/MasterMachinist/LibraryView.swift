@@ -2,15 +2,42 @@ import SwiftUI
 import SwiftData
 import MachinistCore
 
+enum LibraryFilter: String, CaseIterable, Identifiable {
+    case all
+    case tap
+    case drill
+    case endMill
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "All"
+        case .tap: return "Tap"
+        case .drill: return "Drill"
+        case .endMill: return "End Mill"
+        }
+    }
+
+    var kind: ToolKind? {
+        switch self {
+        case .all: return nil
+        case .tap: return .tap
+        case .drill: return .drill
+        case .endMill: return .endMill
+        }
+    }
+}
+
 @MainActor
 final class LibraryViewModel: ObservableObject {
-    @Published var kind: ToolKind = .tap
+    @Published var filter: LibraryFilter = .tap
     @Published var query = ""
     @Published var favoritesOnly = false
 
     func visible(_ tools: [SDTool]) -> [SDTool] {
         tools.filter { tool in
-            tool.kind == kind
+            (filter.kind == nil || tool.kind == filter.kind)
                 && (!favoritesOnly || tool.isFavorite)
                 && LibraryText.matches(tool.snapshot(), query: query)
         }
@@ -18,7 +45,8 @@ final class LibraryViewModel: ObservableObject {
     }
 
     var countTitle: String {
-        switch kind {
+        switch filter {
+        case .all: return "TOOLS"
         case .tap: return "TAPS"
         case .drill: return "DRILLS"
         case .endMill: return "END MILLS"
@@ -26,13 +54,20 @@ final class LibraryViewModel: ObservableObject {
     }
 
     var emptyTitle: String {
-        if favoritesOnly { return "No favorite \(kind.title.lowercased())s" }
+        if favoritesOnly {
+            return filter == .all ? "No favorite tools" : "No favorite \(filter.title.lowercased())s"
+        }
         if !query.trimmingCharacters(in: .whitespaces).isEmpty { return "No matches" }
-        switch kind {
+        switch filter {
+        case .all: return "No tools yet"
         case .tap: return "No taps yet"
         case .drill: return "No drills yet"
         case .endMill: return "No end mills yet"
         }
+    }
+
+    var allChipTitle: String {
+        filter == .all ? "All tools" : "All \(filter.title.lowercased())s"
     }
 }
 
@@ -43,16 +78,18 @@ struct LibraryView: View {
     @StateObject private var model = LibraryViewModel()
     @State private var creating = false
     @State private var openTool: OpenTool?
+    @State private var pendingDelete: SDTool?
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 12) {
-                Picker("Tool type", selection: $model.kind) {
-                    ForEach(ToolKind.allCases, id: \.self) { kind in
-                        Text(kind.title).tag(kind)
+                Picker("Tool type", selection: $model.filter) {
+                    ForEach(LibraryFilter.allCases) { filter in
+                        Text(filter.title).tag(filter)
                     }
                 }
                 .pickerStyle(.segmented)
+                .accessibilityIdentifier("library-filter")
                 .padding(.horizontal, 16)
 
                 searchField
@@ -74,10 +111,11 @@ struct LibraryView: View {
                         Image(systemName: "plus")
                     }
                     .accessibilityLabel("Add tool")
+                    .accessibilityIdentifier("add-tool")
                 }
             }
             .sheet(isPresented: $creating) {
-                ToolEditorView(existing: nil, defaultUnit: preferences.first?.defaultUnit ?? .inch, initialKind: model.kind) { id in
+                ToolEditorView(existing: nil, defaultUnit: preferences.first?.defaultUnit ?? .inch, initialKind: model.filter.kind ?? .tap) { id in
                     openTool = OpenTool(id: id)
                 }
             }
@@ -120,7 +158,7 @@ struct LibraryView: View {
             chip(title: "Favorites", systemImage: "star", selected: model.favoritesOnly) {
                 model.favoritesOnly.toggle()
             }
-            chip(title: "All \(model.kind.title.lowercased())s", systemImage: nil, selected: !model.favoritesOnly) {
+            chip(title: model.allChipTitle, systemImage: nil, selected: !model.favoritesOnly) {
                 model.favoritesOnly = false
             }
             Spacer()
@@ -146,7 +184,7 @@ struct LibraryView: View {
 
     private var toolList: some View {
         List {
-            if model.kind == .tap && model.query.isEmpty {
+            if (model.filter == .tap || model.filter == .all) && model.query.isEmpty {
                 NavigationLink {
                     ChartScreen()
                 } label: {
@@ -203,7 +241,7 @@ struct LibraryView: View {
                         }
                         .swipeActions {
                             Button(role: .destructive) {
-                                LibraryController.delete(tool, in: context)
+                                pendingDelete = tool
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
@@ -231,7 +269,7 @@ struct LibraryView: View {
                                 Label("Duplicate", systemImage: "plus.square.on.square")
                             }
                             Button(role: .destructive) {
-                                LibraryController.delete(tool, in: context)
+                                pendingDelete = tool
                             } label: {
                                 Label("Delete", systemImage: "trash")
                             }
@@ -245,6 +283,20 @@ struct LibraryView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .confirmationDialog("Delete this tool?", isPresented: Binding(
+            get: { pendingDelete != nil },
+            set: { if !$0 { pendingDelete = nil } }
+        ), titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let tool = pendingDelete {
+                    LibraryController.delete(tool, in: context)
+                }
+                pendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("This removes the tool and its materials from this iPhone.")
+        }
     }
 
     private func toolRow(_ tool: SDTool) -> some View {

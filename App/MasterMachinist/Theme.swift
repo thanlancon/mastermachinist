@@ -42,6 +42,7 @@ struct NumberField: View {
             Spacer(minLength: 8)
             TextField("0", text: $text)
                 .keyboardType(.decimalPad)
+                .accessibilityIdentifier("field-\(title)")
                 .multilineTextAlignment(.trailing)
                 .focused($focused)
                 .frame(maxWidth: 140)
