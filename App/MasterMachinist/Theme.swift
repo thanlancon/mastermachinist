@@ -64,7 +64,7 @@ struct NumberField: View {
         }
         .onChange(of: focused) { _, isFocused in
             if isFocused {
-                text = rendered
+                text = value == 0 ? "" : rendered
             } else {
                 text = rendered
             }
