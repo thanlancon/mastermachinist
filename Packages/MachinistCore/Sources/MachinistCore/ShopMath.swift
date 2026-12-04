@@ -276,11 +276,22 @@ public enum CuttingMath {
     }
 }
 
+public enum NumberEntry {
+    /// The number to store after `text` replaces the string the field was showing.
+    /// Nil keeps the stored value: focus and blur assign that same string, and a malformed
+    /// entry is not a number.
+    public static func editedValue(text: String, displayed: String, locale: Locale = .current) -> Double? {
+        guard text != displayed else { return nil }
+        return ShopFormat.parseDecimal(text, locale: locale)
+    }
+}
+
 public enum ShopFormat {
     /// `locale` chooses the decimal mark. In `de_DE`, `1,250` is 1.25. In `en_US`, it is 1,250.
     /// A lone comma in a dot-decimal locale, or a lone dot in a comma-decimal locale, is read as a
     /// decimal when a leading zero or a non-group length would make the thousands reading nonsense.
     /// `0,125` in `en_US` is 0.125. A 3-digit group after a non-zero whole number stays grouping.
+    /// Any other grouping must be thousands groups of exactly 3 digits. `1,2,3` and `1,25.5` are rejected.
     public static func parseDecimal(_ text: String, locale: Locale = .current) -> Double? {
         var raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if raw.isEmpty { return nil }
@@ -292,16 +303,40 @@ public enum ShopFormat {
         if let alternate = alternateDecimal(raw, decimal: decimal) {
             return alternate
         }
-        var normalized = raw
-        if !grouping.isEmpty, grouping != decimal {
-            normalized = normalized.replacingOccurrences(of: grouping, with: "")
+        let group = grouping.isEmpty || grouping == decimal ? "" : grouping
+        return groupedDecimal(raw, decimal: decimal, grouping: group)
+    }
+
+    /// Thousands groups are an optional 1–3 digit head and then groups of exactly 3. Anything else is nil.
+    private static func groupedDecimal(_ raw: String, decimal: String, grouping: String) -> Double? {
+        let pieces = decimal.isEmpty ? [raw] : raw.components(separatedBy: decimal)
+        guard pieces.count <= 2 else { return nil }
+        var whole = pieces[0]
+        let fraction = pieces.count == 2 ? pieces[1] : ""
+        guard fraction.allSatisfy(\.isNumber) else { return nil }
+        if !grouping.isEmpty, fraction.contains(grouping) { return nil }
+        var negative = false
+        if whole.hasPrefix("-") {
+            negative = true
+            whole.removeFirst()
+        } else if whole.hasPrefix("+") {
+            whole.removeFirst()
         }
-        if decimal != "." {
-            normalized = normalized.replacingOccurrences(of: decimal, with: ".")
+        if whole.isEmpty, fraction.isEmpty { return nil }
+        let digits: String
+        if grouping.isEmpty || !whole.contains(grouping) {
+            guard whole.isEmpty || whole.allSatisfy(\.isNumber) else { return nil }
+            digits = whole.isEmpty ? "0" : whole
+        } else {
+            let groups = whole.components(separatedBy: grouping)
+            guard let first = groups.first, (1...3).contains(first.count), first.allSatisfy(\.isNumber) else { return nil }
+            for group in groups.dropFirst() {
+                guard group.count == 3, group.allSatisfy(\.isNumber) else { return nil }
+            }
+            digits = groups.joined()
         }
-        let dots = normalized.filter { $0 == "." }.count
-        if normalized.contains(",") || dots > 1 { return nil }
-        return Double(normalized)
+        let number = (negative ? "-" : "") + digits + (fraction.isEmpty ? "" : "." + fraction)
+        return Double(number)
     }
 
     /// The other separator is a decimal mark when it is not a normal thousands group.
@@ -376,72 +411,73 @@ public enum ShopFormat {
         return text.replacingOccurrences(of: ".", with: decimal)
     }
 
-    public static func integerGrouped(_ value: Int) -> String {
+    public static func integerGrouped(_ value: Int, locale: Locale = Locale(identifier: "en_US")) -> String {
+        let grouping = locale.groupingSeparator.flatMap { $0.isEmpty ? nil : $0 } ?? ","
         let negative = value < 0
         let digits = Array(String(abs(value)))
-        var reversed: [Character] = []
+        var reversed: [String] = []
         for (index, character) in digits.reversed().enumerated() {
-            if index > 0, index % 3 == 0 { reversed.append(",") }
-            reversed.append(character)
+            if index > 0, index % 3 == 0 { reversed.append(grouping) }
+            reversed.append(String(character))
         }
-        return (negative ? "-" : "") + String(reversed.reversed())
+        return (negative ? "-" : "") + reversed.reversed().joined()
     }
 
-    public static func rpm(_ value: Int?) -> String {
+    public static func rpm(_ value: Int?, locale: Locale = Locale(identifier: "en_US")) -> String {
         guard let value else { return "—" }
-        return integerGrouped(value)
+        return integerGrouped(value, locale: locale)
     }
 
-    public static func surface(_ sfm: Double, unit: UnitSystem) -> String {
+    public static func surface(_ sfm: Double, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         switch unit {
         case .inch:
-            return trimmed(sfm, maxDigits: 1, minDigits: 0)
+            return trimmed(sfm, maxDigits: 1, minDigits: 0, locale: locale)
         case .metric:
-            return trimmed(UnitConversion.metersPerMinute(surfaceFeetPerMinute: sfm), maxDigits: 1, minDigits: 0)
+            return trimmed(UnitConversion.metersPerMinute(surfaceFeetPerMinute: sfm), maxDigits: 1, minDigits: 0, locale: locale)
         }
     }
 
-    public static func chip(_ inches: Double, unit: UnitSystem) -> String {
+    public static func chip(_ inches: Double, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         let value = unit == .metric ? UnitConversion.millimeters(inches: inches) : inches
-        return fixed(value, fractionDigits: 4)
+        return fixed(value, fractionDigits: 4, locale: locale)
     }
 
-    public static func feed(_ inchesPerMinute: Double?, unit: UnitSystem) -> String {
+    public static func feed(_ inchesPerMinute: Double?, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         guard let inchesPerMinute else { return "—" }
         let value = unit == .metric
             ? UnitConversion.millimetersPerMinute(inchesPerMinute: inchesPerMinute)
             : inchesPerMinute
-        return fixed(value, fractionDigits: 2)
+        return fixed(value, fractionDigits: 2, locale: locale)
     }
 
-    public static func length(_ inches: Double, unit: UnitSystem) -> String {
+    public static func length(_ inches: Double, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         switch unit {
         case .inch:
-            return trimmed(inches, maxDigits: 4, minDigits: 3)
+            return trimmed(inches, maxDigits: 4, minDigits: 3, locale: locale)
         case .metric:
-            return trimmed(UnitConversion.millimeters(inches: inches), maxDigits: 3, minDigits: 1)
+            return trimmed(UnitConversion.millimeters(inches: inches), maxDigits: 3, minDigits: 1, locale: locale)
         }
     }
 
-    public static func drillSize(_ inches: Double, unit: UnitSystem) -> String {
+    public static func drillSize(_ inches: Double, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         switch unit {
         case .inch:
-            return fixed(inches, fractionDigits: 4)
+            return fixed(inches, fractionDigits: 4, locale: locale)
         case .metric:
-            return trimmed(UnitConversion.millimeters(inches: inches), maxDigits: 3, minDigits: 1)
+            return trimmed(UnitConversion.millimeters(inches: inches), maxDigits: 3, minDigits: 1, locale: locale)
         }
     }
 
-    public static func percent(_ value: Double?) -> String {
+    public static func percent(_ value: Double?, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         guard let value, value.isFinite else { return "—" }
-        return trimmed(value, maxDigits: 1, minDigits: 1) + "%"
+        return trimmed(value, maxDigits: 1, minDigits: 1, locale: locale) + "%"
     }
 
-    public static func calculatedHole(_ inches: Double, metric: Bool) -> String {
+    public static func calculatedHole(_ inches: Double, metric: Bool, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         if metric {
-            return trimmed(UnitConversion.millimeters(inches: inches), maxDigits: 3, minDigits: 3)
+            return trimmed(UnitConversion.millimeters(inches: inches), maxDigits: 3, minDigits: 3, locale: locale)
         }
-        return fixed(inches, fractionDigits: 4)
+        return fixed(inches, fractionDigits: 4, locale: locale)
     }
 }
 

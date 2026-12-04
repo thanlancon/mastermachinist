@@ -552,7 +552,17 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(ShopFormat.parseDecimal("1,25", locale: us), 1.25)
         XCTAssertEqual(ShopFormat.parseDecimal("0.25", locale: de), 0.25)
         XCTAssertEqual(ShopFormat.parseDecimal("0.125", locale: de), 0.125)
+        XCTAssertNil(ShopFormat.parseDecimal("1,2,3", locale: us))
+        XCTAssertNil(ShopFormat.parseDecimal("1,25.5", locale: us))
+        XCTAssertNil(ShopFormat.parseDecimal("1.2.3", locale: de))
+        XCTAssertNil(ShopFormat.parseDecimal("1.25,5", locale: de))
+        XCTAssertEqual(ShopFormat.parseDecimal("1,250,000", locale: us), 1250000)
         XCTAssertNil(ShopFormat.parseDecimal("  ", locale: us))
+        XCTAssertEqual(ShopFormat.fixed(48.9, fractionDigits: 2, locale: de), "48,90")
+        XCTAssertEqual(ShopFormat.percent(75.4, locale: de), "75,4%")
+        XCTAssertEqual(ShopFormat.rpm(6112, locale: de), "6.112")
+        XCTAssertEqual(ShopFormat.length(0.5, unit: .inch, locale: de), "0,500")
+        XCTAssertEqual(ShopFormat.surface(800, unit: .metric, locale: de), "243,8")
         for locale in [us, de] {
             for value in [0.25, 0.125, 1.5, 12.7, 0.004, 800.0] {
                 let text = ShopFormat.trimmed(value, maxDigits: 4, minDigits: 1, locale: locale)
@@ -573,6 +583,62 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(seeded?.name, "#7")
         XCTAssertEqual(ShopFormat.percent(seeded?.percent), "75.4%")
         XCTAssertEqual(seeded?.inches ?? 0, 0.201, accuracy: 0.0001)
+    }
+
+    func testFocusRoundTripKeepsSeededDrillAndSurfaceSpeed() {
+        let us = Locale(identifier: "en_US")
+        let seeded = TapChart.seededDrill(
+            majorInches: 0.086,
+            pitchInches: 1.0 / 56.0,
+            style: .cut,
+            targetPercent: 75,
+            family: .inch
+        )
+        XCTAssertEqual(seeded?.name, "1.85 mm")
+        let percent = seeded?.percent ?? 0
+        let shownPercent = ShopFormat.trimmed(percent, maxDigits: 1, minDigits: 1, locale: us)
+        XCTAssertEqual(shownPercent, "56.8")
+        XCTAssertNil(NumberEntry.editedValue(text: shownPercent, displayed: shownPercent, locale: us))
+        XCTAssertEqual(seeded?.name, "1.85 mm")
+        XCTAssertEqual(ShopFormat.percent(percent), "56.8%")
+        let roundedPercent = ShopFormat.parseDecimal(shownPercent, locale: us) ?? 0
+        XCTAssertGreaterThan(abs(roundedPercent - percent), 0.0000001)
+        let swapped = TapChart.seededDrill(
+            majorInches: 0.086,
+            pitchInches: 1.0 / 56.0,
+            style: .cut,
+            targetPercent: roundedPercent,
+            family: .inch,
+            preferChart: false
+        )
+        XCTAssertEqual(swapped?.name, "#49")
+        XCTAssertEqual(ShopFormat.percent(swapped?.percent), "56.0%")
+
+        let smm = UnitConversion.metersPerMinute(surfaceFeetPerMinute: 800)
+        let shownSpeed = ShopFormat.trimmed(smm, maxDigits: 1, minDigits: 1, locale: us)
+        XCTAssertEqual(shownSpeed, "243.8")
+        XCTAssertNil(NumberEntry.editedValue(text: shownSpeed, displayed: shownSpeed, locale: us))
+        let kept = CuttingMath.derive(
+            kind: .endMill,
+            diameterInches: 0.5,
+            flutes: 2,
+            pitchInches: 0,
+            inputs: CuttingInputs(surfaceFeetPerMinute: 800, chipInches: 0.004)
+        )
+        XCTAssertEqual(kept.rpm, 6112)
+        let roundedSpeed = ShopFormat.parseDecimal(shownSpeed, locale: us) ?? 0
+        XCTAssertGreaterThan(abs(roundedSpeed - smm), 0.0000001)
+        let moved = CuttingMath.derive(
+            kind: .endMill,
+            diameterInches: 0.5,
+            flutes: 2,
+            pitchInches: 0,
+            inputs: CuttingInputs(
+                surfaceFeetPerMinute: UnitConversion.surfaceFeetPerMinute(metersPerMinute: roundedSpeed),
+                chipInches: 0.004
+            )
+        )
+        XCTAssertEqual(moved.rpm, 6111)
     }
 }
 
