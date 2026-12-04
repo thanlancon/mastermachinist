@@ -80,6 +80,20 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             clean test
 
+      - name: Re-run unit tests in de_DE
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -project MasterMachinist.xcodeproj \
+            -scheme MasterMachinist \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -only-testing:MasterMachinistTests \
+            -testLanguage de \
+            -testRegion DE \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
       - name: Collect UI test screenshots
         if: always()
         run: |

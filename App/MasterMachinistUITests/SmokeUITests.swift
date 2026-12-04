@@ -45,6 +45,14 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["48.90"].waitForExistence(timeout: 5))
         capture("05-end-mill-saved", app: app)
 
+        app.buttons["Metric"].tap()
+        app.buttons["Edit"].tap()
+        let saveEdited = app.buttons["save-tool"]
+        XCTAssertTrue(saveEdited.waitForExistence(timeout: 5))
+        saveEdited.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'mm'")).firstMatch.waitForExistence(timeout: 5))
+        capture("05b-metric-kept", app: app)
+
         app.navigationBars.buttons["MasterMachinist"].tap()
         app.buttons["Tap"].tap()
         app.buttons["add-tool"].tap()
@@ -81,9 +89,8 @@ final class SmokeUITests: XCTestCase {
 
         app.terminate()
         app.launch()
-        app.buttons["End Mill"].tap()
+        app.buttons["All"].tap()
         XCTAssertTrue(app.staticTexts["Half inch EM"].waitForExistence(timeout: 5))
-        app.buttons["Tap"].tap()
         XCTAssertTrue(app.staticTexts["Quarter twenty"].waitForExistence(timeout: 5))
         capture("09-relaunch", app: app)
     }

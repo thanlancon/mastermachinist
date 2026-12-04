@@ -44,13 +44,15 @@ final class LibraryViewModel: ObservableObject {
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    var countTitle: String {
+    func heading(count: Int) -> String {
+        let word: String
         switch filter {
-        case .all: return "TOOLS"
-        case .tap: return "TAPS"
-        case .drill: return "DRILLS"
-        case .endMill: return "END MILLS"
+        case .all: word = count == 1 ? "TOOL" : "TOOLS"
+        case .tap: word = count == 1 ? "TAP" : "TAPS"
+        case .drill: word = count == 1 ? "DRILL" : "DRILLS"
+        case .endMill: word = count == 1 ? "END MILL" : "END MILLS"
         }
+        return "\(count) \(word)"
     }
 
     var emptyTitle: String {
@@ -277,7 +279,7 @@ struct LibraryView: View {
                     }
                 }
             } header: {
-                Text("\(shown.count) \(model.countTitle)")
+                Text(model.heading(count: shown.count))
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.secondary)
             }

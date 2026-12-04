@@ -46,7 +46,7 @@ struct ToolDetailView: View {
         }
         .sheet(isPresented: $editing) {
             if let tool {
-                ToolEditorView(existing: tool, defaultUnit: displayUnit(for: tool)) { _ in }
+                ToolEditorView(existing: tool, defaultUnit: preference?.defaultUnit ?? .inch) { _ in }
             }
         }
         .sheet(isPresented: $addingMaterial) {

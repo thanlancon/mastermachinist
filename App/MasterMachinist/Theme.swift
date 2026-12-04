@@ -47,7 +47,7 @@ struct NumberField: View {
                 .focused($focused)
                 .frame(maxWidth: 140)
                 .onChange(of: text) { _, newValue in
-                    guard focused, let parsed = ShopFormat.parseDecimal(newValue) else { return }
+                    guard focused, let parsed = ShopFormat.parseDecimal(newValue, locale: .current) else { return }
                     if parsed != value {
                         value = parsed
                         onEdit()
@@ -72,7 +72,7 @@ struct NumberField: View {
     }
 
     private var rendered: String {
-        ShopFormat.trimmed(value, maxDigits: digits, minDigits: min(1, digits))
+        ShopFormat.trimmed(value, maxDigits: digits, minDigits: min(1, digits), locale: .current)
     }
 }
 

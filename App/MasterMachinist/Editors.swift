@@ -133,19 +133,27 @@ final class ToolEditorModel: ObservableObject {
         editedPercent(style: .form)
     }
 
-    func editedPercent(style: TapStyle) {
+    func editedPercent(style: TapStyle, preferChart: Bool = true) {
         let majorIn = Self.inches(major, unit: unit)
         let pitchIn = Self.inches(pitch, unit: unit)
         let percent = style == .cut ? cutPercent : formPercent
-        guard let drill = ShopMath.drillDiameter(major: majorIn, pitch: pitchIn, percent: percent, style: style) else { return }
-        let shown = Self.length(drill, unit: unit)
-        let name = DrillCatalog.label(forInches: drill, family: family)
+        guard let seeded = TapChart.seededDrill(
+            majorInches: majorIn,
+            pitchInches: pitchIn,
+            style: style,
+            targetPercent: percent,
+            family: family,
+            preferChart: preferChart
+        ) else { return }
+        let shown = Self.length(seeded.inches, unit: unit)
         if style == .cut {
             cutDrill = shown
-            cutName = name
+            cutName = seeded.name
+            cutPercent = seeded.percent
         } else {
             formDrill = shown
-            formName = name
+            formName = seeded.name
+            formPercent = seeded.percent
         }
     }
 
@@ -355,7 +363,7 @@ struct ToolEditorView: View {
                     model.editedDrill(style: .cut)
                 }
                 NumberField(title: "Cut thread", unit: "%", value: $model.cutPercent, digits: 1) {
-                    model.editedPercent(style: .cut)
+                    model.editedPercent(style: .cut, preferChart: false)
                 }
                 if !model.cutName.isEmpty {
                     Text(model.cutName).font(.footnote).foregroundStyle(Theme.secondary)
@@ -370,7 +378,7 @@ struct ToolEditorView: View {
                     model.editedDrill(style: .form)
                 }
                 NumberField(title: "Form thread", unit: "%", value: $model.formPercent, digits: 1) {
-                    model.editedPercent(style: .form)
+                    model.editedPercent(style: .form, preferChart: false)
                 }
                 if !model.formName.isEmpty {
                     Text(model.formName).font(.footnote).foregroundStyle(Theme.secondary)
