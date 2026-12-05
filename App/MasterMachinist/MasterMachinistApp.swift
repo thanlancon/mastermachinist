@@ -3,12 +3,55 @@ import SwiftData
 
 @main
 struct MasterMachinistApp: App {
+    private let container: ModelContainer
+
+    init() {
+        container = Self.makeContainer()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .tint(Theme.blue)
         }
-        .modelContainer(for: [SDTool.self, SDMaterial.self, SDCustomMaterial.self, SDChartEdit.self, SDPreference.self])
+        .modelContainer(container)
+    }
+
+    private static let storedTypes: [any PersistentModel.Type] = [
+        SDTool.self, SDMaterial.self, SDCustomMaterial.self, SDChartEdit.self, SDPreference.self
+    ]
+
+    private static func makeContainer() -> ModelContainer {
+        let schema = Schema(storedTypes)
+        // `-uiTestResetStore` is a UI-test first-launch flag. A normal launch
+        // never contains it, so this branch is not taken and the on-disk store
+        // is left alone.
+        if ProcessInfo.processInfo.arguments.contains("-uiTestResetStore") {
+            deletePersistentStore(for: schema)
+        }
+        do {
+            return try ModelContainer(for: schema)
+        } catch {
+            fatalError("Could not create ModelContainer: \(error)")
+        }
+    }
+
+    /// Removes the default on-disk SwiftData store so the next container is empty.
+    /// Used only when `-uiTestResetStore` is in the launch arguments.
+    private static func deletePersistentStore(for schema: Schema) {
+        let storeURL = ModelConfiguration(schema: schema).url
+        let folder = storeURL.deletingLastPathComponent()
+        let prefix = storeURL.lastPathComponent
+        let fm = FileManager.default
+        guard let items = try? fm.contentsOfDirectory(
+            at: folder,
+            includingPropertiesForKeys: nil
+        ) else {
+            return
+        }
+        for item in items where item.lastPathComponent.hasPrefix(prefix) {
+            try? fm.removeItem(at: item)
+        }
     }
 }
 

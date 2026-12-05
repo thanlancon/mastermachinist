@@ -7,7 +7,7 @@ final class SmokeUITests: XCTestCase {
 
     func testLibraryChartAndRelaunch() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
         app.launch()
         capture("01-home", app: app)
 
@@ -96,6 +96,8 @@ final class SmokeUITests: XCTestCase {
         capture("08-chart-m12", app: app)
 
         app.terminate()
+        // Relaunch without -uiTestResetStore so the tools saved above persist.
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         let filter = app.descendants(matching: .any)["library-filter"]
         XCTAssertTrue(filter.waitForExistence(timeout: 5))
@@ -109,6 +111,7 @@ final class SmokeUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-ApplePersistenceIgnoreState", "YES",
+            "-uiTestResetStore",
             "-AppleLanguages", "(de)",
             "-AppleLocale", "de_DE",
         ]

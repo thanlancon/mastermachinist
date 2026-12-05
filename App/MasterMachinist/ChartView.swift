@@ -45,6 +45,20 @@ struct ChartScreen: View {
         }
     }
 
+
+    private var footnote: String {
+        switch (family, style) {
+        case (.metric, .cut): return ShopCopy.chartMetricFootnote
+        case (.metric, .form): return ShopCopy.chartMetricFormFootnote
+        case (_, .cut): return ShopCopy.chartFootnote
+        case (_, .form): return ShopCopy.chartFormFootnote
+        }
+    }
+
+    private var calculationNote: String {
+        family == .metric ? ShopCopy.chartMetricNote : ShopCopy.chartNote
+    }
+
     private func matchesFamily(_ row: TapChartRow) -> Bool {
         switch family {
         case .unc:
@@ -99,11 +113,11 @@ struct ChartScreen: View {
 
                 List {
                     Section {
-                        Text(style == .cut ? ShopCopy.chartFootnote : ShopCopy.chartFormFootnote)
+                        Text(footnote)
                             .font(.footnote)
                             .foregroundStyle(Theme.secondary)
                         DisclosureGroup("How the numbers are calculated") {
-                            Text(ShopCopy.chartNote)
+                            Text(calculationNote)
                                 .font(.footnote)
                                 .foregroundStyle(Theme.secondary)
                         }
