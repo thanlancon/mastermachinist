@@ -99,11 +99,12 @@ final class SmokeUITests: XCTestCase {
         let eight = app.buttons["pick-drill-#8"]
         XCTAssertTrue(eight.waitForExistence(timeout: 5))
         eight.tap()
-        if app.navigationBars["Choose a drill"].waitForExistence(timeout: 2) {
+        let pickerBar = app.navigationBars["Choose a drill"]
+        if !waitForGone(pickerBar, timeout: 3), eight.exists {
             // The first tap can land while the list settles after the keyboard closes.
             eight.tap()
         }
-        XCTAssertFalse(app.navigationBars["Choose a drill"].waitForExistence(timeout: 3), "The drill list did not close after picking #8")
+        XCTAssertTrue(waitForGone(pickerBar, timeout: 5), "The drill list did not close after picking #8")
         XCTAssertTrue(findText("78.5%", in: app), "Thread % for the material drill is missing")
         capture("06b-material-drill", app: app)
         app.buttons["save-material"].tap()
@@ -192,6 +193,11 @@ final class SmokeUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0,500 in'")).firstMatch.waitForExistence(timeout: 5))
         capture("10-german-decimal", app: app)
+    }
+
+    private func waitForGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
     }
 
     /// Scrolls the current form or list until the element exists and is hittable.
