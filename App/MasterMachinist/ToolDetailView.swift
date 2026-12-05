@@ -257,6 +257,10 @@ struct ToolDetailView: View {
                     valueRow("RPM", "\(ShopFormat.rpm(derived.rpm, locale: .current)) rev/min")
                     valueRow("Pitch", tool.pitchInches > 0 ? "\(ShopFormat.fixed(unit == .metric ? UnitConversion.millimeters(inches: tool.pitchInches) : tool.pitchInches, fractionDigits: 4, locale: .current)) \(unit == .inch ? "in/rev" : "mm/rev")" : "—")
                     valueRow("Rigid feed", "\(ShopFormat.feed(derived.rigidTapInchesPerMinute, unit: unit, locale: .current)) \(unit.feedUnit)")
+                    if material.hasDrill {
+                        let style: TapStyle = tool.includesCut || !tool.includesForm ? .cut : .form
+                        drillRow("Drill", inches: material.drillInches, name: material.drillName, major: tool.majorDiameterInches, pitch: tool.pitchInches, style: style, unit: unit)
+                    }
                 } else if tool.kind == .drill {
                     HStack(alignment: .top) {
                         MetricColumn(title: unit == .inch ? "SFM" : "SMM", value: ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit, locale: .current), unit: unit.surfaceUnit)

@@ -3,6 +3,18 @@ import MachinistCore
 
 /// Reference chart of stock drill sizes: number, letter, fraction, and metric.
 struct DrillChartScreen: View {
+    /// When set, the screen is a picker: tapping a drill calls this and closes the sheet.
+    var onPick: ((DrillSize) -> Void)? = nil
+    var startMetric = false
+
+    @Environment(\.dismiss) private var dismiss
+
+    init(onPick: ((DrillSize) -> Void)? = nil, startMetric: Bool = false) {
+        self.onPick = onPick
+        self.startMetric = startMetric
+        _filter = State(initialValue: startMetric ? .metric : .allInch)
+    }
+
     private enum Filter: String, CaseIterable, Identifiable {
         case allInch, number, letter, fraction, metric
         var id: String { rawValue }
@@ -26,7 +38,7 @@ struct DrillChartScreen: View {
         }
     }
 
-    @State private var filter: Filter = .allInch
+    @State private var filter: Filter
     @State private var query = ""
 
     private var visible: [DrillSize] {
@@ -68,7 +80,18 @@ struct DrillChartScreen: View {
                             .foregroundStyle(Theme.secondary)
                     }
                     ForEach(visible) { row in
-                        drillRow(row)
+                        if let onPick {
+                            Button {
+                                onPick(row)
+                                dismiss()
+                            } label: {
+                                drillRow(row)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("pick-drill-\(row.name)")
+                        } else {
+                            drillRow(row)
+                        }
                     }
                 } footer: {
                     Text("Searching a decimal shows drills within 0.005 in, or 0.15 mm for metric sizes. Check sizes against the drill maker's data before cutting.")
@@ -77,8 +100,15 @@ struct DrillChartScreen: View {
             .listStyle(.insetGrouped)
         }
         .background(Theme.background)
-        .navigationTitle("Drill Size Chart")
+        .navigationTitle(onPick == nil ? "Drill Size Chart" : "Choose a drill")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if onPick != nil {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
     }
 
     private var header: some View {
@@ -113,5 +143,27 @@ struct DrillChartScreen: View {
         .font(.subheadline)
         .foregroundStyle(Theme.label)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A button that opens the drill list and returns the chosen drill.
+struct ChooseDrillButton: View {
+    var title = "Choose from drill list"
+    var metric: Bool
+    var onPick: (DrillSize) -> Void
+    @State private var showing = false
+
+    var body: some View {
+        Button {
+            showing = true
+        } label: {
+            Label(title, systemImage: "list.bullet.rectangle")
+                .font(.subheadline)
+        }
+        .sheet(isPresented: $showing) {
+            NavigationStack {
+                DrillChartScreen(onPick: onPick, startMetric: metric)
+            }
+        }
     }
 }

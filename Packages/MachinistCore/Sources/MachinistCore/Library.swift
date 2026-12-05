@@ -74,6 +74,10 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var chipInches: Double
     public var notes: String
     public var sortIndex: Int
+    /// A tap's drill for this material only, chosen from the drill list. Nil uses the tool's cut drill.
+    /// Optional so backups written before 1.3 still read.
+    public var drillInches: Double?
+    public var drillName: String?
 
     public init(
         id: UUID,
@@ -82,7 +86,9 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         surfaceFeetPerMinute: Double = 0,
         chipInches: Double = 0,
         notes: String = "",
-        sortIndex: Int = 0
+        sortIndex: Int = 0,
+        drillInches: Double? = nil,
+        drillName: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -91,6 +97,8 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         self.chipInches = chipInches
         self.notes = notes
         self.sortIndex = sortIndex
+        self.drillInches = drillInches
+        self.drillName = drillName
     }
 }
 
@@ -463,7 +471,7 @@ public enum BackupCodec {
         "created_at", "updated_at",
         "chart_series", "chart_style", "chart_designation", "chart_major_in", "chart_pitch_in",
         "chart_target_percent", "chart_drill_in", "chart_hidden", "chart_note", "chart_custom",
-        "chart_drill_set", "default_unit",
+        "chart_drill_set", "default_unit", "material_drill_in", "material_drill_name",
     ]
 
     public static func encodeCSV(_ snapshot: LibrarySnapshot) -> String {
@@ -493,6 +501,10 @@ public enum BackupCodec {
                     row["chip_in"] = number(material.chipInches)
                     row["material_notes"] = material.notes
                     row["sort_index"] = String(material.sortIndex)
+                    if let drill = material.drillInches {
+                        row["material_drill_in"] = number(drill)
+                        row["material_drill_name"] = material.drillName ?? ""
+                    }
                 }
                 lines.append(emit(row))
             }
@@ -651,7 +663,9 @@ public enum BackupCodec {
                     surfaceFeetPerMinute: double(row["sfm", default: ""]),
                     chipInches: double(row["chip_in", default: ""]),
                     notes: row["material_notes", default: ""],
-                    sortIndex: Int(row["sort_index", default: ""]) ?? 0
+                    sortIndex: Int(row["sort_index", default: ""]) ?? 0,
+                    drillInches: row["material_drill_in", default: ""].isEmpty ? nil : double(row["material_drill_in", default: ""]),
+                    drillName: row["material_drill_in", default: ""].isEmpty ? nil : row["material_drill_name", default: ""]
                 )
                 tools[id]?.materials.append(material)
             }
