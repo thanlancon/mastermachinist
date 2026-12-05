@@ -190,7 +190,7 @@ struct ChartScreen: View {
         let metric = row.family == .metric
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.designation)
+                Text(displayName(row))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(row.isHidden ? Theme.tertiary : Theme.label)
                 if row.isHidden || row.drillPinned || !row.note.isEmpty {
@@ -212,6 +212,19 @@ struct ChartScreen: View {
         }
         .font(.subheadline)
         .foregroundStyle(Theme.label)
+    }
+
+    /// The tab already says UNC or UNF, so a row on its own tab shows only the size
+    /// ("#10-32"). A search hit from the other inch series keeps its series ("#10-32 UNF").
+    private func displayName(_ row: TapChartRow) -> String {
+        let suffix: String
+        switch (family, row.series) {
+        case (.unc, .unc): suffix = " UNC"
+        case (.unf, .unf): suffix = " UNF"
+        default: return row.designation
+        }
+        guard row.designation.hasSuffix(suffix) else { return row.designation }
+        return String(row.designation.dropLast(suffix.count))
     }
 
     private func blankCustom() -> TapChartRow {

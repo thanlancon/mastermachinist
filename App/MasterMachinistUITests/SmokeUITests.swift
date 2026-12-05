@@ -101,6 +101,9 @@ final class SmokeUITests: XCTestCase {
         hideKeyboard(app)
         XCTAssertTrue(app.staticTexts["#10-32 UNF"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["#21"].waitForExistence(timeout: 5))
+        // On its own tab the row shows only the size.
+        app.buttons["UNF"].tap()
+        XCTAssertTrue(app.staticTexts["#10-32"].waitForExistence(timeout: 5))
 
         app.tabBars.buttons["Drills"].tap()
         let drillSearch = app.textFields["drill-search"]
