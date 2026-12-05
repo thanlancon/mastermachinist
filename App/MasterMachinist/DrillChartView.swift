@@ -86,6 +86,7 @@ struct DrillChartScreen: View {
                                 dismiss()
                             } label: {
                                 drillRow(row)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("pick-drill-\(row.name)")
