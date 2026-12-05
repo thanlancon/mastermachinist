@@ -186,28 +186,6 @@ struct LibraryView: View {
 
     private var toolList: some View {
         List {
-            if (model.filter == .tap || model.filter == .all) && model.query.isEmpty {
-                NavigationLink {
-                    ChartScreen()
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "tablecells")
-                            .font(.title3)
-                            .foregroundStyle(Theme.blue)
-                            .frame(width: 36, height: 36)
-                            .background(Theme.blue.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Tap drill chart")
-                                .font(.headline)
-                            Text("UNC, UNF, and metric · cut & form")
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.secondary)
-                        }
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
-
             if let preference = preferences.first, !preference.dismissedBackupHint, !tools.isEmpty {
                 Section {
                     HStack(alignment: .top, spacing: 8) {

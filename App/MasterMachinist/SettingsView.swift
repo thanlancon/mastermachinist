@@ -42,7 +42,7 @@ struct SettingsView: View {
                     Button("Export JSON") { exportJSON() }
                     Button("Export CSV") { exportCSV() }
                     Button("Import") { importer = true }
-                    Text("JSON is a full backup: tools, notes, favorites, chart edits, hidden rows, and sizes you added. CSV is the same library as a spreadsheet. Nothing is uploaded.")
+                    Text("JSON is a full backup: tools, notes, favorites, chart edits, and sizes you added. CSV is the same library as a spreadsheet. Nothing is uploaded.")
                         .font(.footnote)
                         .foregroundStyle(Theme.secondary)
                 }

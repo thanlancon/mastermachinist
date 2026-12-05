@@ -167,6 +167,44 @@ enum LibraryController {
         context.saveOrReport()
     }
 
+    enum AddFromChartResult {
+        case added(name: String)
+        case alreadyInLibrary(name: String)
+    }
+
+    /// Adds a cut tap for a chart row to the library, with the row's thread and drill.
+    /// A tap with the same thread, pitch, and cut drill already in the library is not added twice.
+    static func addTap(from row: TapChartRow, in context: ModelContext) -> AddFromChartResult {
+        let name = row.designation
+        let tools = (try? context.fetch(FetchDescriptor<SDTool>())) ?? []
+        let duplicate = tools.contains { tool in
+            tool.kind == .tap
+                && abs(tool.majorDiameterInches - row.majorInches) <= 1e-6
+                && abs(tool.pitchInches - row.pitchInches) <= 1e-6
+                && tool.hasCutDrill
+                && abs(tool.cutDrillInches - row.drill.inches) <= 1e-6
+        }
+        if duplicate {
+            return .alreadyInLibrary(name: name)
+        }
+        let tool = SDTool(kind: .tap, name: name)
+        let preferred = preference(in: context).defaultUnit
+        let unit: UnitSystem = row.family == .metric ? .metric : .inch
+        tool.unitOverride = unit == preferred ? nil : unit
+        tool.threadDesignation = name
+        tool.majorDiameterInches = row.majorInches
+        tool.pitchInches = row.pitchInches
+        tool.threadsPerInch = row.pitchInches > 0 ? 1 / row.pitchInches : 0
+        tool.includesCut = true
+        tool.includesForm = false
+        tool.hasCutDrill = true
+        tool.cutDrillInches = row.drill.inches
+        tool.cutDrillName = row.drill.name
+        context.insert(tool)
+        context.saveOrReport()
+        return .added(name: name)
+    }
+
     static func upsertChartEdit(for row: TapChartRow, in context: ModelContext) -> SDChartEdit {
         let edits = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
         if let existing = edits.first(where: { $0.rowID == row.id }) {
