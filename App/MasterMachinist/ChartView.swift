@@ -132,6 +132,7 @@ struct ChartScreen: View {
                                 editing = row
                             } label: {
                                 chartRow(row)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .swipeActions {
