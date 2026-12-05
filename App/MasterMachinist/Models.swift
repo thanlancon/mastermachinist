@@ -164,6 +164,10 @@ final class SDMaterial {
     var notes: String
     var sortIndex: Int
     var tool: SDTool?
+    /// Schema V2: a tap's drill for this material only. hasDrill false uses the tool's drill.
+    var hasDrill: Bool = false
+    var drillInches: Double = 0
+    var drillName: String = ""
 
     init(
         id: UUID = UUID(),
@@ -191,7 +195,9 @@ final class SDMaterial {
             surfaceFeetPerMinute: surfaceFeetPerMinute,
             chipInches: chipInches,
             notes: notes,
-            sortIndex: sortIndex
+            sortIndex: sortIndex,
+            drillInches: hasDrill ? drillInches : nil,
+            drillName: hasDrill ? drillName : nil
         )
     }
 
@@ -203,6 +209,9 @@ final class SDMaterial {
         chipInches = snapshot.chipInches
         notes = snapshot.notes
         sortIndex = snapshot.sortIndex
+        hasDrill = snapshot.drillInches != nil
+        drillInches = snapshot.drillInches ?? 0
+        drillName = snapshot.drillName ?? ""
     }
 }
 

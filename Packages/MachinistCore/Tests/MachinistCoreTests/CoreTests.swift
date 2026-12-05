@@ -791,6 +791,34 @@ final class CoreTests: XCTestCase {
         }
     }
 
+
+    func testMaterialDrillRoundTripsInJSONAndCSV() throws {
+        let material = MaterialSnapshot(id: UUID(), name: "304", surfaceFeetPerMinute: 20, drillInches: 0.161, drillName: "#20")
+        let plain = MaterialSnapshot(id: UUID(), name: "6061", surfaceFeetPerMinute: 50)
+        var tool = ToolSnapshot(id: UUID(), kind: .tap, name: "10-32")
+        tool.majorDiameterInches = 0.19
+        tool.pitchInches = 1.0 / 32
+        tool.threadsPerInch = 32
+        tool.materials = [material, plain]
+        let library = LibrarySnapshot(defaultUnit: .inch, customMaterials: [], tools: [tool], chart: .empty)
+
+        let json = try BackupCodec.decodeJSON(BackupCodec.encodeJSON(library))
+        XCTAssertEqual(json.tools.first?.materials.first?.drillName, "#20")
+        XCTAssertEqual(json.tools.first?.materials.first?.drillInches ?? 0, 0.161, accuracy: 1e-9)
+        XCTAssertNil(json.tools.first?.materials.last?.drillInches)
+
+        let csv = try BackupCodec.decodeCSV(BackupCodec.encodeCSV(library))
+        let byName = Dictionary(uniqueKeysWithValues: (csv.tools.first?.materials ?? []).map { ($0.name, $0) })
+        XCTAssertEqual(byName["304"]?.drillName, "#20")
+        XCTAssertEqual(byName["304"]?.drillInches ?? 0, 0.161, accuracy: 1e-9)
+        XCTAssertNil(byName["6061"]?.drillInches)
+
+        // A backup written before 1.3 has no drill keys and still reads.
+        let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"6061","group":"","surfaceFeetPerMinute":50,"chipInches":0,"notes":"","sortIndex":0}"#
+        let decoded = try JSONDecoder().decode(MaterialSnapshot.self, from: Data(old.utf8))
+        XCTAssertNil(decoded.drillInches)
+    }
+
 }
 
 private struct ExpectedChart: Decodable {

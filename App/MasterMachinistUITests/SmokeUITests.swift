@@ -62,7 +62,7 @@ final class SmokeUITests: XCTestCase {
         capture("05b-metric-kept", app: app)
 
         app.navigationBars.buttons["MasterMachinist"].tap()
-        app.buttons["Tap"].tap()
+        app.descendants(matching: .any)["library-filter"].buttons["Tap"].tap()
         app.buttons["add-tool"].tap()
         let tapName = app.textFields["tool-name"]
         XCTAssertTrue(tapName.waitForExistence(timeout: 5))
@@ -81,11 +81,40 @@ final class SmokeUITests: XCTestCase {
         let rigid = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '38.20'")).firstMatch
         XCTAssertTrue(rigid.waitForExistence(timeout: 8))
         capture("06-tap-rigid-feed", app: app)
+
+        // This material uses its own drill, picked from the list. #8 in 1/4-20 is a 78.5% thread.
+        let ownDrill = app.switches["material-own-drill"]
+        XCTAssertTrue(scrollTo(ownDrill, in: app), "No drill switch on the tap material")
+        let inner = ownDrill.switches.firstMatch
+        (inner.exists ? inner : ownDrill).tap()
+        XCTAssertTrue(app.buttons["material-choose-drill"].waitForExistence(timeout: 5), "The drill switch did not turn on")
+        let choose = app.buttons["material-choose-drill"]
+        XCTAssertTrue(scrollTo(choose, in: app))
+        choose.tap()
+        let pickSearch = app.textFields["drill-search"]
+        XCTAssertTrue(pickSearch.waitForExistence(timeout: 5))
+        pickSearch.tap()
+        pickSearch.typeText("#8")
+        hideKeyboard(app)
+        let eight = app.buttons["pick-drill-#8"]
+        XCTAssertTrue(eight.waitForExistence(timeout: 5))
+        eight.tap()
+        let pickerBar = app.navigationBars["Choose a drill"]
+        if !waitForGone(pickerBar, timeout: 3), eight.exists {
+            // The first tap can land while the list settles after the keyboard closes.
+            eight.tap()
+        }
+        XCTAssertTrue(waitForGone(pickerBar, timeout: 5), "The drill list did not close after picking #8")
+        let percent = app.staticTexts["material-drill-percent"]
+        XCTAssertTrue(scrollTo(percent, in: app), "Thread % for the material drill is missing")
+        XCTAssertTrue(percent.label.contains("78.5%"), percent.label)
+        capture("06b-material-drill", app: app)
         app.buttons["save-material"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '38.20'")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '78.5%'")).firstMatch.waitForExistence(timeout: 8))
         capture("07-tap-saved", app: app)
 
-        app.tabBars.buttons["Chart"].tap()
+        app.tabBars.buttons["Tap"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.waitForExistence(timeout: 5))
         app.buttons["Metric"].tap()
         let search = app.textFields["chart-search"]
@@ -166,6 +195,23 @@ final class SmokeUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0,500 in'")).firstMatch.waitForExistence(timeout: 5))
         capture("10-german-decimal", app: app)
+    }
+
+    private func waitForGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+    }
+
+    /// Scrolls the current form or list until the element exists and is hittable.
+    private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        if element.waitForExistence(timeout: 2) { return true }
+        let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
+        for _ in 0..<6 {
+            list.swipeUp()
+            if element.exists { return true }
+        }
+        print("scrollTo could not reach \(element). Screen:\n\(app.debugDescription)")
+        return false
     }
 
     /// Finds a text in the list, scrolling down if the row is below the visible area.

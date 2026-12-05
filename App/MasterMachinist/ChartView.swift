@@ -132,6 +132,7 @@ struct ChartScreen: View {
                                 editing = row
                             } label: {
                                 chartRow(row)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .swipeActions {
@@ -295,9 +296,10 @@ struct ChartEditor: View {
     @State private var style: TapStyle
     @State private var major: Double
     @State private var pitch: Double
-    @State private var percent: Double
-    @State private var drill: Double
-    @State private var pinDrill: Bool
+    /// Helps find a drill: the nearest stock drill to this percent's hole. Not saved.
+    @State private var findPercent: Double
+    /// The tap drill, in inches. Read-only on screen; set from findPercent.
+    @State private var drillInches: Double
     @State private var note: String
     @State private var unit: UnitSystem
     @State private var libraryMessage: String?
@@ -312,9 +314,8 @@ struct ChartEditor: View {
         _unit = State(initialValue: metric ? .metric : .inch)
         _major = State(initialValue: metric ? UnitConversion.millimeters(inches: row.majorInches) : row.majorInches)
         _pitch = State(initialValue: metric ? UnitConversion.millimeters(inches: row.pitchInches) : row.pitchInches)
-        _percent = State(initialValue: row.targetPercent)
-        _drill = State(initialValue: metric ? UnitConversion.millimeters(inches: row.drill.inches) : row.drill.inches)
-        _pinDrill = State(initialValue: row.drillPinned)
+        _findPercent = State(initialValue: row.actualPercent > 0 ? (row.actualPercent * 10).rounded() / 10 : TapChart.cutTargetPercent)
+        _drillInches = State(initialValue: row.drill.inches)
         _note = State(initialValue: row.note)
     }
 
@@ -323,44 +324,52 @@ struct ChartEditor: View {
             Form {
                 Section("Thread") {
                     TextField("Designation", text: $designation)
-                    Picker("Series", selection: $series) {
-                        Text("UNC").tag(ThreadSeries.unc)
-                        Text("UNF").tag(ThreadSeries.unf)
-                        Text("Metric coarse").tag(ThreadSeries.metricCoarse)
-                        Text("Metric fine").tag(ThreadSeries.metricFine)
-                    }
-                    .disabled(!isNew && row.isShipped)
                     Picker("Units", selection: Binding(
                         get: { unit },
                         set: { newUnit in
                             guard newUnit != unit else { return }
                             major = Self.convert(major, from: unit, to: newUnit)
                             pitch = Self.convert(pitch, from: unit, to: newUnit)
-                            drill = Self.convert(drill, from: unit, to: newUnit)
                             unit = newUnit
+                            if !seriesChoices.contains(series) {
+                                series = seriesChoices[0]
+                            }
+                            refreshFromPercent()
                         }
                     )) {
                         Text("Inch").tag(UnitSystem.inch)
-                        Text("Metric").tag(UnitSystem.metric)
+                        Text("mm").tag(UnitSystem.metric)
                     }
                     .disabled(!isNew && row.isShipped)
+                    .accessibilityIdentifier("chart-units")
+                    Picker("Series", selection: $series) {
+                        ForEach(seriesChoices, id: \.self) { choice in
+                            Text(choice.title).tag(choice)
+                        }
+                    }
+                    .disabled(!isNew && row.isShipped)
+                    .accessibilityIdentifier("chart-series")
                     NumberField(title: "Major Ø", unit: unit.lengthUnit, value: $major, digits: 4) { refreshFromPercent() }
                         .disabled(row.isShipped && !isNew)
                     NumberField(title: "Pitch", unit: unit.lengthUnit, value: $pitch, digits: 4) { refreshFromPercent() }
                         .disabled(row.isShipped && !isNew)
                 }
-                Section("Hole") {
-                    NumberField(title: "Target", unit: "%", value: $percent, digits: 1) { refreshFromPercent() }
-                    NumberField(title: "Drill", unit: unit.lengthUnit, value: $drill, digits: 4) { pinDrill = true }
-                    Toggle(row.isShipped && !isNew ? "Keep this drill instead of the chart size" : "Keep this drill instead of the nearest size", isOn: $pinDrill)
-                    if let preview {
-                        LabeledContent("Calculated hole") {
-                            Text(ShopFormat.calculatedHole(preview.calculatedHoleInches, metric: unit == .metric, locale: .current))
-                        }
-                        LabeledContent("Drill") { Text(preview.drill.name) }
-                        LabeledContent("Actual thread") { Text(ShopFormat.percent(preview.actualPercent, locale: .current)) }
+                Section {
+                    NumberField(title: "Thread %", unit: "%", value: $findPercent, digits: 1) { refreshFromPercent() }
+                    LabeledContent("Drill size") {
+                        Text(drillText)
+                            .foregroundStyle(Theme.label)
                     }
+                    .accessibilityIdentifier("chart-drill-size")
+                    LabeledContent("Actual thread") {
+                        Text(preview.map { ShopFormat.percent($0.actualPercent, locale: .current) } ?? "—")
+                    }
+                    .accessibilityIdentifier("chart-actual-percent")
                     TextField("Note", text: $note)
+                } header: {
+                    Text("Tap Drill")
+                } footer: {
+                    Text("Type a thread % to find the nearest stock drill. The % is only a helper and is not saved. The drill size is set from it, and Actual thread is the percent that drill gives.")
                 }
                 Text("These are hole sizes, not cutting speeds. \(ShopCopy.disclaimer)")
                     .font(.footnote)
@@ -396,7 +405,7 @@ struct ChartEditor: View {
                     }
                 }
             }
-            .navigationTitle(isNew ? "Add size" : "Edit row")
+            .navigationTitle(isNew ? "Add tap" : "Edit tap")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -406,6 +415,20 @@ struct ChartEditor: View {
                 }
             }
         }
+    }
+
+    /// Series that match the units: UNC and UNF for inch, metric coarse and fine for mm.
+    private var seriesChoices: [ThreadSeries] {
+        unit == .metric ? [.metricCoarse, .metricFine] : [.unc, .unf]
+    }
+
+    private var drillText: String {
+        guard drillInches > 0 else { return "—" }
+        let family: DrillFamily = unit == .metric ? .metric : .inch
+        let name = DrillCatalog.label(forInches: drillInches, family: family)
+        let decimal = ShopFormat.drillSize(drillInches, unit: unit, locale: .current)
+        if name.hasSuffix(unit.lengthUnit) { return name }
+        return "\(name) (\(decimal) \(unit.lengthUnit))"
     }
 
     private static func convert(_ value: Double, from: UnitSystem, to: UnitSystem) -> Double {
@@ -429,9 +452,9 @@ struct ChartEditor: View {
             designation: designation,
             major: majorInches,
             pitch: pitchInches,
-            target: percent,
+            target: TapChart.cutTargetPercent,
             family: unit == .metric ? .metric : .inch,
-            pinned: pinDrill ? (unit == .metric ? UnitConversion.inches(millimeters: drill) : drill) : nil,
+            pinned: drillInches > 0 ? drillInches : nil,
             note: note,
             shipped: row.isShipped && !isNew,
             hidden: row.isHidden,
@@ -439,20 +462,19 @@ struct ChartEditor: View {
         )
     }
 
+    /// Sets the drill to the stock drill nearest the hole for findPercent.
     private func refreshFromPercent() {
-        guard !pinDrill else { return }
-        if row.isShipped && !isNew, let published = TapChart.publishedDrill(id: row.id) {
-            drill = unit == .metric ? UnitConversion.millimeters(inches: published.inches) : published.inches
-            return
-        }
-        guard let hole = ShopMath.drillDiameter(major: majorInches, pitch: pitchInches, percent: percent, style: isNew || !row.isShipped ? style : row.style) else { return }
-        let nearest = DrillCatalog.nearest(toInches: hole, family: unit == .metric ? .metric : .inch)
-        drill = unit == .metric ? UnitConversion.millimeters(inches: nearest.inches) : nearest.inches
+        let tapStyle = isNew || !row.isShipped ? style : row.style
+        guard findPercent > 0,
+              let hole = ShopMath.drillDiameter(major: majorInches, pitch: pitchInches, percent: findPercent, style: tapStyle),
+              hole > 0 else { return }
+        drillInches = DrillCatalog.nearest(toInches: hole, family: unit == .metric ? .metric : .inch).inches
     }
 
     private func save() {
-        guard let preview else { return }
-        let edit = LibraryController.upsertChartEdit(for: preview, in: context)
+        guard preview != nil else { return }
+        let base = preview!
+        let edit = LibraryController.upsertChartEdit(for: base, in: context)
         if isNew || !row.isShipped {
             edit.isCustom = true
             edit.seriesRaw = series.rawValue
@@ -461,17 +483,18 @@ struct ChartEditor: View {
             edit.majorInches = majorInches
             edit.pitchInches = pitchInches
             edit.familyRaw = (unit == .metric ? DrillFamily.metric : DrillFamily.inch).rawValue
-            edit.targetPercent = percent
+            edit.targetPercent = TapChart.cutTargetPercent
             edit.hasTargetOverride = true
-            edit.hasDrillOverride = pinDrill
-            edit.drillInches = unit == .metric ? UnitConversion.inches(millimeters: drill) : drill
+            edit.hasDrillOverride = drillInches > 0
+            edit.drillInches = drillInches
             edit.note = note
         } else {
+            let published = TapChart.publishedDrill(id: row.id)?.inches
             edit.isCustom = false
-            edit.hasTargetOverride = abs(percent - (row.style == .form ? TapChart.formTargetPercent : TapChart.cutTargetPercent)) > 0.05
-            edit.targetPercent = percent
-            edit.hasDrillOverride = pinDrill
-            edit.drillInches = unit == .metric ? UnitConversion.inches(millimeters: drill) : drill
+            edit.hasTargetOverride = false
+            edit.targetPercent = 0
+            edit.hasDrillOverride = published.map { abs($0 - drillInches) > 1e-9 } ?? true
+            edit.drillInches = drillInches
             edit.note = note
         }
         context.saveOrReport()

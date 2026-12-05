@@ -60,6 +60,7 @@ targets:
       - path: Packages/MachinistCore/Tests/MachinistCoreTests
         excludes:
           - Fixtures
+      - path: App/MasterMachinistTests
     dependencies:
       - target: MasterMachinist
       - package: MachinistCore

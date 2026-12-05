@@ -15,7 +15,7 @@ Lengths are stored in inches. Surface speed is stored in feet per minute. The sc
 - Cut tap drill: major − (% × pitch / 76.98).
 - Form tap drill: major − (0.0068 × % × pitch).
 
-Metric views use 25.4 mm per inch and 0.3048 m per foot. The Chart tab shows cut taps at 75% thread. The Drills tab lists number, letter, fraction, and metric drills with inch and mm sizes. See `CHART_SOURCES.md` for the tap drill chart and where published charts disagree.
+Metric views use 25.4 mm per inch and 0.3048 m per foot. The Tap tab shows the tap drill chart: cut taps at 75% thread. Swipe a row to add it to the Library. A material on a tap can use its own drill from the drill list, and its thread % is worked out for that drill. The Drills tab lists number, letter, fraction, and metric drills with inch and mm sizes. See `CHART_SOURCES.md` for the tap drill chart and where published charts disagree.
 
 ## Build without a Mac (TestFlight)
 

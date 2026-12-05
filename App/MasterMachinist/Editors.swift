@@ -418,8 +418,22 @@ final class MaterialEditorModel: ObservableObject {
     let diameterInches: Double
     let flutes: Int
     let pitchInches: Double
+    let majorInches: Double
+    let tapStyle: TapStyle
+    /// Tap only: a drill for this material instead of the tool's drill.
+    @Published var useOwnDrill: Bool
+    @Published var drill: Double
+    @Published var drillName: String
 
     init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem) {
+        majorInches = tool.majorDiameterInches
+        tapStyle = tool.includesCut || !tool.includesForm ? .cut : .form
+        let toolDrill = tapStyle == .cut ? (tool.hasCutDrill ? tool.cutDrillInches : 0) : (tool.hasFormDrill ? tool.formDrillInches : 0)
+        let toolDrillName = tapStyle == .cut ? tool.cutDrillName : tool.formDrillName
+        useOwnDrill = existing?.hasDrill ?? false
+        let startInches = (existing?.hasDrill ?? false) ? (existing?.drillInches ?? 0) : toolDrill
+        drill = unit == .metric ? UnitConversion.millimeters(inches: startInches) : startInches
+        drillName = (existing?.hasDrill ?? false) ? (existing?.drillName ?? "") : toolDrillName
         materialID = existing?.id ?? UUID()
         group = existing?.groupName ?? ""
         name = existing?.name ?? ""
@@ -443,6 +457,26 @@ final class MaterialEditorModel: ObservableObject {
     func pick(_ option: MaterialOption) {
         name = option.name
         group = option.group
+    }
+
+    var drillInches: Double {
+        unit == .metric ? UnitConversion.inches(millimeters: drill) : drill
+    }
+
+    /// Thread percent for this material's drill, worked out from the tap's major and pitch.
+    var drillPercent: Double? {
+        guard drillInches > 0 else { return nil }
+        return ShopMath.percentOfThread(major: majorInches, pitch: pitchInches, drill: drillInches, style: tapStyle)
+    }
+
+    func pickDrill(_ size: DrillSize) {
+        drill = unit == .metric ? size.millimeters : size.inches
+        drillName = size.name
+        useOwnDrill = true
+    }
+
+    func typedDrill() {
+        drillName = DrillCatalog.label(forInches: drillInches, family: unit == .metric ? .metric : .inch)
     }
 
     func editedSurface() {
@@ -496,7 +530,9 @@ final class MaterialEditorModel: ObservableObject {
             surfaceFeetPerMinute: inputs.surfaceFeetPerMinute,
             chipInches: inputs.chipInches,
             notes: notes,
-            sortIndex: sortIndex
+            sortIndex: sortIndex,
+            drillInches: kind == .tap && useOwnDrill && drillInches > 0 ? drillInches : nil,
+            drillName: kind == .tap && useOwnDrill && drillInches > 0 ? drillName : nil
         )
     }
 }
@@ -557,6 +593,32 @@ struct MaterialEditorView: View {
                         Text("Rigid feed is pitch × RPM. It is not a suggested cutting feed.")
                             .font(.footnote)
                             .foregroundStyle(Theme.secondary)
+                    }
+                }
+                if tool.kind == .tap {
+                    Section {
+                        Toggle("Use a different drill for this material", isOn: $model.useOwnDrill)
+                            .accessibilityIdentifier("material-own-drill")
+                        if model.useOwnDrill {
+                            ChooseDrillButton(metric: model.unit == .metric) { model.pickDrill($0) }
+                                .accessibilityIdentifier("material-choose-drill")
+                            NumberField(title: "Drill", unit: model.unit.lengthUnit, value: $model.drill, digits: 4) {
+                                model.typedDrill()
+                            }
+                            LabeledContent("Drill size") {
+                                Text(model.drillName.isEmpty ? "—" : model.drillName)
+                            }
+                            LabeledContent("Thread") {
+                                Text(model.drillPercent == nil ? "—" : ShopFormat.percent(model.drillPercent, locale: .current))
+                            }
+                            .accessibilityIdentifier("material-drill-percent")
+                        }
+                    } header: {
+                        Text("Drill")
+                    } footer: {
+                        Text(model.useOwnDrill
+                             ? "Thread % is worked out from this drill and the tap's major diameter and pitch."
+                             : "This material uses the tap's drill.")
                     }
                 }
                 Section("Notes") {

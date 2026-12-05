@@ -109,7 +109,7 @@ struct RootView: View {
                 ChartScreen()
             }
             .tag(1)
-            .tabItem { Label("Chart", systemImage: "tablecells.fill") }
+            .tabItem { Label("Tap", systemImage: "tablecells.fill") }
             NavigationStack {
                 DrillChartScreen()
             }
