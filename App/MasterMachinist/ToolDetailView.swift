@@ -33,7 +33,7 @@ struct ToolDetailView: View {
                     HStack(spacing: 16) {
                         Button {
                             tool.isFavorite.toggle()
-                            try? context.save()
+                            context.saveOrReport()
                         } label: {
                             Image(systemName: tool.isFavorite ? "star.fill" : "star")
                                 .foregroundStyle(tool.isFavorite ? Theme.star : Theme.secondary)
@@ -153,7 +153,7 @@ struct ToolDetailView: View {
                     set: { newValue in
                         tool.unitOverride = newValue
                         tool.updatedAt = Date()
-                        try? context.save()
+                        context.saveOrReport()
                     }
                 )) {
                     Text("Inch").tag(UnitSystem.inch)

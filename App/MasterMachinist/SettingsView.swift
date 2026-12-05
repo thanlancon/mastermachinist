@@ -66,7 +66,7 @@ struct SettingsView: View {
                 Button("Use \(pendingUnit == .metric ? "metric" : "inch")") {
                     if let pendingUnit, let preference {
                         preference.defaultUnit = pendingUnit
-                        try? context.save()
+                        context.saveOrReport()
                     }
                 }
                 Button("Cancel", role: .cancel) { pendingUnit = nil }

@@ -1,14 +1,39 @@
 # Builds MasterMachinist on a GitHub-hosted Mac and uploads it to App Store Connect.
-# Runs only for the tag testflight-v1.0-1.
-# The upload is the 1.0 (1) build for internal TestFlight. It does not submit for
-# App Review and does not add testers.
+# No Mac needed on your side.
+#
+# How to run it:
+#   - GitHub > Actions > "Build and upload to TestFlight" > Run workflow, type the
+#     version (for example 1.1), or
+#   - push a tag like v1.1 (the version is taken from the tag).
+#
+# The build number is this workflow's run number unless you type one. Build 1
+# was the first upload. The upload goes to internal TestFlight only. It does not
+# submit for App Review and does not add testers.
+#
+# Note: this repo is private, so each macOS minute counts as 10 minutes of your
+# GitHub Actions allowance.
 
 name: Build and upload to TestFlight
 
 on:
-  push:
-    tags: ['testflight-v1.0-1']
   workflow_dispatch:
+    inputs:
+      version:
+        description: "App version, like 1.1"
+        type: string
+        required: true
+        default: "1.0"
+      build:
+        description: "Build number (leave empty to use the run number). Must be higher than the last upload."
+        type: string
+        required: false
+      upload:
+        description: "Upload to TestFlight (untick to only build)"
+        type: boolean
+        default: true
+  push:
+    tags:
+      - "v*"
 
 concurrency:
   group: testflight
@@ -26,7 +51,6 @@ env:
 
 jobs:
   testflight:
-    if: github.ref == 'refs/tags/testflight-v1.0-1'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -35,6 +59,30 @@ jobs:
 
       - name: Show Xcode version
         run: xcodebuild -version
+
+      - name: Work out the version and build number
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="${INPUT_VERSION}"
+          fi
+          BUILD="${INPUT_BUILD:-$GITHUB_RUN_NUMBER}"
+          if ! [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
+            echo "::error::Version '$VERSION' must look like 1.1 or 1.1.2."
+            exit 1
+          fi
+          if ! [[ "$BUILD" =~ ^[0-9]+$ ]]; then
+            echo "::error::Build number '$BUILD' must be a whole number."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          echo "Building version $VERSION ($BUILD)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check that the secrets are set
         env:
@@ -129,8 +177,8 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID" \
             CODE_SIGN_IDENTITY="Apple Distribution" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
-            MARKETING_VERSION=1.0 \
-            CURRENT_PROJECT_VERSION=1
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD"
 
       - name: Export the .ipa
         run: |
@@ -163,11 +211,12 @@ jobs:
       - name: Save the .ipa with this run
         uses: actions/upload-artifact@v4
         with:
-          name: MasterMachinist-1.0-1
+          name: MasterMachinist-${{ env.VERSION }}-${{ env.BUILD }}
           path: ${{ runner.temp }}/export/*.ipa
           retention-days: 14
 
       - name: Upload to TestFlight
+        if: github.event_name != 'workflow_dispatch' || inputs.upload
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -179,7 +228,7 @@ jobs:
           IPA=$(ls "$RUNNER_TEMP"/export/*.ipa | head -n 1)
           xcrun altool --upload-app --type ios --file "$IPA" \
             --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          echo "Uploaded 1.0 (1). It shows in TestFlight after Apple finishes processing (usually 5 to 30 minutes)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Uploaded $VERSION ($BUILD). It shows in TestFlight after Apple finishes processing (usually 5 to 30 minutes)." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up signing files
         if: always()

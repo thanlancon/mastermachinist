@@ -4,25 +4,28 @@ import SwiftData
 @main
 struct MasterMachinistApp: App {
     private let container: ModelContainer
+    @State private var showRecovery: Bool
 
     init() {
         container = Self.makeContainer()
+        _showRecovery = State(initialValue: StoreRecovery.didRecover)
     }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .tint(Theme.blue)
+                .alert("Library could not be opened", isPresented: $showRecovery) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("The app started with an empty library. Your old library file was kept, not deleted. If you have a JSON backup, import it in Settings.")
+                }
         }
         .modelContainer(container)
     }
 
-    private static let storedTypes: [any PersistentModel.Type] = [
-        SDTool.self, SDMaterial.self, SDCustomMaterial.self, SDChartEdit.self, SDPreference.self
-    ]
-
     private static func makeContainer() -> ModelContainer {
-        let schema = Schema(storedTypes)
+        let schema = Schema(versionedSchema: MasterMachinistSchema.Current.self)
         // `-uiTestResetStore` is a UI-test first-launch flag. A normal launch
         // never contains it, so this branch is not taken and the on-disk store
         // is left alone.
@@ -30,9 +33,35 @@ struct MasterMachinistApp: App {
             deletePersistentStore(for: schema)
         }
         do {
-            return try ModelContainer(for: schema)
+            return try ModelContainer(for: schema, migrationPlan: MasterMachinistMigrationPlan.self)
         } catch {
-            fatalError("Could not create ModelContainer: \(error)")
+            // The store could not be opened (for example a failed migration).
+            // Keep the old files in a dated folder instead of crashing, and start empty.
+            // The user is told on launch and can send the folder for recovery.
+            moveStoreAside(for: schema)
+            StoreRecovery.didRecover = true
+            do {
+                return try ModelContainer(for: schema, migrationPlan: MasterMachinistMigrationPlan.self)
+            } catch {
+                fatalError("Could not create ModelContainer: \(error)")
+            }
+        }
+    }
+
+    /// Moves the store files into Application Support/Recovered-<timestamp>.
+    private static func moveStoreAside(for schema: Schema) {
+        let storeURL = ModelConfiguration(schema: schema).url
+        let folder = storeURL.deletingLastPathComponent()
+        let prefix = storeURL.lastPathComponent
+        let fm = FileManager.default
+        let stamp = Int(Date().timeIntervalSince1970)
+        let target = folder.appendingPathComponent("Recovered-\(stamp)", isDirectory: true)
+        guard let items = try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else {
+            return
+        }
+        try? fm.createDirectory(at: target, withIntermediateDirectories: true)
+        for item in items where item.lastPathComponent.hasPrefix(prefix) {
+            try? fm.moveItem(at: item, to: target.appendingPathComponent(item.lastPathComponent))
         }
     }
 
@@ -55,8 +84,14 @@ struct MasterMachinistApp: App {
     }
 }
 
+enum StoreRecovery {
+    /// Set when the saved library could not be opened and was moved aside.
+    static var didRecover = false
+}
+
 struct RootView: View {
     @State private var tab = Self.opensOnChart ? 1 : 0
+    @ObservedObject private var saves = SaveReporter.shared
 
     /// CI passes `-TapDrillChart` so the chart screenshot is not the home tab.
     /// A normal launch stays on the library.
@@ -75,9 +110,22 @@ struct RootView: View {
             }
             .tag(1)
             .tabItem { Label("Chart", systemImage: "tablecells.fill") }
+            NavigationStack {
+                DrillChartScreen()
+            }
+            .tag(3)
+            .tabItem { Label("Drills", systemImage: "ruler") }
             SettingsView()
                 .tag(2)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+        }
+        .alert("Not saved", isPresented: Binding(
+            get: { saves.message != nil },
+            set: { if !$0 { saves.message = nil } }
+        )) {
+            Button("OK", role: .cancel) { saves.message = nil }
+        } message: {
+            Text(saves.message ?? "")
         }
     }
 }

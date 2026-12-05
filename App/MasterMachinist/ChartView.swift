@@ -19,7 +19,8 @@ struct ChartScreen: View {
     @Query private var edits: [SDChartEdit]
     @State private var family: ChartFamily = .unc
     @State private var metricFine = false
-    @State private var style: TapStyle = .cut
+    /// The chart shows cut taps only, at 75% thread.
+    private let style: TapStyle = .cut
     @State private var query = ""
     @State private var showHidden = false
     @State private var editing: TapChartRow?
@@ -34,8 +35,10 @@ struct ChartScreen: View {
         return rows.filter { row in
             if row.isHidden && !showHidden { return false }
             if row.style != style { return false }
-            if !matchesFamily(row) { return false }
-            if needle.isEmpty { return true }
+            if needle.isEmpty { return matchesFamily(row) }
+            // A search on the UNC or UNF tab looks in both inch series, so 10-32 UNF
+            // is found from the UNC tab. Each row's name says which series it is.
+            if family == .metric ? !matchesFamily(row) : row.family != .inch { return false }
             let blob = row.designation + " " + row.drill.name
             return LibraryText.normalize(blob).contains(LibraryText.normalize(needle))
         }
@@ -83,13 +86,6 @@ struct ChartScreen: View {
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
 
-                Picker("Tap", selection: $style) {
-                    Text("Cut").tag(TapStyle.cut)
-                    Text("Form").tag(TapStyle.form)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-
                 if family == .metric {
                     Picker("Pitch", selection: $metricFine) {
                         Text("Coarse").tag(false)
@@ -113,6 +109,10 @@ struct ChartScreen: View {
 
                 List {
                     Section {
+                        Label(ShopCopy.disclaimer, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.label)
+                            .accessibilityIdentifier("chart-safety-note")
                         Text(footnote)
                             .font(.footnote)
                             .foregroundStyle(Theme.secondary)
@@ -182,7 +182,7 @@ struct ChartScreen: View {
     private var header: some View {
         HStack {
             Text("Thread").frame(maxWidth: .infinity, alignment: .leading)
-            Text("Calc").frame(width: 72, alignment: .trailing)
+            Text("75% hole").frame(width: 72, alignment: .trailing)
             Text("Drill").frame(width: 72, alignment: .trailing)
             Text("Actual").frame(width: 64, alignment: .trailing)
         }
@@ -194,7 +194,7 @@ struct ChartScreen: View {
         let metric = row.family == .metric
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.designation)
+                Text(displayName(row))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(row.isHidden ? Theme.tertiary : Theme.label)
                 if row.isHidden || row.drillPinned || !row.note.isEmpty {
@@ -216,6 +216,19 @@ struct ChartScreen: View {
         }
         .font(.subheadline)
         .foregroundStyle(Theme.label)
+    }
+
+    /// The tab already says UNC or UNF, so a row on its own tab shows only the size
+    /// ("#10-32"). A search hit from the other inch series keeps its series ("#10-32 UNF").
+    private func displayName(_ row: TapChartRow) -> String {
+        let suffix: String
+        switch (family, row.series) {
+        case (.unc, .unc): suffix = " UNC"
+        case (.unf, .unf): suffix = " UNF"
+        default: return row.designation
+        }
+        guard row.designation.hasSuffix(suffix) else { return row.designation }
+        return String(row.designation.dropLast(suffix.count))
     }
 
     private func blankCustom() -> TapChartRow {
@@ -249,14 +262,14 @@ struct ChartScreen: View {
     private func setHidden(_ row: TapChartRow, hidden: Bool) {
         let edit = LibraryController.upsertChartEdit(for: row, in: context)
         edit.isHidden = hidden
-        try? context.save()
+        context.saveOrReport()
     }
 
     private func deleteCustom(_ row: TapChartRow) {
         let edits = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
         if let edit = edits.first(where: { $0.rowID == row.id && $0.isCustom }) {
             context.delete(edit)
-            try? context.save()
+            context.saveOrReport()
         }
     }
 }
@@ -304,11 +317,6 @@ struct ChartEditor: View {
                         Text("UNF").tag(ThreadSeries.unf)
                         Text("Metric coarse").tag(ThreadSeries.metricCoarse)
                         Text("Metric fine").tag(ThreadSeries.metricFine)
-                    }
-                    .disabled(!isNew && row.isShipped)
-                    Picker("Tap", selection: $style) {
-                        Text("Cut").tag(TapStyle.cut)
-                        Text("Form").tag(TapStyle.form)
                     }
                     .disabled(!isNew && row.isShipped)
                     Picker("Units", selection: Binding(
@@ -434,7 +442,7 @@ struct ChartEditor: View {
             edit.drillInches = unit == .metric ? UnitConversion.inches(millimeters: drill) : drill
             edit.note = note
         }
-        try? context.save()
+        context.saveOrReport()
         dismiss()
     }
 
@@ -442,7 +450,7 @@ struct ChartEditor: View {
         let all = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
         if let edit = all.first(where: { $0.rowID == row.id && !$0.isCustom }) {
             context.delete(edit)
-            try? context.save()
+            context.saveOrReport()
         }
         dismiss()
     }
@@ -451,7 +459,7 @@ struct ChartEditor: View {
         let all = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
         if let edit = all.first(where: { $0.rowID == row.id && $0.isCustom }) {
             context.delete(edit)
-            try? context.save()
+            context.saveOrReport()
         }
         dismiss()
     }

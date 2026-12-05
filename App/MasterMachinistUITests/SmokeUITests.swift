@@ -86,6 +86,7 @@ final class SmokeUITests: XCTestCase {
         capture("07-tap-saved", app: app)
 
         app.tabBars.buttons["Chart"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.waitForExistence(timeout: 5))
         app.buttons["Metric"].tap()
         let search = app.textFields["chart-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -94,6 +95,26 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["M12 × 1.75"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["10.2 mm"].waitForExistence(timeout: 5))
         capture("08-chart-m12", app: app)
+
+        // A UNF size is found from the UNC tab.
+        app.buttons["UNC"].tap()
+        replaceText(search, "10-32")
+        hideKeyboard(app)
+        XCTAssertTrue(findText("#10-32 UNF", in: app), "10-32 UNF was not found from the UNC tab")
+        XCTAssertTrue(findText("#21", in: app))
+        capture("08a-chart-10-32-from-unc", app: app)
+        // On its own tab the row shows only the size.
+        app.buttons["UNF"].tap()
+        XCTAssertTrue(findText("#10-32", in: app), "10-32 was not found on the UNF tab")
+
+        app.tabBars.buttons["Drills"].tap()
+        let drillSearch = app.textFields["drill-search"]
+        XCTAssertTrue(drillSearch.waitForExistence(timeout: 5))
+        clearAndType(drillSearch, "#7", in: app)
+        hideKeyboard(app)
+        let seven = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '0.2010'")).firstMatch
+        XCTAssertTrue(seven.waitForExistence(timeout: 5))
+        capture("08b-drill-chart", app: app)
 
         app.terminate()
         // Relaunch without -uiTestResetStore so the tools saved above persist.
@@ -134,12 +155,35 @@ final class SmokeUITests: XCTestCase {
         capture("10-german-decimal", app: app)
     }
 
+    /// Finds a text in the list, scrolling down if the row is below the visible area.
+    private func findText(_ label: String, in app: XCUIApplication) -> Bool {
+        let match = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        if match.waitForExistence(timeout: 3) { return true }
+        let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
+        for _ in 0..<4 {
+            list.swipeUp()
+            if match.waitForExistence(timeout: 1) { return true }
+        }
+        print("findText could not find \(label). Screen:\n\(app.debugDescription)")
+        return false
+    }
+
     private func capture(_ name: String, app: XCUIApplication) {
         let shot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: shot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Puts the cursor at the end of a filled field, deletes everything, then types.
+    private func replaceText(_ element: XCUIElement, _ text: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        let current = element.value as? String ?? ""
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
+        element.typeText(text)
+        XCTAssertEqual(element.value as? String, text)
     }
 
     private func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication) {

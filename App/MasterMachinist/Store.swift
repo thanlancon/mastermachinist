@@ -11,7 +11,7 @@ enum LibraryController {
         }
         let created = SDPreference()
         context.insert(created)
-        try? context.save()
+        context.saveOrReport()
         return created
     }
 
@@ -158,13 +158,13 @@ enum LibraryController {
             return nil
         }
         insert(copy, in: context)
-        try? context.save()
+        context.saveOrReport()
         return copy.id
     }
 
     static func delete(_ tool: SDTool, in context: ModelContext) {
         context.delete(tool)
-        try? context.save()
+        context.saveOrReport()
     }
 
     static func upsertChartEdit(for row: TapChartRow, in context: ModelContext) -> SDChartEdit {
