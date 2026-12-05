@@ -482,7 +482,7 @@ public enum ShopFormat {
 }
 
 public enum ShopCopy {
-    public static let disclaimer = "Speeds, feeds, and tap drill sizes are entered by you or calculated from what you entered. They are not recommendations."
+    public static let disclaimer = "Speeds, feeds, and tap drill sizes are entered by you or calculated from what you entered. They are not recommendations. Always check them against the tool maker's data before cutting."
     public static let chartNote = "Cut taps at 75% thread. Each inch row uses the US number, letter, or fraction drill nearest the 75% hole, from the OSG and Tapmatic charts. Hole = major − (% × pitch / 76.98). No stock drill gives exactly 75%, so the Actual column shows the thread percent the chosen drill really gives. Where the charts disagree, the row uses OSG. These are hole sizes, not cutting speeds. Edit or hide a row, or add your own."
     public static let chartFootnote = "Cut taps, 75% thread. Each row uses the US drill nearest the 75% hole, checked against OSG USA and Tapmatic. Actual percent is for that drill. Edit or hide a row, or add your own."
     public static let chartFormFootnote = "Form taps use a larger pre-hole than cut taps. Inch rows use the US number, letter, or fraction drill nearest the 65% hole, major − (0.0068 × % × pitch). Actual percent is for that drill. Edit or hide a row, or add your own."

@@ -91,6 +91,7 @@ enum StoreRecovery {
 
 struct RootView: View {
     @State private var tab = Self.opensOnChart ? 1 : 0
+    @ObservedObject private var saves = SaveReporter.shared
 
     /// CI passes `-TapDrillChart` so the chart screenshot is not the home tab.
     /// A normal launch stays on the library.
@@ -117,6 +118,14 @@ struct RootView: View {
             SettingsView()
                 .tag(2)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
+        }
+        .alert("Not saved", isPresented: Binding(
+            get: { saves.message != nil },
+            set: { if !$0 { saves.message = nil } }
+        )) {
+            Button("OK", role: .cancel) { saves.message = nil }
+        } message: {
+            Text(saves.message ?? "")
         }
     }
 }

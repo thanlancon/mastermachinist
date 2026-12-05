@@ -393,10 +393,10 @@ struct ToolEditorView: View {
         if let existingID, let existing = tools.first(where: { $0.id == existingID }) {
             existing.apply(snapshot)
             existing.updatedAt = Date()
-            try? context.save()
+            context.saveOrReport()
         } else {
             LibraryController.insert(snapshot, in: context)
-            try? context.save()
+            context.saveOrReport()
         }
         onSaved(snapshot.id)
         dismiss()
@@ -623,7 +623,7 @@ struct MaterialEditorView: View {
         guard !trimmed.isEmpty else { return }
         let row = SDCustomMaterial(groupName: "Custom", name: trimmed)
         context.insert(row)
-        try? context.save()
+        context.saveOrReport()
         model.pick(MaterialOption(group: "Custom", name: trimmed))
         customName = ""
         showMaterials = false
@@ -642,7 +642,7 @@ struct MaterialEditorView: View {
             tool.materials.append(row)
         }
         tool.updatedAt = Date()
-        try? context.save()
+        context.saveOrReport()
         dismiss()
     }
 
@@ -650,7 +650,7 @@ struct MaterialEditorView: View {
         if let existing {
             context.delete(existing)
             tool.updatedAt = Date()
-            try? context.save()
+            context.saveOrReport()
         }
         dismiss()
     }

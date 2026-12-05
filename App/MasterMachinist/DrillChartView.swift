@@ -71,7 +71,7 @@ struct DrillChartScreen: View {
                         drillRow(row)
                     }
                 } footer: {
-                    Text("Searching a decimal shows drills within 0.005 in, or 0.15 mm for metric sizes.")
+                    Text("Searching a decimal shows drills within 0.005 in, or 0.15 mm for metric sizes. Check sizes against the drill maker's data before cutting.")
                 }
             }
             .listStyle(.insetGrouped)

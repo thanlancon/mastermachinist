@@ -622,6 +622,7 @@ final class CoreTests: XCTestCase {
 
     func testCopyDoesNotRecommendSpeeds() {
         XCTAssertTrue(ShopCopy.disclaimer.contains("not recommendations"))
+        XCTAssertTrue(ShopCopy.disclaimer.contains("tool maker's data"))
         XCTAssertTrue(ShopCopy.chartNote.contains("not cutting speeds"))
         XCTAssertTrue(ShopCopy.noRecommendedSpeeds.contains("does not ship recommended"))
         XCTAssertFalse(MaterialCatalog.presets.contains { $0.name.contains("SFM") })

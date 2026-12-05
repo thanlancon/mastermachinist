@@ -218,7 +218,7 @@ struct LibraryView: View {
                         Spacer()
                         Button("OK") {
                             preference.dismissedBackupHint = true
-                            try? context.save()
+                            context.saveOrReport()
                         }
                         .font(.subheadline.weight(.semibold))
                     }
@@ -259,7 +259,7 @@ struct LibraryView: View {
                         .contextMenu {
                             Button {
                                 tool.isFavorite.toggle()
-                                try? context.save()
+                                context.saveOrReport()
                             } label: {
                                 Label(tool.isFavorite ? "Unfavorite" : "Favorite", systemImage: "star")
                             }
@@ -305,7 +305,7 @@ struct LibraryView: View {
         HStack(spacing: 8) {
             Button {
                 tool.isFavorite.toggle()
-                try? context.save()
+                context.saveOrReport()
             } label: {
                 Image(systemName: tool.isFavorite ? "star.fill" : "star")
                     .foregroundStyle(tool.isFavorite ? Theme.star : Theme.tertiary)

@@ -86,6 +86,7 @@ final class SmokeUITests: XCTestCase {
         capture("07-tap-saved", app: app)
 
         app.tabBars.buttons["Chart"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.waitForExistence(timeout: 5))
         app.buttons["Metric"].tap()
         let search = app.textFields["chart-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))

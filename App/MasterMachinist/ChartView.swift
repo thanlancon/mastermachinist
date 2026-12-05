@@ -109,6 +109,10 @@ struct ChartScreen: View {
 
                 List {
                     Section {
+                        Label(ShopCopy.disclaimer, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.label)
+                            .accessibilityIdentifier("chart-safety-note")
                         Text(footnote)
                             .font(.footnote)
                             .foregroundStyle(Theme.secondary)
@@ -258,14 +262,14 @@ struct ChartScreen: View {
     private func setHidden(_ row: TapChartRow, hidden: Bool) {
         let edit = LibraryController.upsertChartEdit(for: row, in: context)
         edit.isHidden = hidden
-        try? context.save()
+        context.saveOrReport()
     }
 
     private func deleteCustom(_ row: TapChartRow) {
         let edits = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
         if let edit = edits.first(where: { $0.rowID == row.id && $0.isCustom }) {
             context.delete(edit)
-            try? context.save()
+            context.saveOrReport()
         }
     }
 }
@@ -438,7 +442,7 @@ struct ChartEditor: View {
             edit.drillInches = unit == .metric ? UnitConversion.inches(millimeters: drill) : drill
             edit.note = note
         }
-        try? context.save()
+        context.saveOrReport()
         dismiss()
     }
 
@@ -446,7 +450,7 @@ struct ChartEditor: View {
         let all = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
         if let edit = all.first(where: { $0.rowID == row.id && !$0.isCustom }) {
             context.delete(edit)
-            try? context.save()
+            context.saveOrReport()
         }
         dismiss()
     }
@@ -455,7 +459,7 @@ struct ChartEditor: View {
         let all = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
         if let edit = all.first(where: { $0.rowID == row.id && $0.isCustom }) {
             context.delete(edit)
-            try? context.save()
+            context.saveOrReport()
         }
         dismiss()
     }
