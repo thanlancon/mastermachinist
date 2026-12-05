@@ -1,11 +1,13 @@
 # Builds MasterMachinist on a GitHub-hosted Mac and uploads it to App Store Connect.
-# Manual only. Run it from Actions > "Build and upload to TestFlight" > Run workflow.
+# Runs only for the tag testflight-v1.0-1.
 # The upload is the 1.0 (1) build for internal TestFlight. It does not submit for
 # App Review and does not add testers.
 
 name: Build and upload to TestFlight
 
 on:
+  push:
+    tags: ['testflight-v1.0-1']
   workflow_dispatch:
 
 concurrency:
@@ -24,6 +26,7 @@ env:
 
 jobs:
   testflight:
+    if: github.ref == 'refs/tags/testflight-v1.0-1'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
