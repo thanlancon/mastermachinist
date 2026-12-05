@@ -22,7 +22,7 @@ struct ChartScreen: View {
     /// The chart shows cut taps only, at 75% thread.
     private let style: TapStyle = .cut
     @State private var query = ""
-    @State private var showHidden = false
+    @State private var addedMessage: String?
     @State private var editing: TapChartRow?
     @State private var creating = false
 
@@ -33,7 +33,6 @@ struct ChartScreen: View {
     private var visible: [TapChartRow] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return rows.filter { row in
-            if row.isHidden && !showHidden { return false }
             if row.style != style { return false }
             if needle.isEmpty { return matchesFamily(row) }
             // A search on the UNC or UNF tab looks in both inch series, so 10-32 UNF
@@ -125,7 +124,7 @@ struct ChartScreen: View {
                     Section {
                         header
                         if visible.isEmpty {
-                            Text(showHidden ? "No rows" : "No rows. Hidden rows stay out of the list until you show them.")
+                            Text("No rows")
                                 .foregroundStyle(Theme.secondary)
                         }
                         ForEach(visible) { row in
@@ -136,15 +135,23 @@ struct ChartScreen: View {
                             }
                             .buttonStyle(.plain)
                             .swipeActions {
-                                if row.isShipped {
-                                    Button(row.isHidden ? "Show" : "Hide") {
-                                        setHidden(row, hidden: !row.isHidden)
-                                    }
-                                    .tint(.orange)
-                                } else {
+                                Button {
+                                    addToLibrary(row)
+                                } label: {
+                                    Label("Add to Library", systemImage: "plus.rectangle.on.folder")
+                                }
+                                .tint(Theme.blue)
+                                if !row.isShipped {
                                     Button("Delete", role: .destructive) {
                                         deleteCustom(row)
                                     }
+                                }
+                            }
+                            .contextMenu {
+                                Button {
+                                    addToLibrary(row)
+                                } label: {
+                                    Label("Add to Library", systemImage: "plus.rectangle.on.folder")
                                 }
                             }
                         }
@@ -156,12 +163,6 @@ struct ChartScreen: View {
             .navigationTitle("Tap Drill Chart")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(showHidden ? "Showing hidden" : "Hidden") {
-                        showHidden.toggle()
-                    }
-                    .font(.subheadline)
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         creating = true
@@ -170,6 +171,12 @@ struct ChartScreen: View {
                     }
                     .accessibilityLabel("Add thread")
                 }
+            }
+            .alert(addedMessage ?? "", isPresented: Binding(
+                get: { addedMessage != nil },
+                set: { if !$0 { addedMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) { addedMessage = nil }
             }
             .sheet(item: $editing) { row in
                 ChartEditor(row: row, isNew: false)
@@ -196,9 +203,9 @@ struct ChartScreen: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(displayName(row))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(row.isHidden ? Theme.tertiary : Theme.label)
-                if row.isHidden || row.drillPinned || !row.note.isEmpty {
-                    Text([row.isHidden ? "Hidden" : nil, row.drillPinned ? "Edited" : nil, row.note.isEmpty ? nil : row.note].compactMap { $0 }.joined(separator: " · "))
+                    .foregroundStyle(Theme.label)
+                if row.drillPinned || !row.note.isEmpty {
+                    Text([row.drillPinned ? "Edited" : nil, row.note.isEmpty ? nil : row.note].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption2)
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
@@ -259,10 +266,13 @@ struct ChartScreen: View {
         )
     }
 
-    private func setHidden(_ row: TapChartRow, hidden: Bool) {
-        let edit = LibraryController.upsertChartEdit(for: row, in: context)
-        edit.isHidden = hidden
-        context.saveOrReport()
+    private func addToLibrary(_ row: TapChartRow) {
+        switch LibraryController.addTap(from: row, in: context) {
+        case .added(let name):
+            addedMessage = "Added \(name) to the Library"
+        case .alreadyInLibrary(let name):
+            addedMessage = "\(name) with this drill is already in the Library"
+        }
     }
 
     private func deleteCustom(_ row: TapChartRow) {
@@ -290,6 +300,7 @@ struct ChartEditor: View {
     @State private var pinDrill: Bool
     @State private var note: String
     @State private var unit: UnitSystem
+    @State private var libraryMessage: String?
 
     init(row: TapChartRow, isNew: Bool) {
         self.row = row
@@ -355,6 +366,27 @@ struct ChartEditor: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
                 if !isNew {
+                    Section {
+                        Button {
+                            if let preview {
+                                switch LibraryController.addTap(from: preview, in: context) {
+                                case .added(let name):
+                                    libraryMessage = "Added \(name) to the Library"
+                                case .alreadyInLibrary(let name):
+                                    libraryMessage = "\(name) with this drill is already in the Library"
+                                }
+                            }
+                        } label: {
+                            Label("Add to Library", systemImage: "plus.rectangle.on.folder")
+                        }
+                        .disabled(preview == nil)
+                        .accessibilityIdentifier("chart-add-to-library")
+                        if let libraryMessage {
+                            Text(libraryMessage)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.secondary)
+                        }
+                    }
                     Section {
                         if row.isShipped {
                             Button("Reset this shipped row", role: .destructive) { resetShipped() }

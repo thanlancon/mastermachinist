@@ -107,6 +107,17 @@ final class SmokeUITests: XCTestCase {
         app.buttons["UNF"].tap()
         XCTAssertTrue(findText("#10-32", in: app), "10-32 was not found on the UNF tab")
 
+        // Swipe a chart row and add it to the Library.
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "#10-32")).firstMatch
+        row.swipeLeft()
+        let add = app.buttons["Add to Library"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let added = app.alerts.firstMatch
+        XCTAssertTrue(added.waitForExistence(timeout: 5))
+        XCTAssertTrue(added.label.contains("Added #10-32 UNF"), added.label)
+        added.buttons["OK"].tap()
+
         app.tabBars.buttons["Drills"].tap()
         let drillSearch = app.textFields["drill-search"]
         XCTAssertTrue(drillSearch.waitForExistence(timeout: 5))
@@ -125,6 +136,8 @@ final class SmokeUITests: XCTestCase {
         filter.buttons["All"].tap()
         XCTAssertTrue(app.staticTexts["Half inch EM"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Quarter twenty"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["#10-32 UNF"].waitForExistence(timeout: 5), "The tap added from the chart is not in the Library")
+        XCTAssertFalse(app.staticTexts["Tap drill chart"].exists, "The Library should not link to the chart")
         capture("09-relaunch", app: app)
     }
 
