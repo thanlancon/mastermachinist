@@ -1,6 +1,6 @@
 # Tap drill chart sources
 
-Shipped drills come from the OSG and Tapmatic charts. They are not cutting speeds. Inch rows use a US number, letter, or fraction drill. Metric rows use a millimetre drill.
+Shipped drills come from the OSG and Tapmatic charts. They are not cutting speeds. Inch rows use a US number, letter, or fraction drill, except five form rows that use a 0.1 mm metric drill as the nearest of any series. Metric rows use a millimetre drill.
 
 The calculated hole and the actual percent still use the formulas below. Only the drill selection changed.
 
