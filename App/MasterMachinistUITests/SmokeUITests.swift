@@ -98,7 +98,7 @@ final class SmokeUITests: XCTestCase {
 
         // A UNF size is found from the UNC tab.
         app.buttons["UNC"].tap()
-        clearAndType(search, "10-32", in: app)
+        replaceText(search, "10-32")
         hideKeyboard(app)
         XCTAssertTrue(findText("#10-32 UNF", in: app), "10-32 UNF was not found from the UNC tab")
         XCTAssertTrue(findText("#21", in: app))
@@ -174,6 +174,16 @@ final class SmokeUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Puts the cursor at the end of a filled field, deletes everything, then types.
+    private func replaceText(_ element: XCUIElement, _ text: String) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        let current = element.value as? String ?? ""
+        element.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+        element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
+        element.typeText(text)
+        XCTAssertEqual(element.value as? String, text)
     }
 
     private func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication) {
