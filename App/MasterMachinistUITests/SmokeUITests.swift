@@ -95,6 +95,22 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["10.2 mm"].waitForExistence(timeout: 5))
         capture("08-chart-m12", app: app)
 
+        // A UNF size is found from the UNC tab.
+        app.buttons["UNC"].tap()
+        clearAndType(search, "10-32", in: app)
+        hideKeyboard(app)
+        XCTAssertTrue(app.staticTexts["#10-32 UNF"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["#21"].waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["Drills"].tap()
+        let drillSearch = app.textFields["drill-search"]
+        XCTAssertTrue(drillSearch.waitForExistence(timeout: 5))
+        clearAndType(drillSearch, "#7", in: app)
+        hideKeyboard(app)
+        let seven = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '0.2010'")).firstMatch
+        XCTAssertTrue(seven.waitForExistence(timeout: 5))
+        capture("08b-drill-chart", app: app)
+
         app.terminate()
         // Relaunch without -uiTestResetStore so the tools saved above persist.
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]

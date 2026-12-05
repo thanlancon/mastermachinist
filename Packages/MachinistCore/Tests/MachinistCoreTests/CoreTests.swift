@@ -311,21 +311,23 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(ShopFormat.percent(rows["unf-cut-4-48"]?.actualPercent), "68.4%")
         XCTAssertEqual(rows["unc-form-1_4-20"]?.drill.name, "#1")
         XCTAssertEqual(ShopFormat.percent(rows["unc-form-1_4-20"]?.actualPercent), "64.7%")
-        XCTAssertEqual(rows["unf-form-1_2-20"]?.drill.name, "12.1 mm")
-        XCTAssertEqual(ShopFormat.percent(rows["unf-form-1_2-20"]?.actualPercent), "69.5%")
+        XCTAssertEqual(rows["unf-form-1_2-20"]?.drill.name, "31/64")
+        XCTAssertEqual(ShopFormat.percent(rows["unf-form-1_2-20"]?.actualPercent), "46.0%")
+        XCTAssertEqual(rows["unc-form-5_8-11"]?.drill.name, "37/64")
+        XCTAssertEqual(rows["unf-form-3-56"]?.drill.name, "#43")
+        XCTAssertEqual(rows["unf-form-9_16-18"]?.drill.name, "17/32")
+        XCTAssertEqual(rows["unf-form-5_8-18"]?.drill.name, "19/32")
         XCTAssertEqual(rows["mc-form-M6x1"]?.drill.name, "5.55 mm")
         XCTAssertEqual(ShopFormat.percent(rows["mc-form-M6x1"]?.actualPercent), "66.2%")
 
         XCTAssertTrue(ShopCopy.chartNote.contains("OSG and Tapmatic"))
         XCTAssertTrue(ShopCopy.chartNote.contains("not cutting speeds"))
-        XCTAssertTrue(ShopCopy.chartNote.contains("A-XPF List 26250"))
+        XCTAssertTrue(ShopCopy.chartNote.contains("75% thread"))
+        XCTAssertFalse(ShopCopy.chartNote.contains("A-XPF"))
         XCTAssertTrue(ShopCopy.chartFootnote.contains("75% hole"))
         XCTAssertFalse(ShopCopy.chartFootnote.contains("printed hole"))
-        XCTAssertTrue(ShopCopy.chartFormFootnote.contains("A-XPF List 26250 window"))
-        XCTAssertTrue(ShopCopy.chartFormFootnote.contains("Otherwise a US drill within 55–75% closest to 65%"))
-        XCTAssertTrue(ShopCopy.chartNote.contains("Otherwise a US drill within 55–75% closest to 65%"))
-        XCTAssertTrue(ShopCopy.chartFormFootnote.contains("nearest 0.1 mm stock drill of any series"))
-        XCTAssertTrue(ShopCopy.chartNote.contains("0.1 mm metric"))
+        XCTAssertTrue(ShopCopy.chartFormFootnote.contains("nearest the 65% hole"))
+        XCTAssertFalse(ShopCopy.chartNote.contains("0.1 mm metric"))
         XCTAssertFalse(ShopCopy.chartFormFootnote.contains("metric drill is kept"))
         XCTAssertFalse(ShopCopy.chartNote.contains("metric drill is kept"))
         XCTAssertTrue(ShopCopy.chartMetricFormFootnote.contains("6HX"))
@@ -346,18 +348,8 @@ final class CoreTests: XCTestCase {
         let rows = TapChart.shippedRows()
         let inch = rows.filter { $0.family == .inch }
         XCTAssertEqual(inch.count, 72)
-        // Form rows with no US drill in 55-75%: nearest of any series (these five are 0.1 mm metric).
-        let metricFallback: Set<String> = [
-            "unc-form-5_8-11", "unf-form-3-56", "unf-form-1_2-20", "unf-form-9_16-18", "unf-form-5_8-18",
-        ]
-        XCTAssertEqual(Set(inch.map(\.id)).intersection(metricFallback).count, metricFallback.count)
+        // Every inch row, cut or form, uses a US number, letter, or fraction drill.
         for row in inch {
-            if metricFallback.contains(row.id) {
-                XCTAssertTrue(row.drill.name.hasSuffix(" mm"), row.id)
-                let stock = DrillCatalog.nearest(toInches: row.drill.inches, family: .metric)
-                XCTAssertEqual(stock.name, row.drill.name, row.id)
-                continue
-            }
             XCTAssertFalse(row.drill.name.hasSuffix(" mm"), row.id)
             let stock = DrillCatalog.nearest(toInches: row.drill.inches, family: .inch)
             XCTAssertEqual(stock.name, row.drill.name, row.id)
@@ -408,13 +400,13 @@ final class CoreTests: XCTestCase {
             }
         }
         let expected: [(String, String, String)] = [
-            ("#12-24 UNC", "#9", "70.6%"), ("3/8-16 UNC", "11/32", "73.5%"),
-            ("7/16-14 UNC", "Y", "69.0%"), ("#12-28 UNF", "#8", "70.0%"),
+            ("#12-24 UNC", "#8", "60.0%"), ("3/8-16 UNC", "S", "63.5%"),
+            ("7/16-14 UNC", "13/32", "64.3%"), ("#12-28 UNF", "#7", "61.8%"),
         ]
         let anySeriesPinned: [(String, String, String)] = [
-            ("5/8-11 UNC", "14.9 mm", "62.1%"), ("#3-56 UNF", "2.3 mm", "69.6%"),
-            ("1/2-20 UNF", "12.1 mm", "69.5%"), ("9/16-18 UNF", "13.7 mm", "61.2%"),
-            ("5/8-18 UNF", "15.3 mm", "59.9%"),
+            ("5/8-11 UNC", "37/64", "75.8%"), ("#3-56 UNF", "#43", "82.4%"),
+            ("1/2-20 UNF", "31/64", "46.0%"), ("9/16-18 UNF", "17/32", "82.7%"),
+            ("5/8-18 UNF", "19/32", "82.7%"),
         ]
         for item in expected + anySeriesPinned {
             let row = rows.first { $0.designation == item.0 }!
@@ -757,4 +749,59 @@ private struct ExpectedRow: Decodable {
     var drillName: String
     var drillInches: Double
     var actualPercent: Double
+
+    func testDrillSizeChartListsEveryStockDrillInOrder() {
+        let inch = DrillSizeChart.inchRows
+        XCTAssertEqual(inch.filter { $0.series == .number }.count, 80)
+        XCTAssertEqual(inch.filter { $0.series == .letter }.count, 26)
+        XCTAssertEqual(inch.filter { $0.series == .fraction }.count, 96)
+        XCTAssertEqual(inch.first?.name, "#80")
+        XCTAssertEqual(inch.last?.name, "1 1/2")
+        for (a, b) in zip(inch, inch.dropFirst()) {
+            XCTAssertLessThanOrEqual(a.inches, b.inches, "\(a.name) before \(b.name)")
+        }
+        let seven = inch.first { $0.name == "#7" }!
+        XCTAssertEqual(seven.inches, 0.201, accuracy: 1e-9)
+        XCTAssertEqual(seven.millimeters, 5.1054, accuracy: 1e-4)
+        XCTAssertEqual(DrillSizeChart.rows([.letter]).first?.name, "A")
+        XCTAssertEqual(DrillSizeChart.metricRows.first?.name, "0.3 mm")
+        XCTAssertEqual(DrillSizeChart.metricRows.last?.name, "25.0 mm")
+    }
+
+    func testDrillSizeChartSearch() {
+        let inch = DrillSizeChart.rows([.number, .letter, .fraction])
+        XCTAssertEqual(DrillSizeChart.search(inch, query: "#7").map(\.name), ["#7"])
+        XCTAssertEqual(DrillSizeChart.search(inch, query: "7").map(\.name), ["#7"])
+        XCTAssertEqual(DrillSizeChart.search(inch, query: "f").map(\.name), ["F"])
+        XCTAssertTrue(DrillSizeChart.search(inch, query: "1/4").map(\.name).contains("1/4"))
+        let near = DrillSizeChart.search(inch, query: "0.201").map(\.name)
+        XCTAssertTrue(near.contains("#7"))
+        XCTAssertTrue(near.allSatisfy { name in
+            abs(inch.first { $0.name == name }!.inches - 0.201) <= 0.0055 + 1e-9
+        })
+        let metric = DrillSizeChart.search(DrillSizeChart.metricRows, query: "5.1 mm", metric: true).map(\.name)
+        XCTAssertTrue(metric.contains("5.1 mm"))
+        XCTAssertTrue(DrillSizeChart.search(inch, query: "zz").isEmpty)
+    }
+
+    /// Every inch row: the drill is the stock drill nearest its target hole (75% cut, 65% form),
+    /// and the shown percent is recomputed from that drill with the basic major and pitch.
+    func testEveryInchRowDrillIsNearestAndPercentMatchesFormula() {
+        let inch = TapChart.shippedRows().filter { $0.family == .inch }
+        XCTAssertEqual(inch.count, 72)
+        for row in inch {
+            let target = row.style == .cut ? 75.0 : 65.0
+            XCTAssertEqual(row.targetPercent, target, row.id)
+            let hole = row.style == .cut
+                ? row.majorInches - target * row.pitchInches / 76.98
+                : row.majorInches - 0.0068 * target * row.pitchInches
+            XCTAssertEqual(row.calculatedHoleInches, hole, accuracy: 1e-12, row.id)
+            let nearest = DrillCatalog.nearest(toInches: hole, family: .inch)
+            XCTAssertEqual(row.drill.name, nearest.name, row.id)
+            let percent = row.style == .cut
+                ? (row.majorInches - row.drill.inches) * 76.98 / row.pitchInches
+                : (row.majorInches - row.drill.inches) / (0.0068 * row.pitchInches)
+            XCTAssertEqual(row.actualPercent, percent, accuracy: 1e-9, row.id)
+        }
+    }
 }

@@ -16,15 +16,13 @@ drill. Tapmatic's Drill and Tap Chart is the cross-check. Tapmatic assumes a
 jobber drill cutting about 0.003 in oversize; the app ships OSG's drill so the
 stated percent does not assume oversize.
 
-Inch form rows use OSG USA Decimal Wall Chart Vol 10, the Form Tap Drill Size
-column (65%), as the recommended hole. The shipped drill is the US stock drill
-inside OSG USA's A-XPF window (List 26250, ±0.0005 in for the flyer's 3-decimal
-Min/Max) that also leaves a 55-75% thread, closest to that hole. If none
-qualifies, it is the US drill leaving 55-75%, closest to the hole. If no US
-drill leaves 55-75%, it is the nearest drill of any series (number, letter,
-fraction, or 0.1 mm metric stock) to the recommended form hole, per Khuong.
+Inch form rows (5 Dec 2026) use the US stock drill (number, letter, or
+fraction) nearest the 65% hole, major - 0.0068 x 65 x pitch, the same rule as
+the cut rows. OSG USA's A-XPF window is a cross-check note only. Five threads
+have no US drill leaving 55-75%; four of those match Machinery's Handbook's 65%
+roll-form chart, and 1/2-20 UNF there is 15/32 (92%), here 31/64 (46%).
 Actual percent is shown even if it falls outside 55-75%. Tapmatic prints no
-forming taps.
+forming taps. The chart screen shows cut taps only.
 
 Metric rows are unchanged. Cutting taps: OSG Europe's recommended drill, in
 millimetres. When Tapmatic prints a drill within 0.05 mm of that size, the row
@@ -393,49 +391,24 @@ def _closest(pool, target):
     return sorted(pool, key=lambda c: (round(abs(c[1] - target), 9), -c[1], c[2], c[0]))[0]
 
 
-# Form rows with no US stock drill in 55-75%: nearest drill of any series.
-FORM_ANY_SERIES = {
-    "5/8-11 UNC", "#3-56 UNF", "1/2-20 UNF", "9/16-18 UNF", "5/8-18 UNF",
-}
-
-# 0.05 mm sizes that are closer to the 65% hole than the 0.1 mm stock drill.
-# They are noted, not shipped: 0.1 mm is the common metric stock step unless a
-# 0.05 mm size is both common and a much better match. None of these five is
-# treated as a common jobber size at this diameter.
-FORM_ANY_SERIES_MM05_CLOSER = {
-    "5/8-11 UNC": "14.85 mm",
-    "1/2-20 UNF": "12.15 mm",
-    "9/16-18 UNF": "13.65 mm",
-    "5/8-18 UNF": "15.25 mm",  # essentially exact (delta ~0.00001 in)
-}
-
+# Form rows with no US stock drill in 55-75%: nearest US drill to the 65% hole.
 
 def choose_form_us(designation: str, major: float, pitch: float) -> tuple[str, float, str]:
-    """Inch forming tap.
-
-    1. US stock drill inside the OSG USA A-XPF window (List 26250, ±0.0005 in)
-       that also gives a 55-75% thread, closest to OSG USA's 65% hole.
-    2. Otherwise the US drill giving 55-75% closest to that hole.
-    3. If no US drill leaves 55-75%: the nearest drill of any series (number,
-       letter, fraction, or 0.1 mm metric) to the 65% hole, per Khuong.
+    """Inch forming tap: the US stock drill (number, letter, or fraction) nearest
+    the 65% hole, major - 0.0068 x 65 x pitch. Same rule as the cut rows, so every
+    inch row's drill is the stock drill closest to its target hole. A tie takes the
+    larger drill. OSG USA's A-XPF window and printed 65% hole are a cross-check only.
     """
-    nominal = OSG_USA_FORM65_IN[designation]
+    calc = hole(major, pitch, FORM_TARGET, True)
+    name, drill, _ = _closest(list(INCH_CANDIDATES), calc)
+    pct = percent_of(major, pitch, drill, True)
     lo, hi = OSG_USA_XPF_WINDOW_IN[designation]
-    usable = lambda d: FORM_USABLE[0] - 1e-9 <= percent_of(major, pitch, d, True) <= FORM_USABLE[1] + 1e-9
-    in_window = lambda d: lo - WINDOW_ROUNDING_IN <= d <= hi + WINDOW_ROUNDING_IN
-    us = [c for c in INCH_CANDIDATES if usable(c[1])]
-    win = [c for c in us if in_window(c[1])]
-    if win:
-        name, drill, _ = _closest(win, nominal)
-        return name, drill, ""
-    if designation in FORM_ANY_SERIES:
-        pool = list(INCH_CANDIDATES) + list(METRIC_CANDIDATES)
-        name, drill, _ = _closest(pool, nominal)
-        return name, drill, "nearest drill to recommended form hole, any series, per Khuong"
-    if us:
-        name, drill, _ = _closest(us, nominal)
-        return name, drill, f"no US drill inside OSG USA A-XPF {lo:.3f}–{hi:.3f} in gives 55–75%; closest US drill in 55–75%"
-    raise RuntimeError(f"no form-tap drill for {designation}")
+    notes = []
+    if not (FORM_USABLE[0] - 1e-9 <= pct <= FORM_USABLE[1] + 1e-9):
+        notes.append(f"no US drill leaves 55–75%; nearest US drill to the 65% hole ({pct:.1f}% thread)")
+    if not (lo - WINDOW_ROUNDING_IN <= drill <= hi + WINDOW_ROUNDING_IN):
+        notes.append(f"outside OSG USA A-XPF {lo:.3f}–{hi:.3f} in")
+    return name, drill, "; ".join(notes)
 
 
 def choose_cut(designation: str, metric: bool, major: float = 0.0, pitch: float = 0.0) -> tuple[str, float, str]:

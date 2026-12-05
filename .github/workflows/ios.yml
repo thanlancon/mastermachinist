@@ -5,6 +5,9 @@ on:
   push:
     branches:
       - mastermachinist-v1
+  pull_request:
+    branches:
+      - mastermachinist-v1
   workflow_dispatch:
 
 concurrency:

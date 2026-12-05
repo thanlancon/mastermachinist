@@ -19,7 +19,8 @@ struct ChartScreen: View {
     @Query private var edits: [SDChartEdit]
     @State private var family: ChartFamily = .unc
     @State private var metricFine = false
-    @State private var style: TapStyle = .cut
+    /// The chart shows cut taps only, at 75% thread.
+    private let style: TapStyle = .cut
     @State private var query = ""
     @State private var showHidden = false
     @State private var editing: TapChartRow?
@@ -34,8 +35,10 @@ struct ChartScreen: View {
         return rows.filter { row in
             if row.isHidden && !showHidden { return false }
             if row.style != style { return false }
-            if !matchesFamily(row) { return false }
-            if needle.isEmpty { return true }
+            if needle.isEmpty { return matchesFamily(row) }
+            // A search on the UNC or UNF tab looks in both inch series, so 10-32 UNF
+            // is found from the UNC tab. Each row's name says which series it is.
+            if family == .metric ? !matchesFamily(row) : row.family != .inch { return false }
             let blob = row.designation + " " + row.drill.name
             return LibraryText.normalize(blob).contains(LibraryText.normalize(needle))
         }
@@ -79,13 +82,6 @@ struct ChartScreen: View {
                     ForEach(ChartFamily.allCases) { item in
                         Text(item.title).tag(item)
                     }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-
-                Picker("Tap", selection: $style) {
-                    Text("Cut").tag(TapStyle.cut)
-                    Text("Form").tag(TapStyle.form)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16)
@@ -182,7 +178,7 @@ struct ChartScreen: View {
     private var header: some View {
         HStack {
             Text("Thread").frame(maxWidth: .infinity, alignment: .leading)
-            Text("Calc").frame(width: 72, alignment: .trailing)
+            Text("75% hole").frame(width: 72, alignment: .trailing)
             Text("Drill").frame(width: 72, alignment: .trailing)
             Text("Actual").frame(width: 64, alignment: .trailing)
         }
@@ -304,11 +300,6 @@ struct ChartEditor: View {
                         Text("UNF").tag(ThreadSeries.unf)
                         Text("Metric coarse").tag(ThreadSeries.metricCoarse)
                         Text("Metric fine").tag(ThreadSeries.metricFine)
-                    }
-                    .disabled(!isNew && row.isShipped)
-                    Picker("Tap", selection: $style) {
-                        Text("Cut").tag(TapStyle.cut)
-                        Text("Form").tag(TapStyle.form)
                     }
                     .disabled(!isNew && row.isShipped)
                     Picker("Units", selection: Binding(

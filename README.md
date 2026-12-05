@@ -15,7 +15,18 @@ Lengths are stored in inches. Surface speed is stored in feet per minute. The sc
 - Cut tap drill: major − (% × pitch / 76.98).
 - Form tap drill: major − (0.0068 × % × pitch).
 
-Metric views use 25.4 mm per inch and 0.3048 m per foot. See `CHART_SOURCES.md` for the tap drill chart and where published charts disagree.
+Metric views use 25.4 mm per inch and 0.3048 m per foot. The Chart tab shows cut taps at 75% thread. The Drills tab lists number, letter, fraction, and metric drills with inch and mm sizes. See `CHART_SOURCES.md` for the tap drill chart and where published charts disagree.
+
+## Build without a Mac (TestFlight)
+
+GitHub Actions builds and uploads the app. Either:
+
+- GitHub > Actions > **Build and upload to TestFlight** > **Run workflow**, then type the version (for example 1.1). The build number is the run number unless you type one. This button only shows once `.github/workflows/testflight.yml` is on the default branch (`main`).
+- Or push a tag such as `v1.1`. The version is taken from the tag. This works from any branch.
+
+## Saved data versions
+
+The library is stored with SwiftData under a versioned schema (`App/MasterMachinist/SchemaVersions.swift`). Before changing any `@Model` class, add a new schema version and a migration stage there. If the store still cannot be opened, the app moves the old file aside, starts empty, and says so, instead of crashing.
 
 ## Build on a Mac
 

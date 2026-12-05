@@ -1,6 +1,6 @@
 # Tap drill chart sources
 
-Shipped drills come from the OSG and Tapmatic charts. They are not cutting speeds. Inch rows use a US number, letter, or fraction drill, except five form rows that use a 0.1 mm metric drill as the nearest of any series. Metric rows use a millimetre drill.
+Shipped drills come from the OSG and Tapmatic charts. They are not cutting speeds. Inch rows use a US number, letter, or fraction drill. Metric rows use a millimetre drill.
 
 The calculated hole and the actual percent still use the formulas below. Only the drill selection changed.
 
@@ -11,7 +11,7 @@ The calculated hole and the actual percent still use the formulas below. Only th
 - Pitch and the major diameter are in the same unit. 76.98 is the percent form of the cut-tap constant. OSG USA prints the same relation as `major − 0.01299 × % / TPI`, and `1/76.98` differs from `0.01299` only past the sixth decimal. Those formulas choose the calculated hole and the actual percent. They do not choose the shipped drill.
 - **Inch cut rows use a US number, letter, or fraction drill.** OSG USA prints hole diameters in inches and no drill names, so the shipped cut drill is the stock US drill nearest OSG USA's 75% hole. A tie takes the larger drill. The stock list is the number drills #1–#80, the letter drills A–Z, and the fractions in 1/64 in steps.
   - **Cut taps:** OSG USA, *Tapping Guide Vol 3*, the 75% thread column of Tap Drill Diameter, Cut Taps. All 36 UNC and UNF threads print there.
-  - **Form taps:** OSG USA, *Decimal Wall Chart Vol 10*, the Form Tap Drill Size column (the 65% recommended hole). The shipped drill is the US drill inside OSG USA's A-XPF window (List 26250, ±0.0005 in for the flyer's 3-decimal Min/Max) that also leaves a 55–75% thread, closest to that hole. If none qualifies, it is the US drill leaving 55–75%, closest to the hole. If no US drill leaves 55–75%, it is the nearest drill of any series (number, letter, fraction, or 0.1 mm metric stock) to the recommended form hole, per Khuong (4 Dec 2026, 8:02 PM America/New_York). Those rows are marked "nearest drill to recommended form hole, any series, per Khuong". Actual percent is shown even if it falls outside 55–75%. A 0.05 mm metric size that is closer is noted, not shipped, unless it is a common stock size and a much better match.
+  - **Form taps:** not shown in the chart screen since 5 Dec 2026. The data uses the US drill nearest the 65% hole, as described under "Inch form taps" below. This replaces the 4 Dec 2026 rule that let five rows use a 0.1 mm metric drill.
   - **Tapmatic's Drill and Tap Chart** names a US drill for 35 of the 36 cut threads. It would supply a row OSG USA does not print. OSG USA prints every row, so it supplies none. Where Tapmatic names a different drill it is listed below and not shipped. Tapmatic prints no forming taps.
 - **Metric rows are unchanged.** Cutting taps use the recommended drill OSG Europe prints, including **0.05 mm** sizes (M2.5×0.45 is 2.05 mm, M12×1.75 is 10.2 mm). Tapmatic's chart prints millimetres for metric threads. A difference of 0.05 mm or more is a disagreement and the row uses OSG's size, as does a row Tapmatic does not print.
 - **Metric forming taps.** OSG Europe prints a 6HX minimum and maximum, not one drill. The shipped drill is the 0.05 mm size inside that closed interval nearest the midpoint. An equal distance takes the larger size. M2×0.4 (1.82–1.84 mm) and M2.5×0.45 (2.31–2.34 mm) contain no 0.05 mm step, so those two rows use the midpoint rounded to 0.01 mm (1.83 mm and 2.33 mm). A size neither chart prints uses the 0.05 mm step nearest the 65% hole, and a tie takes the larger step (M24×2 only, below).
@@ -93,52 +93,50 @@ OSG USA's 75% hole is from *Tapping Guide Vol 3*. The shipped drill is the neare
 
 ## Inch form taps
 
-OSG USA's 65% form hole is from *Decimal Wall Chart Vol 10*. Rule, in order: (1) a US drill inside the A-XPF window (List 26250) that leaves a 55–75% thread, closest to the 65% hole; (2) otherwise a US drill leaving 55–75%, closest to the 65% hole; (3) if no US drill leaves 55–75%, the nearest drill of any series to the recommended form hole, per Khuong. A tie takes the larger drill.
+Form taps are not shown in the chart screen (Kevin, 5 Dec 2026). The chart shows cut taps at 75% only. These rows stay in the data so a tap tool in the library can still start from a form drill.
 
-The A-XPF window is OSG USA's printed Tap Drill Size Min and Max, to 3 decimals, so **±0.0005 in** of rounding is allowed. That tolerance is what puts 1/4-28 UNF form on 15/64 (0.2344 in). The printed Max is 0.234 in; 15/64 is 0.0004 in over it and still inside 0.2345 in. Without the tolerance the row would ship letter A (0.2340 in), which is strictly inside the printed window.
+Rule (5 Dec 2026): the US number, letter, or fraction drill nearest the 65% hole, major − (0.0068 × 65 × pitch). It is the same rule as the cut rows, so every inch row is the stock drill closest to its target hole. A tie takes the larger drill. Inch rows never use a metric drill. OSG USA's printed 65% hole (*Decimal Wall Chart Vol 10*) and its A-XPF window (List 26250, ±0.0005 in) are listed as a cross-check only.
 
-Rows under rule 1 or 2 leave a 55–75% thread. The five any-series rows are marked **nearest drill to recommended form hole, any series, per Khuong** and show the actual percent even if it falls outside 55–75%. Any row can be edited.
+Five threads have no US drill that leaves 55–75%: 5/8-11 UNC, #3-56 UNF, 1/2-20 UNF, 9/16-18 UNF, and 5/8-18 UNF. They use the nearest US drill and show its actual percent. Four of the five match the 65% roll-form chart from *Machinery's Handbook* as given at <https://amesweb.info/Screws/roll-form-tap-drill-chart-calculator.aspx>. For 1/2-20 UNF that chart lists 15/32 (a 92% thread); 31/64 (46%) is nearer the 65% hole.
 
-| Thread | OSG USA 65% form hole (in) | Shipped drill | Decimal (in) | Actual % | OSG USA A-XPF range (in) | Inside range | Rule |
+| Thread | 65% hole (in) | OSG USA 65% hole (in) | Shipped drill | Decimal (in) | Actual % | OSG USA A-XPF range (in) | Inside range |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| #2-56 UNC | 0.0781 | 5/64 | 0.0781 | 64.9% | 0.076–0.080 | yes | 1: in window, 55–75% |
-| #3-48 UNC | 0.0898 | #43 | 0.0890 | 70.6% | 0.087–0.092 | yes | 1: in window, 55–75% |
-| #4-40 UNC | 0.1010 | #38 | 0.1015 | 61.8% | 0.098–0.103 | yes | 1: in window, 55–75% |
-| #5-40 UNC | 0.1140 | #33 | 0.1130 | 70.6% | 0.111–0.115 | yes | 1: in window, 55–75% |
-| #6-32 UNC | 0.1243 | 1/8 | 0.1250 | 61.2% | 0.120–0.125 | yes | 1: in window, 55–75% |
-| #8-32 UNC | 0.1503 | #25 | 0.1495 | 68.2% | 0.146–0.151 | yes | 1: in window, 55–75% |
-| #10-24 UNC | 0.1716 | 11/64 | 0.1719 | 64.0% | 0.166–0.172 | yes | 1: in window, 55–75% |
-| #12-24 UNC | 0.1976 | #9 | 0.1960 | 70.6% | 0.192–0.198 | yes | 1: in window, 55–75% |
-| 1/4-20 UNC | 0.2279 | #1 | 0.2280 | 64.7% | 0.222–0.227 | **no** | 2: out of window, US drill in 55–75% |
-| 5/16-18 UNC | 0.2879 | L | 0.2900 | 59.6% | 0.281–0.288 | **no** | 2: out of window, US drill in 55–75% |
-| 3/8-16 UNC | 0.3474 | 11/32 | 0.3438 | 73.5% | 0.339–0.347 | yes | 1: in window, 55–75% |
-| 7/16-14 UNC | 0.4059 | Y | 0.4040 | 69.0% | 0.397–0.405 | yes | 1: in window, 55–75% |
-| 1/2-13 UNC | 0.4660 | 15/32 | 0.4688 | 59.7% | 0.457–0.465 | **no** | 2: out of window, US drill in 55–75% |
-| 9/16-12 UNC | 0.5257 | 17/32 | 0.5312 | 55.1% | 0.515–0.525 | **no** | 2: out of window, US drill in 55–75% |
-| 5/8-11 UNC | 0.5848 | 14.9 mm | 0.5866 | 62.1% | 0.574–0.584 | **no** | **nearest drill to recommended form hole, any series, per Khuong** |
-| 3/4-10 UNC | 0.7058 | 45/64 | 0.7031 | 68.9% | 0.693–0.704 | yes | 1: in window, 55–75% |
-| 7/8-9 UNC | 0.8259 | 53/64 | 0.8281 | 62.0% | 0.812–0.824 | **no** | 2: out of window, US drill in 55–75% |
-| 1-8 UNC | 0.9448 | 15/16 | 0.9375 | 73.5% | 0.929–0.942 | yes | 1: in window, 55–75% |
-| #2-64 UNF | 0.0791 | #47 | 0.0785 | 70.6% | 0.077–0.080 | yes | 1: in window, 55–75% |
-| #3-56 UNF | 0.0911 | 2.3 mm | 0.0906 | 69.6% | 0.089–0.092 | yes | **nearest drill to recommended form hole, any series, per Khuong** |
-| #4-48 UNF | 0.1028 | #37 | 0.1040 | 56.5% | 0.100–0.104 | yes | 1: in window, 55–75% |
-| #5-44 UNF | 0.1150 | #32 | 0.1160 | 58.2% | 0.112–0.116 | yes | 1: in window, 55–75% |
-| #6-40 UNF | 0.1270 | #30 | 0.1285 | 55.9% | 0.124–0.128 | yes | 1: in window, 55–75% |
-| #8-36 UNF | 0.1518 | #24 | 0.1520 | 63.5% | 0.148–0.152 | yes | 1: in window, 55–75% |
-| #10-32 UNF | 0.1762 | #16 | 0.1770 | 61.2% | 0.172–0.176 | **no** | 2: out of window, US drill in 55–75% |
-| #12-28 UNF | 0.2002 | #8 | 0.1990 | 70.0% | 0.196–0.200 | yes | 1: in window, 55–75% |
-| 1/4-28 UNF | 0.2342 | 15/64 | 0.2344 | 64.3% | 0.230–0.234 | yes | 1: in window, 55–75% |
-| 5/16-24 UNF | 0.2941 | M | 0.2950 | 61.8% | 0.289–0.294 | **no** | 2: out of window, US drill in 55–75% |
-| 3/8-24 UNF | 0.3566 | T | 0.3580 | 60.0% | 0.351–0.357 | **no** | 2: out of window, US drill in 55–75% |
-| 7/16-20 UNF | 0.4154 | Z | 0.4130 | 72.1% | 0.409–0.415 | yes | 1: in window, 55–75% |
-| 1/2-20 UNF | 0.4779 | 12.1 mm | 0.4764 | 69.5% | 0.472–0.477 | yes | **nearest drill to recommended form hole, any series, per Khuong** |
-| 9/16-18 UNF | 0.5379 | 13.7 mm | 0.5394 | 61.2% | 0.531–0.538 | **no** | **nearest drill to recommended form hole, any series, per Khuong** |
-| 5/8-18 UNF | 0.6004 | 15.3 mm | 0.6024 | 59.9% | 0.594–0.600 | **no** | **nearest drill to recommended form hole, any series, per Khuong** |
-| 3/4-16 UNF | 0.7224 | 23/32 | 0.7188 | 73.5% | 0.714–0.722 | yes | 1: in window, 55–75% |
-| 7/8-14 UNF | 0.8434 | 27/32 | 0.8438 | 64.3% | 0.835–0.843 | **no** | 2: out of window, US drill in 55–75% |
-| 1-12 UNF | 0.9632 | 31/32 | 0.9688 | 55.1% | 0.953–0.962 | **no** | 2: out of window, US drill in 55–75% |
-
-A 0.05 mm metric step would sit closer to the 65% hole than the shipped 0.1 mm drill on four of the five any-series rows: 14.85 mm for 5/8-11 UNC, 12.15 mm for 1/2-20 UNF, 13.65 mm for 9/16-18 UNF, and 15.25 mm for 5/8-18 UNF (15.25 mm is essentially exact). Those sizes are noted, not shipped. 0.1 mm is the common metric stock step at these diameters.
+| #2-56 UNC | 0.0781 | 0.0781 | 5/64 | 0.0781 | 64.9% | 0.076–0.080 | yes |
+| #3-48 UNC | 0.0898 | 0.0898 | #43 | 0.0890 | 70.6% | 0.087–0.092 | yes |
+| #4-40 UNC | 0.1009 | 0.1010 | #38 | 0.1015 | 61.8% | 0.098–0.103 | yes |
+| #5-40 UNC | 0.1139 | 0.1140 | #33 | 0.1130 | 70.6% | 0.111–0.115 | yes |
+| #6-32 UNC | 0.1242 | 0.1243 | 1/8 | 0.1250 | 61.2% | 0.120–0.125 | yes |
+| #8-32 UNC | 0.1502 | 0.1503 | #25 | 0.1495 | 68.2% | 0.146–0.151 | yes |
+| #10-24 UNC | 0.1716 | 0.1716 | 11/64 | 0.1719 | 64.0% | 0.166–0.172 | yes |
+| #12-24 UNC | 0.1976 | 0.1976 | #8 | 0.1990 | 60.0% | 0.192–0.198 | **no** |
+| 1/4-20 UNC | 0.2279 | 0.2279 | #1 | 0.2280 | 64.7% | 0.222–0.227 | **no** |
+| 5/16-18 UNC | 0.2879 | 0.2879 | L | 0.2900 | 59.6% | 0.281–0.288 | **no** |
+| 3/8-16 UNC | 0.3474 | 0.3474 | S | 0.3480 | 63.5% | 0.339–0.347 | **no** |
+| 7/16-14 UNC | 0.4059 | 0.4059 | 13/32 | 0.4062 | 64.3% | 0.397–0.405 | **no** |
+| 1/2-13 UNC | 0.4660 | 0.4660 | 15/32 | 0.4688 | 59.7% | 0.457–0.465 | **no** |
+| 9/16-12 UNC | 0.5257 | 0.5257 | 17/32 | 0.5312 | 55.1% | 0.515–0.525 | **no** |
+| 5/8-11 UNC | 0.5848 | 0.5848 | 37/64 | 0.5781 | 75.8% | 0.574–0.584 | yes |
+| 3/4-10 UNC | 0.7058 | 0.7058 | 45/64 | 0.7031 | 68.9% | 0.693–0.704 | yes |
+| 7/8-9 UNC | 0.8259 | 0.8259 | 53/64 | 0.8281 | 62.0% | 0.812–0.824 | **no** |
+| 1-8 UNC | 0.9447 | 0.9448 | 15/16 | 0.9375 | 73.5% | 0.929–0.942 | yes |
+| #2-64 UNF | 0.0791 | 0.0791 | #47 | 0.0785 | 70.6% | 0.077–0.080 | yes |
+| #3-56 UNF | 0.0911 | 0.0911 | #43 | 0.0890 | 82.4% | 0.089–0.092 | yes |
+| #4-48 UNF | 0.1028 | 0.1028 | #37 | 0.1040 | 56.5% | 0.100–0.104 | yes |
+| #5-44 UNF | 0.1150 | 0.1150 | #32 | 0.1160 | 58.2% | 0.112–0.116 | yes |
+| #6-40 UNF | 0.1270 | 0.1270 | #30 | 0.1285 | 55.9% | 0.124–0.128 | yes |
+| #8-36 UNF | 0.1517 | 0.1518 | #24 | 0.1520 | 63.5% | 0.148–0.152 | yes |
+| #10-32 UNF | 0.1762 | 0.1762 | #16 | 0.1770 | 61.2% | 0.172–0.176 | **no** |
+| #12-28 UNF | 0.2002 | 0.2002 | #7 | 0.2010 | 61.8% | 0.196–0.200 | **no** |
+| 1/4-28 UNF | 0.2342 | 0.2342 | 15/64 | 0.2344 | 64.3% | 0.230–0.234 | yes |
+| 5/16-24 UNF | 0.2941 | 0.2941 | M | 0.2950 | 61.8% | 0.289–0.294 | **no** |
+| 3/8-24 UNF | 0.3566 | 0.3566 | T | 0.3580 | 60.0% | 0.351–0.357 | **no** |
+| 7/16-20 UNF | 0.4154 | 0.4154 | Z | 0.4130 | 72.1% | 0.409–0.415 | yes |
+| 1/2-20 UNF | 0.4779 | 0.4779 | 31/64 | 0.4844 | 46.0% | 0.472–0.477 | **no** |
+| 9/16-18 UNF | 0.5379 | 0.5379 | 17/32 | 0.5312 | 82.7% | 0.531–0.538 | yes |
+| 5/8-18 UNF | 0.6004 | 0.6004 | 19/32 | 0.5938 | 82.7% | 0.594–0.600 | yes |
+| 3/4-16 UNF | 0.7224 | 0.7224 | 23/32 | 0.7188 | 73.5% | 0.714–0.722 | yes |
+| 7/8-14 UNF | 0.8434 | 0.8434 | 27/32 | 0.8438 | 64.3% | 0.835–0.843 | **no** |
+| 1-12 UNF | 0.9632 | 0.9632 | 31/32 | 0.9688 | 55.1% | 0.953–0.962 | **no** |
 
 ## Where the OSG USA form-tap numbers disagree with each other
 
