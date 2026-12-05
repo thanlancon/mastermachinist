@@ -155,6 +155,14 @@ final class SmokeUITests: XCTestCase {
         let seven = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '0.2010'")).firstMatch
         XCTAssertTrue(seven.waitForExistence(timeout: 5))
         capture("08b-drill-chart", app: app)
+        seven.swipeLeft()
+        let addDrill = app.buttons["Add to Library"]
+        XCTAssertTrue(addDrill.waitForExistence(timeout: 5))
+        addDrill.tap()
+        let drillAdded = app.alerts.firstMatch
+        XCTAssertTrue(drillAdded.waitForExistence(timeout: 5))
+        XCTAssertTrue(drillAdded.label.contains("Added #7 drill"), drillAdded.label)
+        drillAdded.buttons["OK"].tap()
 
         app.terminate()
         // Relaunch without -uiTestResetStore so the tools saved above persist.
@@ -166,6 +174,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Half inch EM"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Quarter twenty"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["#10-32 UNF"].waitForExistence(timeout: 5), "The tap added from the chart is not in the Library")
+        XCTAssertTrue(findText("#7 drill", in: app), "The drill added from the drill chart is not in the Library")
         XCTAssertFalse(app.staticTexts["Tap drill chart"].exists, "The Library should not link to the chart")
         capture("09-relaunch", app: app)
     }

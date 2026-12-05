@@ -122,3 +122,21 @@ public enum DrillSizeChart {
         }
     }
 }
+
+/// Common end mill diameters for the choose-from-list picker.
+public enum EndMillSizes {
+    public static let inchSixtyFourths = [2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 80, 96]
+    public static let metricMillimeters: [Double] = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 12, 14, 16, 18, 20, 25]
+
+    public static let inch: [DrillSize] = inchSixtyFourths.compactMap { n in
+        DrillCatalog.fractionName(sixtyFourths: n).map { DrillSize(series: .fraction, name: "\($0) in", inches: Double(n) / 64) }
+    }
+
+    public static let metric: [DrillSize] = metricMillimeters.map { mm in
+        DrillSize(
+            series: .metric,
+            name: ShopFormat.trimmed(mm, maxDigits: 1, minDigits: 0) + " mm",
+            inches: UnitConversion.inches(millimeters: mm)
+        )
+    }
+}

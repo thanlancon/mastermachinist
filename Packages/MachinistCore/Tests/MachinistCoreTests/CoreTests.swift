@@ -819,6 +819,16 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(decoded.drillInches)
     }
 
+
+    func testCommonEndMillSizes() {
+        XCTAssertEqual(EndMillSizes.inch.first?.name, "1/32 in")
+        XCTAssertEqual(EndMillSizes.inch.first { $0.name == "1/2 in" }?.inches ?? 0, 0.5, accuracy: 1e-12)
+        XCTAssertEqual(EndMillSizes.inch.last?.name, "1 1/2 in")
+        XCTAssertEqual(EndMillSizes.metric.first?.name, "1 mm")
+        XCTAssertEqual(EndMillSizes.metric.first { $0.name == "12 mm" }?.millimeters ?? 0, 12, accuracy: 1e-9)
+        XCTAssertTrue(EndMillSizes.metric.contains { $0.name == "2.5 mm" })
+    }
+
 }
 
 private struct ExpectedChart: Decodable {
