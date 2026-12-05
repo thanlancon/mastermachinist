@@ -95,9 +95,15 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(pickSearch.waitForExistence(timeout: 5))
         pickSearch.tap()
         pickSearch.typeText("#8")
-        let eight = app.descendants(matching: .any)["pick-drill-#8"]
+        hideKeyboard(app)
+        let eight = app.buttons["pick-drill-#8"]
         XCTAssertTrue(eight.waitForExistence(timeout: 5))
         eight.tap()
+        if app.navigationBars["Choose a drill"].waitForExistence(timeout: 2) {
+            // The first tap can land while the list settles after the keyboard closes.
+            eight.tap()
+        }
+        XCTAssertFalse(app.navigationBars["Choose a drill"].waitForExistence(timeout: 3), "The drill list did not close after picking #8")
         XCTAssertTrue(findText("78.5%", in: app), "Thread % for the material drill is missing")
         capture("06b-material-drill", app: app)
         app.buttons["save-material"].tap()
