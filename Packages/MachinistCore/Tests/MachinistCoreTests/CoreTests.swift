@@ -735,21 +735,6 @@ final class CoreTests: XCTestCase {
         )
         XCTAssertEqual(moved.rpm, 6111)
     }
-}
-
-private struct ExpectedChart: Decodable {
-    var rows: [ExpectedRow]
-}
-
-private struct ExpectedRow: Decodable {
-    var id: String
-    var series: String
-    var style: String
-    var designation: String
-    var calcInches: Double
-    var drillName: String
-    var drillInches: Double
-    var actualPercent: Double
 
     func testDrillSizeChartListsEveryStockDrillInOrder() {
         let inch = DrillSizeChart.inchRows
@@ -805,4 +790,21 @@ private struct ExpectedRow: Decodable {
             XCTAssertEqual(row.actualPercent, percent, accuracy: 1e-9, row.id)
         }
     }
+
+}
+
+private struct ExpectedChart: Decodable {
+    var rows: [ExpectedRow]
+}
+
+private struct ExpectedRow: Decodable {
+    var id: String
+    var series: String
+    var style: String
+    var designation: String
+    var calcInches: Double
+    var drillName: String
+    var drillInches: Double
+    var actualPercent: Double
+
 }

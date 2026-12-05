@@ -100,11 +100,12 @@ final class SmokeUITests: XCTestCase {
         app.buttons["UNC"].tap()
         clearAndType(search, "10-32", in: app)
         hideKeyboard(app)
-        XCTAssertTrue(app.staticTexts["#10-32 UNF"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["#21"].waitForExistence(timeout: 5))
+        XCTAssertTrue(findText("#10-32 UNF", in: app), "10-32 UNF was not found from the UNC tab")
+        XCTAssertTrue(findText("#21", in: app))
+        capture("08a-chart-10-32-from-unc", app: app)
         // On its own tab the row shows only the size.
         app.buttons["UNF"].tap()
-        XCTAssertTrue(app.staticTexts["#10-32"].waitForExistence(timeout: 5))
+        XCTAssertTrue(findText("#10-32", in: app), "10-32 was not found on the UNF tab")
 
         app.tabBars.buttons["Drills"].tap()
         let drillSearch = app.textFields["drill-search"]
@@ -152,6 +153,18 @@ final class SmokeUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0,500 in'")).firstMatch.waitForExistence(timeout: 5))
         capture("10-german-decimal", app: app)
+    }
+
+    /// Finds a text in the list, scrolling down if the row is below the visible area.
+    private func findText(_ label: String, in app: XCUIApplication) -> Bool {
+        let match = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        if match.waitForExistence(timeout: 3) { return true }
+        let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
+        for _ in 0..<4 {
+            list.swipeUp()
+            if match.waitForExistence(timeout: 1) { return true }
+        }
+        return false
     }
 
     private func capture(_ name: String, app: XCUIApplication) {
