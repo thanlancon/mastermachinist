@@ -164,6 +164,7 @@ final class SmokeUITests: XCTestCase {
             list.swipeUp()
             if match.waitForExistence(timeout: 1) { return true }
         }
+        print("findText could not find \(label). Screen:\n\(app.debugDescription)")
         return false
     }
 
