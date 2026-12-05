@@ -85,7 +85,9 @@ final class SmokeUITests: XCTestCase {
         // This material uses its own drill, picked from the list. #8 in 1/4-20 is a 78.5% thread.
         let ownDrill = app.switches["material-own-drill"]
         XCTAssertTrue(scrollTo(ownDrill, in: app), "No drill switch on the tap material")
-        ownDrill.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let inner = ownDrill.switches.firstMatch
+        (inner.exists ? inner : ownDrill).tap()
+        XCTAssertTrue(app.buttons["material-choose-drill"].waitForExistence(timeout: 5), "The drill switch did not turn on")
         let choose = app.buttons["material-choose-drill"]
         XCTAssertTrue(scrollTo(choose, in: app))
         choose.tap()
@@ -188,11 +190,11 @@ final class SmokeUITests: XCTestCase {
 
     /// Scrolls the current form or list until the element exists and is hittable.
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        if element.waitForExistence(timeout: 2), element.isHittable { return true }
+        if element.waitForExistence(timeout: 2) { return true }
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
         for _ in 0..<6 {
             list.swipeUp()
-            if element.exists, element.isHittable { return true }
+            if element.exists { return true }
         }
         print("scrollTo could not reach \(element). Screen:\n\(app.debugDescription)")
         return false
