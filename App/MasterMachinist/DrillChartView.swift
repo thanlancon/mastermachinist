@@ -40,6 +40,8 @@ struct DrillChartScreen: View {
 
     @State private var filter: Filter
     @State private var query = ""
+    @State private var addedMessage: String?
+    @Environment(\.modelContext) private var context
 
     private var visible: [DrillSize] {
         DrillSizeChart.search(
@@ -92,15 +94,36 @@ struct DrillChartScreen: View {
                             .accessibilityIdentifier("pick-drill-\(row.name)")
                         } else {
                             drillRow(row)
+                                .swipeActions {
+                                    Button {
+                                        addToLibrary(row)
+                                    } label: {
+                                        Label("Add to Library", systemImage: "plus.rectangle.on.folder")
+                                    }
+                                    .tint(Theme.blue)
+                                }
+                                .contextMenu {
+                                    Button {
+                                        addToLibrary(row)
+                                    } label: {
+                                        Label("Add to Library", systemImage: "plus.rectangle.on.folder")
+                                    }
+                                }
                         }
                     }
                 } footer: {
-                    Text("Searching a decimal shows drills within 0.005 in, or 0.15 mm for metric sizes. Check sizes against the drill maker's data before cutting.")
+                    Text((onPick == nil ? "Swipe a drill to add it to the Library. " : "") + "Searching a decimal shows drills within 0.005 in, or 0.15 mm for metric sizes. Check sizes against the drill maker's data before cutting.")
                 }
             }
             .listStyle(.insetGrouped)
         }
         .background(Theme.background)
+        .alert(addedMessage ?? "", isPresented: Binding(
+            get: { addedMessage != nil },
+            set: { if !$0 { addedMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { addedMessage = nil }
+        }
         .navigationTitle(onPick == nil ? "Drill Size Chart" : "Choose a drill")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -109,6 +132,15 @@ struct DrillChartScreen: View {
                     Button("Cancel") { dismiss() }
                 }
             }
+        }
+    }
+
+    private func addToLibrary(_ size: DrillSize) {
+        switch LibraryController.addDrill(size, in: context) {
+        case .added(let name):
+            addedMessage = "Added \(name) to the Library"
+        case .alreadyInLibrary(let name):
+            addedMessage = "A \(name) is already in the Library"
         }
     }
 
@@ -164,6 +196,112 @@ struct ChooseDrillButton: View {
         .sheet(isPresented: $showing) {
             NavigationStack {
                 DrillChartScreen(onPick: onPick, startMetric: metric)
+            }
+        }
+    }
+}
+
+/// A button that opens a short list of sizes (for example common end mills) and returns the one tapped.
+struct ChooseSizeButton: View {
+    var title: String
+    var listTitle: String
+    var sizes: [DrillSize]
+    var onPick: (DrillSize) -> Void
+    @State private var showing = false
+
+    var body: some View {
+        Button {
+            showing = true
+        } label: {
+            Label(title, systemImage: "list.bullet.rectangle")
+                .font(.subheadline)
+        }
+        .sheet(isPresented: $showing) {
+            NavigationStack {
+                List(sizes) { size in
+                    Button {
+                        onPick(size)
+                        showing = false
+                    } label: {
+                        HStack {
+                            Text(size.name).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(ShopFormat.fixed(size.inches, fractionDigits: 4, locale: .current) + " in")
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.secondary)
+                            Text(ShopFormat.fixed(size.millimeters, fractionDigits: 2, locale: .current) + " mm")
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.secondary)
+                                .frame(width: 84, alignment: .trailing)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("pick-size-\(size.name)")
+                }
+                .navigationTitle(listTitle)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { showing = false }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A button that opens the tap chart's cut-tap sizes and returns the row tapped.
+struct ChooseTapButton: View {
+    var metric: Bool
+    var onPick: (TapChartRow) -> Void
+    @State private var showing = false
+    @State private var query = ""
+
+    private var rows: [TapChartRow] {
+        let needle = LibraryText.normalize(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        return TapChart.shippedRows()
+            .filter { $0.style == .cut && ($0.family == .metric) == metric }
+            .filter { needle.isEmpty || LibraryText.normalize($0.designation).contains(needle) }
+            .sorted { lhs, rhs in
+                if lhs.majorInches != rhs.majorInches { return lhs.majorInches < rhs.majorInches }
+                return lhs.pitchInches > rhs.pitchInches
+            }
+    }
+
+    var body: some View {
+        Button {
+            showing = true
+        } label: {
+            Label("Choose from tap chart", systemImage: "list.bullet.rectangle")
+                .font(.subheadline)
+        }
+        .sheet(isPresented: $showing) {
+            NavigationStack {
+                List(rows) { row in
+                    Button {
+                        onPick(row)
+                        showing = false
+                    } label: {
+                        HStack {
+                            Text(row.designation).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text("\(row.drill.name) · \(ShopFormat.percent(row.actualPercent, locale: .current))")
+                                .foregroundStyle(Theme.secondary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("pick-tap-\(row.designation)")
+                }
+                .searchable(text: $query, prompt: "Search thread")
+                .navigationTitle(metric ? "Metric taps" : "Inch taps")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { showing = false }
+                    }
+                }
             }
         }
     }

@@ -205,6 +205,23 @@ enum LibraryController {
         return .added(name: name)
     }
 
+    /// Adds a drill from the drill size chart to the library. The same diameter is not added twice.
+    static func addDrill(_ size: DrillSize, in context: ModelContext) -> AddFromChartResult {
+        let name = "\(size.name) drill"
+        let tools = (try? context.fetch(FetchDescriptor<SDTool>())) ?? []
+        if tools.contains(where: { $0.kind == .drill && abs($0.diameterInches - size.inches) <= 1e-6 }) {
+            return .alreadyInLibrary(name: name)
+        }
+        let tool = SDTool(kind: .drill, name: name)
+        let preferred = preference(in: context).defaultUnit
+        let unit: UnitSystem = size.series == .metric ? .metric : .inch
+        tool.unitOverride = unit == preferred ? nil : unit
+        tool.diameterInches = size.inches
+        context.insert(tool)
+        context.saveOrReport()
+        return .added(name: name)
+    }
+
     static func upsertChartEdit(for row: TapChartRow, in context: ModelContext) -> SDChartEdit {
         let edits = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
         if let existing = edits.first(where: { $0.rowID == row.id }) {
