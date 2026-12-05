@@ -105,7 +105,9 @@ final class SmokeUITests: XCTestCase {
             eight.tap()
         }
         XCTAssertTrue(waitForGone(pickerBar, timeout: 5), "The drill list did not close after picking #8")
-        XCTAssertTrue(findText("78.5%", in: app), "Thread % for the material drill is missing")
+        let percent = app.staticTexts["material-drill-percent"]
+        XCTAssertTrue(scrollTo(percent, in: app), "Thread % for the material drill is missing")
+        XCTAssertTrue(percent.label.contains("78.5%"), percent.label)
         capture("06b-material-drill", app: app)
         app.buttons["save-material"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '38.20'")).firstMatch.waitForExistence(timeout: 8))
