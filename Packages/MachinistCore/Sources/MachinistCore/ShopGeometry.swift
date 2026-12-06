@@ -9,7 +9,8 @@ public enum ShopGeometry {
     // MARK: Right triangle
 
     /// A right triangle. A is the side next to angle θ, B the side across from it, C the hypotenuse.
-    /// θ is between A and C; the other sharp angle is 90 − θ.
+    /// θ is between A and C; the other sharp angle is 90 − θ. h is the height from the square corner
+    /// to the hypotenuse, square to it.
     public struct RightTriangle: Equatable, Sendable {
         public var a: Double
         public var b: Double
@@ -17,12 +18,19 @@ public enum ShopGeometry {
         public var theta: Double
         public var otherAngle: Double { 90 - theta }
         public var area: Double { a * b / 2 }
+        /// Height from the square corner to the hypotenuse: A·B/C.
+        public var h: Double { a * b / c }
+        /// The piece of the hypotenuse that h cuts off next to A (at the θ corner): A²/C.
+        public var segmentA: Double { a * a / c }
+        /// The piece of the hypotenuse next to B: B²/C.
+        public var segmentB: Double { b * b / c }
     }
 
     /// Solves a right triangle from any two values. Pass 0 for a value you don't have.
     /// Returns nil when fewer than two are given, when only angles are given, or when the values can't form a triangle.
-    public static func rightTriangle(a: Double, b: Double, c: Double, theta: Double) -> RightTriangle? {
-        let hasA = a > 0, hasB = b > 0, hasC = c > 0, hasT = theta > 0 && theta < 90
+    /// With C and h, two triangles fit (θ and 90 − θ); the one with θ at most 45° is returned.
+    public static func rightTriangle(a: Double, b: Double, c: Double, theta: Double, h: Double = 0) -> RightTriangle? {
+        let hasA = a > 0, hasB = b > 0, hasC = c > 0, hasT = theta > 0 && theta < 90, hasH = h > 0
         let t = radians(theta)
         var result: RightTriangle?
         if hasA && hasB {
@@ -39,6 +47,17 @@ public enum ShopGeometry {
             result = RightTriangle(a: b / tan(t), b: b, c: b / sin(t), theta: theta)
         } else if hasC && hasT {
             result = RightTriangle(a: c * cos(t), b: c * sin(t), c: c, theta: theta)
+        } else if hasH && hasA {
+            guard h < a else { return nil }
+            return rightTriangle(a: a, b: 0, c: 0, theta: degrees(asin(h / a)))
+        } else if hasH && hasB {
+            guard h < b else { return nil }
+            return rightTriangle(a: 0, b: b, c: 0, theta: degrees(acos(h / b)))
+        } else if hasH && hasC {
+            guard 2 * h <= c else { return nil }
+            return rightTriangle(a: 0, b: 0, c: c, theta: degrees(asin(2 * h / c)) / 2)
+        } else if hasH && hasT {
+            return rightTriangle(a: h / sin(t), b: 0, c: 0, theta: theta)
         }
         return result
     }
@@ -95,6 +114,13 @@ public enum ShopGeometry {
         public var faceWidth: Double
         /// True when Z is too shallow: the tip would cut the chamfer face and leave a step.
         public var tipCutsChamfer: Bool
+        /// Radius of the tool's cone where it crosses the top face: T/2 + Z·tan(α/2).
+        public var topRadius: Double = 0
+
+        /// True when the cone at the top face is wider than the tool body of diameter D, so the cone can't reach.
+        public func coneTooWide(toolDiameter: Double) -> Bool {
+            toolDiameter > 0 && topRadius > toolDiameter / 2 + 1e-12
+        }
     }
 
     /// An edge chamfer of size C (width on the top face) cut with a chamfer tool of included angle α
@@ -106,7 +132,15 @@ public enum ShopGeometry {
         let offset = tipDiameter / 2 + depth * half - size
         let minimum = size / half
         let face = size / sin(radians(toolAngle / 2))
-        return EdgeChamfer(offset: offset, minimumDepth: minimum, faceWidth: face, tipCutsChamfer: depth + 1e-12 < minimum)
+        return EdgeChamfer(offset: offset, minimumDepth: minimum, faceWidth: face, tipCutsChamfer: depth + 1e-12 < minimum, topRadius: tipDiameter / 2 + depth * half)
+    }
+
+    /// The Z depth that puts the tool center at offset X from the part wall for an edge chamfer of size C.
+    /// Z = (X + C − T/2) / tan(α/2). Nil when that would put the tip above the top face.
+    public static func edgeChamferDepth(size: Double, toolAngle: Double, tipDiameter: Double, offset: Double) -> Double? {
+        guard size > 0, toolAngle > 0, toolAngle < 180, tipDiameter >= 0 else { return nil }
+        let depth = (offset + size - tipDiameter / 2) / tan(radians(toolAngle / 2))
+        return depth >= 0 ? depth : nil
     }
 
     // MARK: Sine bar
@@ -155,6 +189,19 @@ public enum ShopGeometry {
         return pitchDiameter - pitch / (2 * tan(radians(30))) + 3 * wire
     }
 
+    /// Basic pitch diameter of a 60° thread with major diameter D and pitch P: D − 0.649519·P.
+    public static func basicPitchDiameter(major: Double, pitch: Double) -> Double? {
+        guard major > 0, pitch > 0 else { return nil }
+        let e = major - pitch * 3 * 3.0.squareRoot() / 8
+        return e > 0 ? e : nil
+    }
+
+    /// Basic major diameter of a 60° thread with pitch diameter E: E + 0.649519·P.
+    public static func majorDiameter(pitchDiameter: Double, pitch: Double) -> Double? {
+        guard pitchDiameter > 0, pitch > 0 else { return nil }
+        return pitchDiameter + pitch * 3 * 3.0.squareRoot() / 8
+    }
+
     /// Pitch diameter E from a measurement over wires M.
     public static func pitchDiameter(overWires: Double, pitch: Double, wire: Double) -> Double? {
         guard overWires > 0, pitch > 0, wire > 0 else { return nil }
@@ -191,6 +238,62 @@ public enum ShopGeometry {
         var angle = degrees(2 * asin(min(1, chord / (2 * radius))))
         if sagitta > radius { angle = 360 - angle }
         return arc(radius: radius, angle: angle)
+    }
+
+    /// Solves an arc from any two of radius R, angle θ, chord C, height (sagitta) H and arc length S.
+    /// Pass 0 for the values you don't have. Chord and radius give the arc of at most a half circle.
+    /// Height and arc length solve arcs up to about 267°.
+    public static func arc(radius: Double, angle: Double, chord: Double, sagitta: Double, length: Double) -> Arc? {
+        let hasR = radius > 0, hasA = angle > 0 && angle <= 360, hasC = chord > 0, hasH = sagitta > 0, hasS = length > 0
+        if hasR && hasA { return arc(radius: radius, angle: angle) }
+        if hasR && hasC {
+            guard chord <= 2 * radius + 1e-12 else { return nil }
+            return arc(radius: radius, angle: degrees(2 * asin(min(1, chord / (2 * radius)))))
+        }
+        if hasR && hasH {
+            guard sagitta <= 2 * radius + 1e-12 else { return nil }
+            return arc(radius: radius, angle: degrees(2 * acos(max(-1, 1 - sagitta / radius))))
+        }
+        if hasR && hasS { return arc(radius: radius, angle: degrees(length / radius)) }
+        if hasA && hasC {
+            let half = radians(angle) / 2
+            guard sin(half) > 1e-12 else { return nil }
+            return arc(radius: chord / (2 * sin(half)), angle: angle)
+        }
+        if hasA && hasH {
+            let half = radians(angle) / 2
+            return arc(radius: sagitta / (1 - cos(half)), angle: angle)
+        }
+        if hasA && hasS { return arc(radius: length / radians(angle), angle: angle) }
+        if hasC && hasH { return arc(chord: chord, sagitta: sagitta) }
+        if hasC && hasS {
+            // C/S = sin(t)/t with t = θ/2, which falls from 1 to 0 as t goes from 0 to π.
+            let ratio = chord / length
+            guard ratio < 1 else { return nil }
+            guard let t = bisect(0, .pi, target: ratio, increasing: false, f: { sin($0) / $0 }) else { return nil }
+            return arc(radius: length / (2 * t), angle: degrees(2 * t))
+        }
+        if hasH && hasS {
+            // H/S = (1 − cos t)/(2t), which rises from 0 up to t ≈ 2.3311.
+            let ratio = sagitta / length
+            guard let t = bisect(1e-9, 2.3311, target: ratio, increasing: true, f: { (1 - cos($0)) / (2 * $0) }) else { return nil }
+            return arc(radius: length / (2 * t), angle: degrees(2 * t))
+        }
+        return nil
+    }
+
+    /// Finds x in [low, high] where a monotonic f(x) equals target. Nil when target is out of range.
+    static func bisect(_ low: Double, _ high: Double, target: Double, increasing: Bool, f: (Double) -> Double) -> Double? {
+        var lo = low, hi = high
+        let fLo = f(lo.isZero ? 1e-12 : lo), fHi = f(hi)
+        let minimum = min(fLo, fHi), maximum = max(fLo, fHi)
+        guard target >= minimum - 1e-12, target <= maximum + 1e-12 else { return nil }
+        for _ in 0..<200 {
+            let mid = (lo + hi) / 2
+            let value = f(mid)
+            if (value < target) == increasing { lo = mid } else { hi = mid }
+        }
+        return (lo + hi) / 2
     }
 
     public struct Circle: Equatable, Sendable {

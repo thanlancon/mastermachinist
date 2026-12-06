@@ -126,4 +126,72 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(dms.seconds, 45, accuracy: 1e-6)
         XCTAssertEqual(ShopGeometry.decimalDegrees(degrees: 30, minutes: 30, seconds: 45), 30.5125, accuracy: 1e-12)
     }
+
+    func testRightTriangleHeightToHypotenuse() throws {
+        // 3-4-5: h = 3·4/5 = 2.4, pieces 9/5 and 16/5.
+        let t = try XCTUnwrap(ShopGeometry.rightTriangle(a: 3, b: 4, c: 0, theta: 0))
+        XCTAssertEqual(t.h, 2.4, accuracy: 1e-12)
+        XCTAssertEqual(t.segmentA, 1.8, accuracy: 1e-12)
+        XCTAssertEqual(t.segmentB, 3.2, accuracy: 1e-12)
+        XCTAssertEqual(t.segmentA + t.segmentB, t.c, accuracy: 1e-12)
+        // h with each other value gives the same triangle back.
+        for solved in [
+            ShopGeometry.rightTriangle(a: 3, b: 0, c: 0, theta: 0, h: 2.4),
+            ShopGeometry.rightTriangle(a: 0, b: 4, c: 0, theta: 0, h: 2.4),
+            ShopGeometry.rightTriangle(a: 0, b: 0, c: 0, theta: t.theta, h: 2.4),
+        ] {
+            let s = try XCTUnwrap(solved)
+            XCTAssertEqual(s.a, 3, accuracy: 1e-9)
+            XCTAssertEqual(s.b, 4, accuracy: 1e-9)
+            XCTAssertEqual(s.c, 5, accuracy: 1e-9)
+        }
+        // C and h: the triangle with θ at most 45° (A is the long side).
+        let fromC = try XCTUnwrap(ShopGeometry.rightTriangle(a: 0, b: 0, c: 5, theta: 0, h: 2.4))
+        XCTAssertEqual(fromC.a, 4, accuracy: 1e-9)
+        XCTAssertEqual(fromC.b, 3, accuracy: 1e-9)
+        XCTAssertNil(ShopGeometry.rightTriangle(a: 0, b: 0, c: 4, theta: 0, h: 2.4))
+        XCTAssertNil(ShopGeometry.rightTriangle(a: 2, b: 0, c: 0, theta: 0, h: 2.4))
+    }
+
+    func testEdgeChamferDepthFromOffsetAndConeCheck() throws {
+        // 90° tool, sharp tip, C 0.02, Z 0.05: X = 0.05 − 0.02 = 0.03, and back.
+        let z = try XCTUnwrap(ShopGeometry.edgeChamferDepth(size: 0.02, toolAngle: 90, tipDiameter: 0, offset: 0.03))
+        XCTAssertEqual(z, 0.05, accuracy: 1e-12)
+        XCTAssertNil(ShopGeometry.edgeChamferDepth(size: 0.02, toolAngle: 90, tipDiameter: 0.1, offset: 0))
+        let chamfer = try XCTUnwrap(ShopGeometry.edgeChamfer(size: 0.02, toolAngle: 90, tipDiameter: 0.01, depth: 0.05))
+        XCTAssertEqual(chamfer.topRadius, 0.055, accuracy: 1e-12)
+        XCTAssertFalse(chamfer.coneTooWide(toolDiameter: 0.25))
+        XCTAssertTrue(chamfer.coneTooWide(toolDiameter: 0.1))
+        XCTAssertFalse(chamfer.coneTooWide(toolDiameter: 0))
+    }
+
+    func testBasicPitchDiameter() throws {
+        // 1/4-20: E = 0.25 − 0.649519 × 0.05 = 0.217524.
+        let e = try XCTUnwrap(ShopGeometry.basicPitchDiameter(major: 0.25, pitch: 0.05))
+        XCTAssertEqual(e, 0.217524, accuracy: 1e-6)
+        XCTAssertEqual(try XCTUnwrap(ShopGeometry.majorDiameter(pitchDiameter: e, pitch: 0.05)), 0.25, accuracy: 1e-12)
+        // E = M − 3W + 0.866025P matches overWires.
+        let m = try XCTUnwrap(ShopGeometry.overWires(pitchDiameter: e, pitch: 0.05, wire: 0.02887))
+        XCTAssertEqual(e, m - 3 * 0.02887 + 0.866025 * 0.05, accuracy: 1e-6)
+    }
+
+    func testArcFromAnyTwo() throws {
+        let full = try XCTUnwrap(ShopGeometry.arc(radius: 2, angle: 60))
+        let values = [("R", full.radius), ("θ", full.angle), ("C", full.chord), ("H", full.sagitta), ("S", full.arcLength)]
+        for i in 0..<values.count {
+            for j in (i + 1)..<values.count {
+                var given = ["R": 0.0, "θ": 0, "C": 0, "H": 0, "S": 0]
+                given[values[i].0] = values[i].1
+                given[values[j].0] = values[j].1
+                let arc = try XCTUnwrap(
+                    ShopGeometry.arc(radius: given["R"]!, angle: given["θ"]!, chord: given["C"]!, sagitta: given["H"]!, length: given["S"]!),
+                    "\(values[i].0) and \(values[j].0)"
+                )
+                XCTAssertEqual(arc.radius, 2, accuracy: 1e-6, "\(values[i].0) and \(values[j].0)")
+                XCTAssertEqual(arc.angle, 60, accuracy: 1e-6, "\(values[i].0) and \(values[j].0)")
+            }
+        }
+        XCTAssertNil(ShopGeometry.arc(radius: 1, angle: 0, chord: 3, sagitta: 0, length: 0))
+        XCTAssertNil(ShopGeometry.arc(radius: 0, angle: 0, chord: 3, sagitta: 0, length: 2))
+    }
 }

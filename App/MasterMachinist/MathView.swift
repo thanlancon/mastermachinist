@@ -123,6 +123,16 @@ struct MathDetail: View {
         }
         .navigationTitle(card.title)
         .navigationBarTitleDisplayMode(.inline)
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }
+                .accessibilityIdentifier("keyboard-done")
+            }
+        }
     }
 }
 
@@ -237,6 +247,40 @@ struct DiagramPen {
         context.draw(Text(text).font(.headline.weight(.bold)).foregroundColor(color), at: point(x, y))
     }
 
+    /// A small word on the drawing, such as "spindle".
+    func caption(_ text: String, _ x: Double, _ y: Double, color: Color = Theme.secondary) {
+        context.draw(Text(text).font(.caption2).foregroundColor(color), at: point(x, y))
+    }
+
+    /// The foot of the line from p square to the line through a and b, worked out on screen so the corner looks square.
+    func foot(of p: (Double, Double), on a: (Double, Double), _ b: (Double, Double)) -> (Double, Double) {
+        let w = Double(max(size.width, 1)), h = Double(max(size.height, 1))
+        let ax = a.0 * w, ay = a.1 * h, bx = b.0 * w, by = b.1 * h, px = p.0 * w, py = p.1 * h
+        let dx = bx - ax, dy = by - ay
+        let t = ((px - ax) * dx + (py - ay) * dy) / max(dx * dx + dy * dy, 1e-9)
+        return ((ax + t * dx) / w, (ay + t * dy) / h)
+    }
+
+    /// A small square mark at corner c, between the directions to p and q.
+    func squareMark(at c: (Double, Double), toward p: (Double, Double), _ q: (Double, Double), size mark: Double = 9) {
+        let w = Double(max(size.width, 1)), h = Double(max(size.height, 1))
+        func unit(_ to: (Double, Double)) -> (Double, Double) {
+            let dx = (to.0 - c.0) * w, dy = (to.1 - c.1) * h
+            let l = max((dx * dx + dy * dy).squareRoot(), 1e-9)
+            return (dx / l * mark / w, dy / l * mark / h)
+        }
+        let u = unit(p), v = unit(q)
+        line([(c.0 + u.0, c.1 + u.1), (c.0 + u.0 + v.0, c.1 + u.1 + v.1), (c.0 + v.0, c.1 + v.1)], width: 1)
+    }
+
+    /// Moves point p by d screen points along the unit normal of a→b (to the left of the direction of travel on screen).
+    func offset(_ p: (Double, Double), from a: (Double, Double), _ b: (Double, Double), by d: Double) -> (Double, Double) {
+        let w = Double(max(size.width, 1)), h = Double(max(size.height, 1))
+        let dx = (b.0 - a.0) * w, dy = (b.1 - a.1) * h
+        let l = max((dx * dx + dy * dy).squareRoot(), 1e-9)
+        return (p.0 + dy / l * d / w, p.1 - dx / l * d / h)
+    }
+
     /// A dimension line with ticks at both ends.
     func dimension(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) {
         line([(x1, y1), (x2, y2)], width: 1, color: Theme.blue)
@@ -246,65 +290,6 @@ struct DiagramPen {
         let nx = -dy / length * 0.03, ny = dx / length * 0.03
         line([(x1 - nx, y1 - ny), (x1 + nx, y1 + ny)], width: 1, color: Theme.blue)
         line([(x2 - nx, y2 - ny), (x2 + nx, y2 + ny)], width: 1, color: Theme.blue)
-    }
-}
-
-// MARK: Right triangle
-
-struct TriangleCard: View {
-    @State private var a = 0.0
-    @State private var b = 0.0
-    @State private var c = 0.0
-    @State private var theta = 0.0
-
-    private var solved: ShopGeometry.RightTriangle? {
-        ShopGeometry.rightTriangle(a: a, b: b, c: c, theta: theta)
-    }
-
-    private var given: Int { [a, b, c, theta].filter { $0 > 0 }.count }
-
-    var body: some View {
-        Form {
-            Section {
-                MathDiagram { pen in
-                    pen.fill([(0.12, 0.85), (0.85, 0.85), (0.85, 0.15)], color: Theme.blue.opacity(0.08))
-                    pen.line([(0.12, 0.85), (0.85, 0.85), (0.85, 0.15)], closed: true)
-                    pen.line([(0.80, 0.85), (0.80, 0.78), (0.85, 0.78)], width: 1)
-                    pen.arc(0.12, 0.85, radius: 0.18, from: 0, to: 38)
-                    pen.label("A", 0.49, 0.93)
-                    pen.label("B", 0.91, 0.50)
-                    pen.label("C", 0.43, 0.42)
-                    pen.label("θ", 0.30, 0.78)
-                }
-            } footer: {
-                Text("Fill in any two values, at least one a side. Leave the others at 0.")
-            }
-            Section("Inputs") {
-                LetterField(letter: "A", title: "Side next to θ", value: $a)
-                LetterField(letter: "B", title: "Side across from θ", value: $b)
-                LetterField(letter: "C", title: "Hypotenuse", value: $c)
-                LetterField(letter: "θ", title: "Angle", unit: "°", value: $theta)
-                Button("Clear") { a = 0; b = 0; c = 0; theta = 0 }
-            }
-            Section("Results") {
-                if given > 2 {
-                    Text("Only two values are used. Clear the others to be sure which two.")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                }
-                if let solved {
-                    LetterResult(letter: "A", title: "Side next to θ", value: MathFormat.length(solved.a))
-                    LetterResult(letter: "B", title: "Side across from θ", value: MathFormat.length(solved.b))
-                    LetterResult(letter: "C", title: "Hypotenuse", value: MathFormat.length(solved.c))
-                    LetterResult(letter: "θ", title: "Angle", value: MathFormat.angle(solved.theta))
-                    LetterResult(letter: "90−θ", title: "Other angle", value: MathFormat.angle(solved.otherAngle))
-                    LabeledContent("Area", value: MathFormat.length(solved.area))
-                } else {
-                    Text(given < 2 ? "Enter two values." : "These values can't make a right triangle.")
-                        .foregroundStyle(Theme.secondary)
-                }
-            }
-        }
     }
 }
 
@@ -423,359 +408,6 @@ struct ConverterCard: View {
                 NumberField(title: "Seconds", unit: "″", value: $s, digits: 2) { degrees = ShopGeometry.decimalDegrees(degrees: d, minutes: m, seconds: s) }
             } header: {
                 Text("Degrees ↔ degrees, minutes, seconds")
-            }
-        }
-    }
-}
-
-// MARK: Countersink
-
-struct CountersinkCard: View {
-    @State private var angle = 90.0
-    @State private var tip = 0.0
-    @State private var diameter = 0.0
-    @State private var depth = 0.0
-
-    var body: some View {
-        Form {
-            Section {
-                MathDiagram { pen in
-                    pen.fill([(0.05, 0.25), (0.25, 0.25), (0.45, 0.8), (0.55, 0.8), (0.75, 0.25), (0.95, 0.25), (0.95, 0.95), (0.05, 0.95)], color: Theme.secondary.opacity(0.15))
-                    pen.line([(0.05, 0.25), (0.25, 0.25), (0.45, 0.8), (0.55, 0.8), (0.75, 0.25), (0.95, 0.25)])
-                    pen.dimension(0.25, 0.12, 0.75, 0.12)
-                    pen.label("D", 0.5, 0.05)
-                    pen.dimension(0.86, 0.25, 0.86, 0.8)
-                    pen.line([(0.55, 0.8), (0.9, 0.8)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.label("Z", 0.92, 0.52)
-                    pen.label("T", 0.5, 0.88)
-                    pen.line([(0.45, 0.8), (0.33, 0.47)], width: 1, dashed: true, color: Theme.blue)
-                    pen.label("α", 0.5, 0.58)
-                }
-            } footer: {
-                Text("α is the tool's included angle (82° for most inch flat-head screws, 90° for metric, 90° or 120° for spot drills). T is the tip diameter: 0 for a sharp point.")
-            }
-            Section("Tool") {
-                LetterField(letter: "α", title: "Tool angle", unit: "°", value: $angle, digits: 1)
-                LetterField(letter: "T", title: "Tip diameter", value: $tip)
-            }
-            Section {
-                LetterField(letter: "D", title: "Top diameter", value: $diameter)
-                LetterResult(letter: "Z", title: "Depth", value: diameter > 0 ? MathFormat.length(ShopGeometry.countersinkDepth(diameter: diameter, toolAngle: angle, tipDiameter: tip)) : "—")
-            } header: {
-                Text("Diameter → Z depth")
-            }
-            Section {
-                LetterField(letter: "Z", title: "Depth", value: $depth)
-                LetterResult(letter: "D", title: "Top diameter", value: depth > 0 ? MathFormat.length(ShopGeometry.countersinkDiameter(depth: depth, toolAngle: angle, tipDiameter: tip)) : "—")
-            } header: {
-                Text("Z depth → diameter")
-            }
-        }
-    }
-}
-
-// MARK: Edge chamfer
-
-struct EdgeChamferCard: View {
-    @State private var angle = 90.0
-    @State private var tip = 0.0
-    @State private var size = 0.0
-    @State private var depth = 0.0
-
-    private var result: ShopGeometry.EdgeChamfer? {
-        ShopGeometry.edgeChamfer(size: size, toolAngle: angle, tipDiameter: tip, depth: depth)
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                MathDiagram(height: 210) { pen in
-                    // The part: top face at y 0.3, side wall at x 0.5, chamfer from (0.38, 0.3) to (0.5, 0.42).
-                    pen.fill([(0.04, 0.3), (0.38, 0.3), (0.5, 0.42), (0.5, 0.97), (0.04, 0.97)], color: Theme.secondary.opacity(0.15))
-                    pen.line([(0.04, 0.3), (0.38, 0.3), (0.5, 0.42), (0.5, 0.97)])
-                    pen.line([(0.38, 0.3), (0.5, 0.3), (0.5, 0.42)], width: 1, dashed: true, color: Theme.secondary)
-                    // The tool: cone tip at depth Z, center line at X from the edge.
-                    pen.line([(0.62, 0.05), (0.62, 0.8)], width: 1, dashed: true, color: Theme.blue)
-                    pen.line([(0.26, 0.06), (0.56, 0.62), (0.68, 0.62), (0.98, 0.06)], width: 2, color: Theme.blue)
-                    pen.dimension(0.38, 0.22, 0.5, 0.22)
-                    pen.label("C", 0.44, 0.15)
-                    pen.dimension(0.5, 0.7, 0.62, 0.7)
-                    pen.label("X", 0.56, 0.78)
-                    pen.dimension(0.86, 0.3, 0.86, 0.62)
-                    pen.line([(0.5, 0.3), (0.9, 0.3)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.68, 0.62), (0.9, 0.62)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.label("Z", 0.92, 0.46)
-                    pen.label("T", 0.62, 0.55)
-                    pen.label("α", 0.62, 0.3)
-                }
-            } footer: {
-                Text("The chamfer angle is the tool angle α. C is the chamfer width on the top face. Z is how far the tool tip goes below the top. X is the tool center's distance from the edge, away from the part.")
-            }
-            Section("Tool") {
-                LetterField(letter: "α", title: "Tool angle", unit: "°", value: $angle, digits: 1)
-                LetterField(letter: "T", title: "Tip diameter", value: $tip)
-            }
-            Section("Chamfer") {
-                LetterField(letter: "C", title: "Chamfer size", value: $size)
-                LetterField(letter: "Z", title: "Z depth", value: $depth)
-            }
-            Section("Results") {
-                if let result {
-                    LetterResult(letter: "X", title: "Offset from edge", value: MathFormat.length(result.offset))
-                    LabeledContent("Smallest Z", value: MathFormat.length(result.minimumDepth))
-                    LabeledContent("Chamfer face", value: MathFormat.length(result.faceWidth))
-                    if result.tipCutsChamfer {
-                        Label("Z is too shallow: the tool tip would cut into the chamfer and leave a step. Go at least \(MathFormat.length(result.minimumDepth)) deep.", systemImage: "exclamationmark.triangle")
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
-                            .accessibilityIdentifier("chamfer-warning")
-                    }
-                    if result.offset < 0 {
-                        Text("A negative X puts the tool center over the part.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondary)
-                    }
-                } else {
-                    Text("Enter the chamfer size and Z depth.").foregroundStyle(Theme.secondary)
-                }
-            }
-        }
-    }
-}
-
-// MARK: Sine bar
-
-struct SineBarCard: View {
-    @State private var length = 5.0
-    @State private var angle = 0.0
-    @State private var stack = 0.0
-
-    var body: some View {
-        Form {
-            Section {
-                MathDiagram { pen in
-                    pen.line([(0.04, 0.9), (0.96, 0.9)], width: 2, color: Theme.secondary)
-                    pen.fill([(0.72, 0.9), (0.86, 0.9), (0.86, 0.55), (0.72, 0.55)], color: Theme.secondary.opacity(0.25))
-                    pen.line([(0.72, 0.9), (0.86, 0.9), (0.86, 0.55), (0.72, 0.55)], width: 1, closed: true)
-                    pen.circle(0.2, 0.84, radius: 0.06)
-                    pen.circle(0.79, 0.49, radius: 0.06)
-                    pen.line([(0.12, 0.78), (0.86, 0.34)], width: 6, color: Theme.label)
-                    pen.dimension(0.2, 0.68, 0.79, 0.33)
-                    pen.label("L", 0.47, 0.42)
-                    pen.label("H", 0.93, 0.72)
-                    pen.arc(0.2, 0.84, radius: 0.3, from: 0, to: 30)
-                    pen.label("θ", 0.42, 0.8)
-                }
-            } footer: {
-                Text("L is the distance between roller centers (often 5 in or 100 mm).")
-            }
-            Section {
-                LetterField(letter: "L", title: "Sine bar length", value: $length)
-            }
-            Section {
-                LetterField(letter: "θ", title: "Angle", unit: "°", value: $angle)
-                LetterResult(letter: "H", title: "Gauge block stack", value: angle > 0 ? MathFormat.length(ShopGeometry.sineBarStack(length: length, angle: angle)) : "—")
-            } header: {
-                Text("Angle → stack")
-            }
-            Section {
-                LetterField(letter: "H", title: "Gauge block stack", value: $stack)
-                LetterResult(letter: "θ", title: "Angle", value: stack > 0 ? MathFormat.angle(ShopGeometry.sineBarAngle(length: length, stack: stack)) : "—")
-            } header: {
-                Text("Stack → angle")
-            }
-        }
-    }
-}
-
-// MARK: Taper
-
-struct TaperCard: View {
-    @State private var large = 0.0
-    @State private var small = 0.0
-    @State private var length = 0.0
-
-    private var taper: ShopGeometry.Taper? {
-        ShopGeometry.taper(large: large, small: small, length: length)
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                MathDiagram { pen in
-                    pen.fill([(0.15, 0.15), (0.8, 0.32), (0.8, 0.68), (0.15, 0.85)], color: Theme.secondary.opacity(0.15))
-                    pen.line([(0.15, 0.15), (0.8, 0.32), (0.8, 0.68), (0.15, 0.85)], closed: true)
-                    pen.line([(0.08, 0.5), (0.92, 0.5)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.08, 0.15, 0.08, 0.85)
-                    pen.label("D", 0.03, 0.5)
-                    pen.dimension(0.88, 0.32, 0.88, 0.68)
-                    pen.label("d", 0.95, 0.42)
-                    pen.dimension(0.15, 0.94, 0.8, 0.94)
-                    pen.label("L", 0.47, 0.88)
-                    pen.line([(0.15, 0.15), (0.6, 0.15)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.arc(0.15, 0.15, radius: 0.35, from: -14, to: 0)
-                    pen.label("½α", 0.62, 0.1)
-                }
-            }
-            Section("Inputs") {
-                LetterField(letter: "D", title: "Large diameter", value: $large)
-                LetterField(letter: "d", title: "Small diameter", value: $small)
-                LetterField(letter: "L", title: "Length", value: $length)
-            }
-            Section("Results") {
-                if let taper {
-                    LetterResult(letter: "α", title: "Included angle", value: MathFormat.angle(taper.includedAngle))
-                    LetterResult(letter: "½α", title: "Angle per side", value: MathFormat.angle(taper.halfAngle))
-                    LabeledContent("Taper per unit", value: MathFormat.length(taper.perUnit))
-                    LabeledContent("Taper per foot (12 units)", value: MathFormat.length(taper.perFoot))
-                } else {
-                    Text("Enter D larger than d, and L.").foregroundStyle(Theme.secondary)
-                }
-            }
-        }
-    }
-}
-
-// MARK: Thread wires
-
-struct ThreadWireCard: View {
-    @State private var pitch = 0.0
-    @State private var pitchDiameter = 0.0
-    @State private var wire = 0.0
-    @State private var measured = 0.0
-
-    private var usedWire: Double { wire > 0 ? wire : (ShopGeometry.bestWire(pitch: pitch) ?? 0) }
-
-    var body: some View {
-        Form {
-            Section {
-                MathDiagram { pen in
-                    // Thread teeth on top and bottom, three wires, and the measurement M across them.
-                    var top: [(Double, Double)] = []
-                    var bottom: [(Double, Double)] = []
-                    for i in 0...6 {
-                        let x = 0.1 + Double(i) * 0.13
-                        top.append((x, i % 2 == 0 ? 0.32 : 0.2))
-                        bottom.append((x, i % 2 == 0 ? 0.68 : 0.8))
-                    }
-                    pen.line(top)
-                    pen.line(bottom)
-                    pen.circle(0.36, 0.26, radius: 0.055, color: Theme.blue)
-                    pen.circle(0.62, 0.26, radius: 0.055, color: Theme.blue)
-                    pen.circle(0.49, 0.74, radius: 0.055, color: Theme.blue)
-                    pen.line([(0.25, 0.15), (0.75, 0.15)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.25, 0.85), (0.75, 0.85)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.9, 0.15, 0.9, 0.85)
-                    pen.label("M", 0.95, 0.5)
-                    pen.label("W", 0.36, 0.06)
-                    pen.dimension(0.36, 0.42, 0.62, 0.42)
-                    pen.label("P", 0.49, 0.5)
-                    pen.line([(0.1, 0.5), (0.85, 0.5)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.label("E", 0.14, 0.58, color: Theme.secondary)
-                }
-            } footer: {
-                Text("60° threads (UN and metric). E is the pitch diameter. Leave W at 0 to use the best wire size.")
-            }
-            Section("Thread") {
-                LetterField(letter: "P", title: "Pitch (1 ÷ TPI)", value: $pitch)
-                LetterField(letter: "W", title: "Wire size", value: $wire)
-                LabeledContent("Best wire", value: pitch > 0 ? MathFormat.length(ShopGeometry.bestWire(pitch: pitch)) : "—")
-                    .accessibilityIdentifier("result-best-wire")
-            }
-            Section {
-                LetterField(letter: "E", title: "Pitch diameter", value: $pitchDiameter)
-                LetterResult(letter: "M", title: "Over wires", value: pitchDiameter > 0 && pitch > 0 ? MathFormat.length(ShopGeometry.overWires(pitchDiameter: pitchDiameter, pitch: pitch, wire: usedWire)) : "—")
-            } header: {
-                Text("Pitch diameter → measurement")
-            }
-            Section {
-                LetterField(letter: "M", title: "Measured over wires", value: $measured)
-                LetterResult(letter: "E", title: "Pitch diameter", value: measured > 0 && pitch > 0 ? MathFormat.length(ShopGeometry.pitchDiameter(overWires: measured, pitch: pitch, wire: usedWire)) : "—")
-            } header: {
-                Text("Measurement → pitch diameter")
-            }
-        }
-    }
-}
-
-// MARK: Circle and arc
-
-struct ArcCard: View {
-    @State private var radius = 0.0
-    @State private var angle = 0.0
-    @State private var chord = 0.0
-    @State private var sagitta = 0.0
-    @State private var x1 = 0.0
-    @State private var y1 = 0.0
-    @State private var x2 = 0.0
-    @State private var y2 = 0.0
-    @State private var x3 = 0.0
-    @State private var y3 = 0.0
-
-    var body: some View {
-        Form {
-            Section {
-                MathDiagram { pen in
-                    let sx = pen.size.height / max(pen.size.width, 1)
-                    let cx = 0.5, cy = 0.95, r = 0.75
-                    // Arc from 40° to 140°.
-                    pen.arc(cx, cy, radius: r, from: 40, to: 140, width: 2, color: Theme.label)
-                    let a1 = 40.0 * .pi / 180, a2 = 140.0 * .pi / 180
-                    let p1 = (cx + r * cos(a1) * sx, cy - r * sin(a1))
-                    let p2 = (cx + r * cos(a2) * sx, cy - r * sin(a2))
-                    pen.line([p1, p2], width: 1.5, color: Theme.blue)
-                    pen.line([(cx, cy), p1], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(cx, cy), p2], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(cx, cy - r * sin(a1), cx, cy - r)
-                    pen.label("C", cx + 0.08, p1.1 + 0.07)
-                    pen.label("H", cx + 0.05, cy - r + 0.12)
-                    pen.label("R", cx + 0.2, 0.7)
-                    pen.arc(cx, cy, radius: 0.18, from: 40, to: 140)
-                    pen.label("θ", cx, 0.68)
-                    pen.label("S", cx - 0.28, 0.2)
-                }
-            } footer: {
-                Text("C is the chord, H the arc height (sagitta), R the radius, θ the arc angle, and S the arc length.")
-            }
-            Section {
-                LetterField(letter: "R", title: "Radius", value: $radius)
-                LetterField(letter: "θ", title: "Arc angle", unit: "°", value: $angle)
-                if let arc = ShopGeometry.arc(radius: radius, angle: angle) {
-                    LetterResult(letter: "C", title: "Chord", value: MathFormat.length(arc.chord))
-                    LetterResult(letter: "H", title: "Arc height", value: MathFormat.length(arc.sagitta))
-                    LetterResult(letter: "S", title: "Arc length", value: MathFormat.length(arc.arcLength))
-                }
-            } header: {
-                Text("Radius and angle")
-            }
-            Section {
-                LetterField(letter: "C", title: "Chord", value: $chord)
-                LetterField(letter: "H", title: "Arc height", value: $sagitta)
-                if let arc = ShopGeometry.arc(chord: chord, sagitta: sagitta) {
-                    LetterResult(letter: "R", title: "Radius", value: MathFormat.length(arc.radius))
-                    LabeledContent("Diameter", value: MathFormat.length(arc.radius * 2))
-                    LabeledContent("θ  Arc angle", value: MathFormat.angle(arc.angle))
-                    LabeledContent("S  Arc length", value: MathFormat.length(arc.arcLength))
-                }
-            } header: {
-                Text("Chord and height → radius")
-            }
-            Section {
-                NumberField(title: "X1", unit: "", value: $x1, digits: 4)
-                NumberField(title: "Y1", unit: "", value: $y1, digits: 4)
-                NumberField(title: "X2", unit: "", value: $x2, digits: 4)
-                NumberField(title: "Y2", unit: "", value: $y2, digits: 4)
-                NumberField(title: "X3", unit: "", value: $x3, digits: 4)
-                NumberField(title: "Y3", unit: "", value: $y3, digits: 4)
-                if let circle = ShopGeometry.circle(x1: x1, y1: y1, x2: x2, y2: y2, x3: x3, y3: y3) {
-                    LabeledContent("Center", value: "X \(MathFormat.length(circle.centerX))  Y \(MathFormat.length(circle.centerY))")
-                    LetterResult(letter: "R", title: "Radius", value: MathFormat.length(circle.radius))
-                    LabeledContent("Diameter", value: MathFormat.length(circle.diameter))
-                } else {
-                    Text("Enter three points that are not in a line.").foregroundStyle(Theme.secondary)
-                }
-            } header: {
-                Text("Circle through 3 points")
             }
         }
     }
