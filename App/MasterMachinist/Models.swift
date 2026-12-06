@@ -2,7 +2,8 @@ import Foundation
 import SwiftData
 import MachinistCore
 
-/// A tool in the Library. Schema V3 (1.5). Every value is the tool's own copy; nothing links to a chart.
+/// A tool in the Library. Schema V4 (1.7). Every value is the tool's own copy; nothing links to a chart.
+/// DOC, WOC, and peck live on each material. A tap saves a thread percent, and its drills are worked out from it.
 @Model
 final class SDTool {
     var id: UUID
@@ -17,17 +18,14 @@ final class SDTool {
     var diameterInches: Double
     var fluteCount: Int
     var coating: String
-    var depthOfCutInches: Double
-    var widthOfCutInches: Double
     var pointAngleDegrees: Double
-    var peckInches: Double
     // Tap
+    var tapTypeRaw: String = "straight"
     var threadSize: String = ""
     var threadSeriesRaw: String = ""
     var majorDiameterInches: Double
     var pitchInches: Double
-    var tapDrillInches: Double? = nil
-    var tapDrillName: String = ""
+    var threadPercent: Double = 75
     var createdAt: Date
     var updatedAt: Date
 
@@ -46,16 +44,13 @@ final class SDTool {
         self.diameterInches = 0
         self.fluteCount = kind == .endMill ? 4 : 0
         self.coating = ""
-        self.depthOfCutInches = 0
-        self.widthOfCutInches = 0
         self.pointAngleDegrees = 118
-        self.peckInches = 0
+        self.tapTypeRaw = TapType.straight.rawValue
         self.threadSize = ""
         self.threadSeriesRaw = ""
         self.majorDiameterInches = 0
         self.pitchInches = 0
-        self.tapDrillInches = nil
-        self.tapDrillName = ""
+        self.threadPercent = TapChart.cutTargetPercent
         self.createdAt = Date()
         self.updatedAt = Date()
         self.materials = []
@@ -64,6 +59,17 @@ final class SDTool {
     var kind: ToolKind {
         get { ToolKind(rawValue: kindRaw) ?? .endMill }
         set { kindRaw = newValue.rawValue }
+    }
+
+    var tapType: TapType {
+        get { TapType(rawValue: tapTypeRaw) ?? .straight }
+        set { tapTypeRaw = newValue.rawValue }
+    }
+
+    /// The nearest inch and millimetre tap drills for the thread percent.
+    var tapDrills: TapDrillPair? {
+        guard kind == .tap else { return nil }
+        return TapChart.tapDrills(majorInches: majorDiameterInches, pitchInches: pitchInches, percent: threadPercent)
     }
 
     var threadSeries: ThreadSeries? {
@@ -97,16 +103,13 @@ final class SDTool {
             diameterInches: diameterInches,
             fluteCount: fluteCount,
             coating: coating,
-            depthOfCutInches: depthOfCutInches,
-            widthOfCutInches: widthOfCutInches,
             pointAngleDegrees: pointAngleDegrees,
-            peckInches: peckInches,
+            tapType: tapType,
             threadSize: threadSize,
             threadSeries: threadSeries,
             majorDiameterInches: majorDiameterInches,
             pitchInches: pitchInches,
-            tapDrillInches: tapDrillInches,
-            tapDrillName: tapDrillName,
+            threadPercent: threadPercent,
             createdAt: Timestamp.string(createdAt),
             updatedAt: Timestamp.string(updatedAt),
             materials: rows.map { $0.snapshot() }
@@ -125,16 +128,13 @@ final class SDTool {
         diameterInches = snapshot.diameterInches
         fluteCount = snapshot.fluteCount
         coating = snapshot.coating
-        depthOfCutInches = snapshot.depthOfCutInches
-        widthOfCutInches = snapshot.widthOfCutInches
         pointAngleDegrees = snapshot.pointAngleDegrees
-        peckInches = snapshot.peckInches
+        tapType = snapshot.tapType
         threadSize = snapshot.threadSize
         threadSeries = snapshot.threadSeries
         majorDiameterInches = snapshot.majorDiameterInches
         pitchInches = snapshot.pitchInches
-        tapDrillInches = snapshot.tapDrillInches
-        tapDrillName = snapshot.tapDrillName
+        threadPercent = snapshot.threadPercent
         createdAt = Timestamp.date(snapshot.createdAt)
         updatedAt = Timestamp.date(snapshot.updatedAt)
     }
@@ -150,9 +150,14 @@ final class SDMaterial {
     var notes: String
     var sortIndex: Int
     var tool: SDTool?
-    /// Tap only: a tap drill for this material. Nil uses the tool's tap drill.
-    var tapDrillInches: Double? = nil
-    var tapDrillName: String = ""
+    /// End mill and drill: depth of cut in this material.
+    var depthOfCutInches: Double = 0
+    /// End mill: width of cut in this material.
+    var widthOfCutInches: Double = 0
+    /// Drill: peck depth in this material.
+    var peckInches: Double = 0
+    /// Tap only: a thread percent for this material. Nil uses the tap's thread percent.
+    var threadPercent: Double? = nil
 
     init(
         id: UUID = UUID(),
@@ -181,8 +186,10 @@ final class SDMaterial {
             chipInches: chipInches,
             notes: notes,
             sortIndex: sortIndex,
-            tapDrillInches: tapDrillInches,
-            tapDrillName: tapDrillInches == nil ? "" : tapDrillName
+            depthOfCutInches: depthOfCutInches,
+            widthOfCutInches: widthOfCutInches,
+            peckInches: peckInches,
+            threadPercent: threadPercent
         )
     }
 
@@ -194,8 +201,10 @@ final class SDMaterial {
         chipInches = snapshot.chipInches
         notes = snapshot.notes
         sortIndex = snapshot.sortIndex
-        tapDrillInches = snapshot.tapDrillInches
-        tapDrillName = snapshot.tapDrillInches == nil ? "" : snapshot.tapDrillName
+        depthOfCutInches = snapshot.depthOfCutInches
+        widthOfCutInches = snapshot.widthOfCutInches
+        peckInches = snapshot.peckInches
+        threadPercent = snapshot.threadPercent
     }
 }
 

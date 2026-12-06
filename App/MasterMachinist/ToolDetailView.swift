@@ -175,18 +175,14 @@ struct ToolDetailView: View {
         case .endMill:
             var parts = ["End mill", size(tool.diameterInches, unit: unit)]
             if tool.fluteCount > 0 { parts.append(tool.fluteCount == 1 ? "1 flute" : "\(tool.fluteCount) flutes") }
-            if tool.depthOfCutInches > 0 { parts.append("DOC \(size(tool.depthOfCutInches, unit: unit))") }
-            if tool.widthOfCutInches > 0 { parts.append("WOC \(size(tool.widthOfCutInches, unit: unit))") }
             if !tool.coating.isEmpty { parts.append(tool.coating) }
             return parts.joined(separator: " · ")
         case .drill:
             var parts = ["Drill", size(tool.diameterInches, unit: unit)]
             if tool.pointAngleDegrees > 0 { parts.append("\(ShopFormat.trimmed(tool.pointAngleDegrees, maxDigits: 1, minDigits: 0, locale: .current))°") }
-            if tool.depthOfCutInches > 0 { parts.append("DOC \(size(tool.depthOfCutInches, unit: unit))") }
-            if tool.peckInches > 0 { parts.append("Peck \(size(tool.peckInches, unit: unit))") }
             return parts.joined(separator: " · ")
         case .tap:
-            var parts: [String] = []
+            var parts: [String] = [tool.tapType.title]
             let thread = ThreadName.display(size: tool.threadSize, series: tool.threadSeries)
             if !thread.isEmpty { parts.append(thread) }
             parts.append("Major Ø \(size(tool.majorDiameterInches, unit: unit))")
@@ -201,25 +197,47 @@ struct ToolDetailView: View {
     private func tapDrills(_ tool: SDTool, unit: UnitSystem) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Tap drill")
+                Text("Tap drills")
                     .font(.headline)
-                if let drill = tool.tapDrillInches {
-                    tapDrillRows(inches: drill, name: tool.tapDrillName, tool: tool, unit: unit)
-                } else {
-                    Text("No tap drill. Edit the tap and enter a Thread %.")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.secondary)
-                }
+                tapDrillRows(percent: tool.threadPercent, tool: tool, unit: unit, idPrefix: "detail-drill")
             }
         }
     }
 
-    /// Thread % above Drill size, the same order as every editor.
+    /// Thread % above the inch and metric drills, the same order as every editor.
     @ViewBuilder
-    private func tapDrillRows(inches: Double, name: String, tool: SDTool, unit: UnitSystem) -> some View {
-        let percent = ShopMath.percentOfThread(major: tool.majorDiameterInches, pitch: tool.pitchInches, drill: inches)
+    private func tapDrillRows(percent: Double, tool: SDTool, unit: UnitSystem, idPrefix: String) -> some View {
         valueRow("Thread %", ShopFormat.percent(percent, locale: .current))
-        valueRow("Drill size", ShopFormat.drill(name: name, inches: inches, unit: unit, locale: .current))
+        if let drills = TapChart.tapDrills(majorInches: tool.majorDiameterInches, pitchInches: tool.pitchInches, percent: percent) {
+            ForEach(drills.both, id: \.family) { choice in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(choice.family == .inch ? "Inch drill" : "Metric drill").foregroundStyle(Theme.secondary)
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(ShopFormat.drill(name: choice.drill.name, inches: choice.drill.inches, unit: unit, locale: .current))
+                            .font(.body.weight(.semibold))
+                        Text("\(ShopFormat.percent(choice.percent, locale: .current)) thread")
+                            .font(.caption)
+                            .foregroundStyle(Theme.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("\(idPrefix)-\(choice.family.rawValue)")
+            }
+        } else {
+            Text("No tap drill. Edit the tap and enter the major diameter and pitch.")
+                .font(.subheadline)
+                .foregroundStyle(Theme.secondary)
+        }
+    }
+
+    /// DOC, WOC, and peck for a material, in the tool's units. Empty when none are set.
+    private func cutLine(_ material: SDMaterial, tool: SDTool, unit: UnitSystem) -> String {
+        var parts: [String] = []
+        if tool.kind != .tap, material.depthOfCutInches > 0 { parts.append("DOC \(size(material.depthOfCutInches, unit: unit))") }
+        if tool.kind == .endMill, material.widthOfCutInches > 0 { parts.append("WOC \(size(material.widthOfCutInches, unit: unit))") }
+        if tool.kind == .drill, material.peckInches > 0 { parts.append("Peck \(size(material.peckInches, unit: unit))") }
+        return parts.joined(separator: " · ")
     }
 
     private func materialCard(_ material: SDMaterial, tool: SDTool, unit: UnitSystem) -> some View {
@@ -243,11 +261,11 @@ struct ToolDetailView: View {
                         MetricColumn(title: "RPM", value: ShopFormat.rpm(derived.rpm, locale: .current), unit: "rev/min")
                         MetricColumn(title: unit == .inch ? "IPM" : "MMPM", value: ShopFormat.feed(derived.rigidTapInchesPerMinute, unit: unit, locale: .current), unit: unit.feedUnit)
                     }
-                    if let drill = material.tapDrillInches {
-                        Text("Tap drill for this material")
+                    if let percent = material.threadPercent {
+                        Text("Tap drills for this material")
                             .font(.caption)
                             .foregroundStyle(Theme.secondary)
-                        tapDrillRows(inches: drill, name: material.tapDrillName, tool: tool, unit: unit)
+                        tapDrillRows(percent: percent, tool: tool, unit: unit, idPrefix: "material-detail-drill")
                     }
                 } else {
                     HStack(alignment: .top) {
@@ -259,6 +277,12 @@ struct ToolDetailView: View {
                         }
                         MetricColumn(title: "RPM", value: ShopFormat.rpm(derived.rpm, locale: .current), unit: "rev/min")
                         MetricColumn(title: unit == .inch ? "IPM" : "MMPM", value: ShopFormat.feed(derived.inchesPerMinute, unit: unit, locale: .current), unit: unit.feedUnit)
+                    }
+                    let cuts = cutLine(material, tool: tool, unit: unit)
+                    if !cuts.isEmpty {
+                        Text(cuts)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.label)
                     }
                 }
                 if !material.notes.isEmpty {

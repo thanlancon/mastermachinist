@@ -29,6 +29,46 @@ public enum ThreadSeries: String, Codable, Sendable, CaseIterable {
     }
 }
 
+/// What kind of tap a Library tap is.
+public enum TapType: String, Codable, Sendable, CaseIterable {
+    case straight
+    case threadMill
+
+    public var title: String {
+        switch self {
+        case .straight: return "Straight Tap"
+        case .threadMill: return "Thread Milling Tap"
+        }
+    }
+}
+
+/// One tap drill and the thread percent it gives.
+public struct TapDrillChoice: Equatable, Sendable {
+    public var drill: StandardDrill
+    public var percent: Double
+    public var family: DrillFamily
+
+    public init(drill: StandardDrill, percent: Double, family: DrillFamily) {
+        self.drill = drill
+        self.percent = percent
+        self.family = family
+    }
+}
+
+/// The inch drill and the millimetre drill nearest the hole for a thread percent.
+public struct TapDrillPair: Equatable, Sendable {
+    public var inch: TapDrillChoice
+    public var metric: TapDrillChoice
+
+    public init(inch: TapDrillChoice, metric: TapDrillChoice) {
+        self.inch = inch
+        self.metric = metric
+    }
+
+    /// Inch first, then millimetre: the order every screen shows them in.
+    public var both: [TapDrillChoice] { [inch, metric] }
+}
+
 /// How a thread reads everywhere: the size, then UNC or UNF ("1/4-20 UNC").
 /// Metric sizes already say what they are ("M8 × 1.25").
 public enum ThreadName {
@@ -69,6 +109,9 @@ public struct TapChartRow: Equatable, Sendable, Identifiable {
     /// The thread percent `drill` gives.
     public var actualPercent: Double
     public var family: DrillFamily
+    /// The nearest inch drill and the nearest millimetre drill for 75% thread, each with its own percent.
+    /// The one in the thread's own family is `drill`.
+    public var drills: TapDrillPair
 
     public init(
         id: String,
@@ -80,7 +123,8 @@ public struct TapChartRow: Equatable, Sendable, Identifiable {
         calculatedHoleInches: Double,
         drill: StandardDrill,
         actualPercent: Double,
-        family: DrillFamily
+        family: DrillFamily,
+        drills: TapDrillPair
     ) {
         self.id = id
         self.series = series
@@ -92,6 +136,7 @@ public struct TapChartRow: Equatable, Sendable, Identifiable {
         self.drill = drill
         self.actualPercent = actualPercent
         self.family = family
+        self.drills = drills
     }
 
     public var unit: UnitSystem { family == .metric ? .metric : .inch }
@@ -107,6 +152,10 @@ public enum TapChart {
               let hole = ShopMath.drillDiameter(major: definition.major, pitch: definition.pitch, percent: TapChart.cutTargetPercent)
         else { return nil }
         let actual = ShopMath.percentOfThread(major: definition.major, pitch: definition.pitch, drill: drill.inches) ?? 0
+        let own = TapDrillChoice(drill: drill, percent: actual, family: definition.family)
+        let otherFamily: DrillFamily = definition.family == .inch ? .metric : .inch
+        guard let found = TapChart.tapDrill(majorInches: definition.major, pitchInches: definition.pitch, percent: TapChart.cutTargetPercent, family: otherFamily) else { return nil }
+        let other = TapDrillChoice(drill: found.drill, percent: found.percent, family: otherFamily)
         return TapChartRow(
             id: definition.id,
             series: definition.series,
@@ -117,7 +166,8 @@ public enum TapChart {
             calculatedHoleInches: hole,
             drill: drill,
             actualPercent: actual,
-            family: definition.family
+            family: definition.family,
+            drills: definition.family == .inch ? TapDrillPair(inch: own, metric: other) : TapDrillPair(inch: other, metric: own)
         )
     }
 
@@ -142,6 +192,31 @@ public enum TapChart {
         let drill = DrillCatalog.nearest(toInches: hole, family: family)
         let actual = ShopMath.percentOfThread(major: majorInches, pitch: pitchInches, drill: drill.inches) ?? percent
         return (drill, actual)
+    }
+
+    /// The nearest inch drill and the nearest millimetre drill for `percent` thread, each with
+    /// the percent it gives. Nil when the major, pitch, or percent is missing.
+    public static func tapDrills(majorInches: Double, pitchInches: Double, percent: Double) -> TapDrillPair? {
+        guard let inch = tapDrill(majorInches: majorInches, pitchInches: pitchInches, percent: percent, family: .inch),
+              let metric = tapDrill(majorInches: majorInches, pitchInches: pitchInches, percent: percent, family: .metric)
+        else { return nil }
+        return TapDrillPair(
+            inch: TapDrillChoice(drill: inch.drill, percent: inch.percent, family: .inch),
+            metric: TapDrillChoice(drill: metric.drill, percent: metric.percent, family: .metric)
+        )
+    }
+
+    /// A thread percent rounded to the one decimal place the screens show.
+    public static func roundedPercent(_ value: Double) -> Double {
+        (value * 10).rounded() / 10
+    }
+
+    /// The thread percent a drill gives, rounded to one decimal place. Used to carry an old saved drill over.
+    public static func percent(forDrill drill: Double?, majorInches: Double, pitchInches: Double) -> Double? {
+        guard let drill, drill > 0,
+              let percent = ShopMath.percentOfThread(major: majorInches, pitch: pitchInches, drill: drill),
+              percent > 0 else { return nil }
+        return roundedPercent(percent)
     }
 
     struct Definition {
