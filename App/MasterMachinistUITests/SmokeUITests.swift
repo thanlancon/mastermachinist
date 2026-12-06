@@ -144,7 +144,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["detail-drill-metric"].exists, "The metric tap drill is missing from the tap details")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Straight Tap'")).firstMatch.exists, "The tap type is missing from the tap details")
 
-        app.tabBars.buttons["Tap"].tap()
+        app.descendants(matching: .any)["main-section"].buttons["Tap Chart"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.waitForExistence(timeout: 5))
         // The chart is read-only reference: there is no way to add a row.
         XCTAssertFalse(app.buttons["Add thread"].exists, "The tap chart should not offer to add rows")
@@ -190,7 +190,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(added.label.contains("Added #10-32 UNF"), added.label)
         added.buttons["OK"].tap()
 
-        app.tabBars.buttons["Drills"].tap()
+        app.descendants(matching: .any)["main-section"].buttons["Drill Chart"].tap()
         let drillSearch = app.textFields["drill-search"]
         XCTAssertTrue(drillSearch.waitForExistence(timeout: 5))
         clearAndType(drillSearch, "#7", in: app)

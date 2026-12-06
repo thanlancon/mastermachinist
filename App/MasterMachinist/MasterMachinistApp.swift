@@ -89,11 +89,27 @@ enum StoreRecovery {
     static var didRecover = false
 }
 
+/// The three parts of the app's main screen, picked from one menu at the top.
+enum MainSection: String, CaseIterable, Identifiable {
+    case library, tapChart, drillChart
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .library: return "Library"
+        case .tapChart: return "Tap Chart"
+        case .drillChart: return "Drill Chart"
+        }
+    }
+}
+
 struct RootView: View {
-    @State private var tab = Self.opensOnChart ? 1 : 0
+    @State private var tab = 0
+    @State private var section: MainSection = Self.opensOnChart ? .tapChart : .library
     @ObservedObject private var saves = SaveReporter.shared
 
-    /// CI passes `-TapDrillChart` so the chart screenshot is not the home tab.
+    /// CI passes `-TapDrillChart` so the chart screenshot is not the home screen.
     /// A normal launch stays on the library.
     private static var opensOnChart: Bool {
         let args = ProcessInfo.processInfo.arguments
@@ -102,19 +118,9 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            LibraryView()
+            mainScreen
                 .tag(0)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2.fill") }
-            NavigationStack {
-                ChartScreen()
-            }
-            .tag(1)
-            .tabItem { Label("Tap", systemImage: "tablecells.fill") }
-            NavigationStack {
-                DrillChartScreen()
-            }
-            .tag(3)
-            .tabItem { Label("Drills", systemImage: "ruler") }
             SettingsView()
                 .tag(2)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
@@ -126,6 +132,33 @@ struct RootView: View {
             Button("OK", role: .cancel) { saves.message = nil }
         } message: {
             Text(saves.message ?? "")
+        }
+    }
+
+    /// Library, Tap Chart, and Drill Chart share one screen. The menu at the top switches between them.
+    private var mainScreen: some View {
+        VStack(spacing: 0) {
+            Picker("Show", selection: $section) {
+                ForEach(MainSection.allCases) { item in
+                    Text(item.title).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("main-section")
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Theme.background)
+            Group {
+                switch section {
+                case .library:
+                    LibraryView()
+                case .tapChart:
+                    NavigationStack { ChartScreen() }
+                case .drillChart:
+                    NavigationStack { DrillChartScreen() }
+                }
+            }
+            .frame(maxHeight: .infinity)
         }
     }
 }
