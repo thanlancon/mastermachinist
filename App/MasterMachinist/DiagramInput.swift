@@ -102,7 +102,7 @@ struct DiagramBox: View {
     var keep = 0
     /// A result only, such as a taper angle: it can't be typed in.
     var readOnly = false
-    var width: CGFloat = 92
+    var width: CGFloat = 80
 
     @FocusState private var focused: Bool
     @State private var text = ""
@@ -123,7 +123,7 @@ struct DiagramBox: View {
                     .font(.caption2)
                     .foregroundStyle(Theme.secondary)
                     .lineLimit(1)
-                    .fixedSize()
+                    .minimumScaleFactor(0.7)
             }
             HStack(spacing: 3) {
                 Image(systemName: state.icon)
@@ -145,15 +145,16 @@ struct DiagramBox: View {
                     Text("°").font(.footnote).foregroundStyle(Theme.secondary)
                 }
             }
-            .padding(.horizontal, 5)
-            .padding(.vertical, 5)
-            .frame(width: width)
-            .background(Theme.card.opacity(0.94), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .stroke(focused ? Theme.blue : state.color.opacity(0.7), lineWidth: focused ? 2 : 1)
-            )
         }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 5)
+        .frame(width: width)
+        // Solid, so the leader line that runs to the box's center is hidden under it.
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(focused ? Theme.blue : state.color.opacity(0.7), lineWidth: focused ? 2 : 1)
+        )
         .onAppear { show(rendered) }
         .onChange(of: rendered) { _, next in
             if !focused { show(next) }
@@ -191,6 +192,10 @@ extension View {
     /// Places a view on a drawing at (x, y), 0...1 across and down. Boxes near an edge are pushed inside.
     func spot(_ x: Double, _ y: Double) -> some View {
         layoutValue(key: DiagramSpot.self, value: CGPoint(x: x, y: y))
+    }
+
+    func spot(_ point: (Double, Double)) -> some View {
+        spot(point.0, point.1)
     }
 }
 
