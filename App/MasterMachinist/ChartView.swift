@@ -91,10 +91,6 @@ struct ChartScreen: View {
 
             List {
                 Section {
-                    Label(ShopCopy.disclaimer, systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.label)
-                        .accessibilityIdentifier("chart-safety-note")
                     Button {
                         withAnimation { notesShown.toggle() }
                     } label: {
@@ -112,6 +108,10 @@ struct ChartScreen: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("chart-notes-toggle")
                     if notesShown {
+                        Label(ShopCopy.disclaimer, systemImage: "exclamationmark.triangle")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.label)
+                            .accessibilityIdentifier("chart-safety-note")
                         Text(footnote)
                             .font(.footnote)
                             .foregroundStyle(Theme.secondary)
