@@ -45,12 +45,6 @@ struct SettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.secondary)
                 }
-                Section("About these numbers") {
-                    Text(ShopCopy.disclaimer)
-                    Text(ShopCopy.noRecommendedSpeeds)
-                    Text(ShopCopy.chartNote)
-                }
-                .font(.footnote)
                 Section("About") {
                     LabeledContent("App", value: "MasterMachinist")
                     LabeledContent("Version", value: versionText)
