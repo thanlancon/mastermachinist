@@ -23,8 +23,10 @@ private struct ClearButton: ToolbarContent {
 struct TriangleCard: View {
     private static let keys = ["a", "b", "c", "theta", "other", "h"]
     // Where each box sits; every box is outside the triangle and has a leader line to its side or angle.
+    // Every box the same size and lined up: a column on the right with straight across leaders, a row along the bottom
+    // with straight up leaders, and the long side's box at the upper left.
     private static let spots: [String: (Double, Double)] = [
-        "a": (0.40, 0.88), "b": (0.84, 0.48), "c": (0.19, 0.30), "theta": (0.14, 0.88), "other": (0.62, 0.09), "h": (0.84, 0.86),
+        "other": (0.86, 0.30), "b": (0.86, 0.44), "h": (0.86, 0.58), "c": (0.17, 0.20), "theta": (0.18, 0.86), "a": (0.45, 0.86),
     ]
     @State private var entry = DiagramEntry()
 
@@ -42,7 +44,7 @@ struct TriangleCard: View {
         Form {
             DrawingSection {
                 DrawingInput(height: 320) { pen in
-                    let left = (0.14, 0.70), corner = (0.62, 0.70), top = (0.62, 0.26)
+                    let left = (0.10, 0.66), corner = (0.62, 0.66), top = (0.62, 0.20)
                     pen.fill([left, corner, top], color: Theme.blue.opacity(0.08))
                     pen.line([left, corner, top], closed: true)
                     pen.squareMark(at: corner, toward: left, top)
@@ -53,16 +55,17 @@ struct TriangleCard: View {
                     let thetaShown = degreesOf((left.1 - top.1) * h, (top.0 - left.0) * w)
                     pen.arc(left.0, left.1, radius: 0.16, from: 0, to: thetaShown)
                     pen.arc(top.0, top.1, radius: 0.13, from: 180 + thetaShown, to: 270)
-                    // Leader targets: the middle of each side, inside each angle's arc, and the middle of h.
-                    let half = (thetaShown / 2) * .pi / 180
-                    let other = (180 + thetaShown + (90 - thetaShown) / 2) * .pi / 180
+                    // Leaders run straight across from the right column and straight up from the bottom row.
+                    let hAlong = (corner.1 - 0.58) / (corner.1 - foot.1)
+                    let hx = corner.0 + hAlong * (foot.0 - corner.0)
+                    let hypotenuseAt = { (y: Double) -> Double in left.0 + (left.1 - y) / (left.1 - top.1) * (top.0 - left.0) }
                     let targets: [String: (Double, Double)] = [
-                        "a": (0.40, 0.70),
-                        "b": (0.62, 0.48),
+                        "other": ((hypotenuseAt(0.30) + top.0) / 2, 0.30),
+                        "b": (top.0, 0.44),
+                        "h": (hx, 0.58),
                         "c": ((left.0 + top.0) / 2, (left.1 + top.1) / 2),
-                        "theta": (left.0 + 0.11 * h / w * cos(half), left.1 - 0.11 * sin(half)),
-                        "other": (top.0 + 0.09 * h / w * cos(other), top.1 - 0.09 * sin(other)),
-                        "h": ((corner.0 + foot.0) / 2, (corner.1 + foot.1) / 2),
+                        "theta": (0.18, 0.63),
+                        "a": (0.45, left.1),
                     ]
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
@@ -174,7 +177,7 @@ struct CountersinkCard: View {
     private static let linked = ["diameter", "depth"]
     private static let start = DiagramEntry([("angle", 90), ("tip", 0)])
     private static let spots: [String: (Double, Double)] = [
-        "tool": (0.86, 0.10), "diameter": (0.12, 0.70), "angle": (0.46, 0.60), "tip": (0.46, 0.93), "depth": (0.78, 0.70),
+        "tool": (0.46, 0.064), "diameter": (0.86, 0.39), "angle": (0.46, 0.65), "tip": (0.46, 0.94), "depth": (0.78, 0.74),
     ]
     @State private var entry = CountersinkCard.start
 
@@ -194,33 +197,36 @@ struct CountersinkCard: View {
         let top = diameter
         Form {
             DrawingSection {
-                DrawingInput(height: 340) { pen in
-                    // The part, with the countersink cut into its top surface at y 0.55.
-                    let part: [(Double, Double)] = [(0.0, 0.55), (0.265, 0.55), (0.40, 0.82), (0.52, 0.82), (0.655, 0.55), (1.0, 0.55), (1.0, 1.0), (0.0, 1.0)]
+                DrawingInput(height: 390) { pen in
+                    // Drawn on a 0...1 grid, then moved down to leave room for the tool diameter box on top.
+                    func y(_ v: Double) -> Double { (v * 340 + 50) / 390 }
+                    func at(_ points: [(Double, Double)]) -> [(Double, Double)] { points.map { ($0.0, y($0.1)) } }
+                    // The part, with the countersink cut into its top surface.
+                    let part = at([(0.0, 0.55), (0.265, 0.55), (0.40, 0.82), (0.52, 0.82), (0.655, 0.55), (1.0, 0.55), (1.0, 1.0), (0.0, 1.0)])
                     pen.fill(part, color: Theme.secondary.opacity(0.15))
                     pen.line(Array(part.prefix(6)))
                     // The tool: body, and a cone that starts a little above the surface and ends in a flat tip.
-                    let tool: [(Double, Double)] = [(0.20, 0.16), (0.72, 0.16), (0.72, 0.42), (0.52, 0.82), (0.40, 0.82), (0.20, 0.42)]
+                    let tool = at([(0.20, 0.16), (0.72, 0.16), (0.72, 0.42), (0.52, 0.82), (0.40, 0.82), (0.20, 0.42)])
                     pen.fill(tool, color: Theme.blue.opacity(0.10))
                     pen.line(tool, color: Theme.blue, closed: true)
-                    pen.line([(0.20, 0.42), (0.72, 0.42)], width: 1, color: Theme.blue)
-                    // Tool diameter across the top.
-                    pen.line([(0.20, 0.16), (0.20, 0.07)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.72, 0.16), (0.72, 0.07)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.20, 0.10, 0.72, 0.10)
-                    // Countersink diameter where the cone meets the surface.
-                    pen.line([(0.265, 0.55), (0.265, 0.46)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.655, 0.55), (0.655, 0.46)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.265, 0.48, 0.655, 0.48)
+                    pen.line(at([(0.20, 0.42), (0.72, 0.42)]), width: 1, color: Theme.blue)
+                    // Tool diameter across the top, its box right above it.
+                    pen.line(at([(0.20, 0.16), (0.20, 0.07)]), width: 1, dashed: true, color: Theme.secondary)
+                    pen.line(at([(0.72, 0.16), (0.72, 0.07)]), width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.20, y(0.10), 0.72, y(0.10))
+                    // Countersink diameter: drawn inside the tool just above the cone, projected up from where the cone meets the surface.
+                    pen.line(at([(0.265, 0.55), (0.265, 0.35)]), width: 1, dashed: true, color: Theme.secondary)
+                    pen.line(at([(0.655, 0.55), (0.655, 0.35)]), width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.265, y(0.37), 0.655, y(0.37))
                     // Z: surface to tip.
-                    pen.line([(0.655, 0.55), (0.96, 0.55)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.52, 0.82), (0.96, 0.82)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.93, 0.55, 0.93, 0.82)
+                    pen.line(at([(0.655, 0.55), (0.96, 0.55)]), width: 1, dashed: true, color: Theme.secondary)
+                    pen.line(at([(0.52, 0.82), (0.96, 0.82)]), width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.93, y(0.55), 0.93, y(0.82))
                     // The tool angle arc, centered where the cone's sides would meet.
-                    let side = degreesOf((0.94 - 0.42) * Double(pen.size.height), (0.46 - 0.20) * Double(pen.size.width))
-                    pen.arc(0.46, 0.94, radius: 0.25, from: side, to: 180 - side)
+                    let side = degreesOf((y(0.94) - y(0.42)) * Double(pen.size.height), (0.46 - 0.20) * Double(pen.size.width))
+                    pen.arc(0.46, y(0.94), radius: 0.25 * 340 / 390, from: side, to: 180 - side)
                     let targets: [String: (Double, Double)] = [
-                        "tool": (0.62, 0.10), "diameter": (0.40, 0.48), "tip": (0.46, 0.82), "depth": (0.93, 0.70),
+                        "tool": (0.46, y(0.10)), "diameter": (0.56, y(0.37)), "tip": (0.46, y(0.82)), "depth": (0.93, y(0.70)),
                     ]
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
@@ -252,7 +258,7 @@ struct EdgeChamferCard: View {
     private static let start = DiagramEntry([("angle", 90), ("tip", 0)])
     private static let spots: [String: (Double, Double)] = [
         "diameter": (0.52, 0.06), "angle": (0.885, 0.38), "size": (0.123, 0.42),
-        "depth": (0.82, 0.68), "tip": (0.80, 0.90), "offset": (0.20, 0.90),
+        "depth": (0.82, 0.68), "tip": (0.80, 0.90), "offset": (0.55, 0.95),
     ]
     @State private var entry = EdgeChamferCard.start
 
