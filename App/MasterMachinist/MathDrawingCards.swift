@@ -22,6 +22,10 @@ private struct ClearButton: ToolbarContent {
 
 struct TriangleCard: View {
     private static let keys = ["a", "b", "c", "theta", "other", "h"]
+    // Where each box sits; every box is outside the triangle and has a leader line to its side or angle.
+    private static let spots: [String: (Double, Double)] = [
+        "a": (0.40, 0.88), "b": (0.84, 0.48), "c": (0.19, 0.30), "theta": (0.14, 0.88), "other": (0.62, 0.09), "h": (0.84, 0.86),
+    ]
     @State private var entry = DiagramEntry()
 
     private var solved: ShopGeometry.RightTriangle? {
@@ -29,16 +33,16 @@ struct TriangleCard: View {
         return ShopGeometry.rightTriangle(a: entry["a"], b: entry["b"], c: entry["c"], theta: theta, h: entry["h"])
     }
 
-    private func box(_ key: String, _ value: Double?, kind: BoxKind = .length) -> DiagramBox {
-        DiagramBox(key: key, entry: $entry, result: value, kind: kind, group: Self.keys, keep: 2)
+    private func box(_ key: String, _ value: Double?, kind: BoxKind = .length) -> some View {
+        DiagramBox(key: key, entry: $entry, result: value, kind: kind, group: Self.keys, keep: 2).spot(Self.spots[key]!)
     }
 
     var body: some View {
         let t = solved
         Form {
             DrawingSection {
-                DrawingInput(height: 300) { pen in
-                    let left = (0.06, 0.78), corner = (0.70, 0.78), top = (0.70, 0.18)
+                DrawingInput(height: 320) { pen in
+                    let left = (0.14, 0.70), corner = (0.62, 0.70), top = (0.62, 0.26)
                     pen.fill([left, corner, top], color: Theme.blue.opacity(0.08))
                     pen.line([left, corner, top], closed: true)
                     pen.squareMark(at: corner, toward: left, top)
@@ -49,13 +53,25 @@ struct TriangleCard: View {
                     let thetaShown = degreesOf((left.1 - top.1) * h, (top.0 - left.0) * w)
                     pen.arc(left.0, left.1, radius: 0.16, from: 0, to: thetaShown)
                     pen.arc(top.0, top.1, radius: 0.13, from: 180 + thetaShown, to: 270)
+                    // Leader targets: the middle of each side, inside each angle's arc, and the middle of h.
+                    let half = (thetaShown / 2) * .pi / 180
+                    let other = (180 + thetaShown + (90 - thetaShown) / 2) * .pi / 180
+                    let targets: [String: (Double, Double)] = [
+                        "a": (0.40, 0.70),
+                        "b": (0.62, 0.48),
+                        "c": ((left.0 + top.0) / 2, (left.1 + top.1) / 2),
+                        "theta": (left.0 + 0.11 * h / w * cos(half), left.1 - 0.11 * sin(half)),
+                        "other": (top.0 + 0.09 * h / w * cos(other), top.1 - 0.09 * sin(other)),
+                        "h": ((corner.0 + foot.0) / 2, (corner.1 + foot.1) / 2),
+                    ]
+                    for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
-                    box("a", t?.a).spot(0.38, 0.91)
-                    box("b", t?.b).spot(0.86, 0.48)
-                    box("c", t?.c).spot(0.27, 0.36)
-                    box("theta", t?.theta, kind: .angle).spot(0.32, 0.72)
-                    box("other", t?.otherAngle, kind: .angle).spot(0.52, 0.12)
-                    box("h", t?.h).spot(0.57, 0.60)
+                    box("a", t?.a)
+                    box("b", t?.b)
+                    box("c", t?.c)
+                    box("theta", t?.theta, kind: .angle)
+                    box("other", t?.otherAngle, kind: .angle)
+                    box("h", t?.h)
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -71,11 +87,101 @@ struct TriangleCard: View {
     }
 }
 
+// MARK: Bolt circle
+
+struct BoltCircleCard: View {
+    private static let start = DiagramEntry([("count", 6), ("start", 0), ("cx", 0), ("cy", 0)])
+    private static let spots: [String: (Double, Double)] = [
+        "diameter": (0.123, 0.08), "count": (0.877, 0.08), "start": (0.877, 0.225),
+        "cx": (0.25, 0.93), "cy": (0.75, 0.93), "spacing": (0.877, 0.80),
+    ]
+    @State private var entry = BoltCircleCard.start
+
+    private var count: Int { Int(entry["count"].rounded()) }
+
+    private var holes: [ShopGeometry.BoltHole] {
+        ShopGeometry.boltCircle(diameter: entry["diameter"], count: count, startAngle: entry["start"], centerX: entry["cx"], centerY: entry["cy"])
+    }
+
+    private func box(_ key: String, _ value: Double?, kind: BoxKind = .length, caption: String, readOnly: Bool = false) -> some View {
+        DiagramBox(key: key, entry: $entry, result: value, kind: kind, caption: caption, readOnly: readOnly).spot(Self.spots[key]!)
+    }
+
+    var body: some View {
+        let list = holes
+        Form {
+            DrawingSection {
+                DrawingInput(height: 340) { pen in
+                    let sx = Double(pen.size.height) / max(Double(pen.size.width), 1)
+                    let cx = 0.5, cy = 0.52, r = 0.30
+                    func at(_ degrees: Double, _ radius: Double) -> (Double, Double) {
+                        let t = degrees * .pi / 180
+                        return (cx + radius * cos(t) * sx, cy - radius * sin(t))
+                    }
+                    pen.line([(cx - 0.36 * sx, cy), (cx + 0.36 * sx, cy)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(cx, cy - 0.36), (cx, cy + 0.36)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.circle(cx, cy, radius: r, dashed: true)
+                    // A sketch, not to scale: hole 1 is drawn at about 2 o'clock so its start angle line is easy to see.
+                    let shown = max(1, min(24, count > 0 ? count : 6))
+                    let first = 30.0, step = 360.0 / Double(shown)
+                    for index in 0..<shown {
+                        let p = at(first + step * Double(index), r)
+                        pen.circle(p.0, p.1, radius: 0.03, color: index == 0 ? Theme.blue : Theme.label, filled: true)
+                    }
+                    pen.line([(cx, cy), at(first, r)], width: 1, color: Theme.blue)
+                    pen.arc(cx, cy, radius: 0.12, from: 0, to: first)
+                    pen.circle(cx, cy, radius: 0.01, filled: true)
+                    // Hole to hole: from hole 1 to its neighbour clockwise.
+                    let h1 = at(first, r), h2 = at(first - step, r)
+                    if shown > 1 { pen.line([h1, h2], width: 1, color: Theme.blue) }
+                    let targets: [String: (Double, Double)] = [
+                        "diameter": at(135, r),
+                        "count": at(first + step, r),
+                        "start": at(first / 2, 0.12),
+                        "cx": (cx, cy), "cy": (cx, cy),
+                        "spacing": ((h1.0 + h2.0) / 2, (h1.1 + h2.1) / 2),
+                    ]
+                    for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
+                } boxes: {
+                    box("diameter", nil, caption: "bolt circle dia")
+                    box("count", nil, kind: .number, caption: "holes")
+                    box("start", nil, kind: .angle, caption: "start angle")
+                    box("cx", nil, caption: "center X")
+                    box("cy", nil, caption: "center Y")
+                    box("spacing", ShopGeometry.boltSpacing(diameter: entry["diameter"], count: count), caption: "hole to hole", readOnly: true)
+                }
+            } footer: {
+                Text("0° points right (+X) and angles go counterclockwise. Hole 1 is at the start angle. The drawing is a sketch: hole 1 is always drawn at about 2 o'clock.")
+            }
+            Section("Holes") {
+                if list.isEmpty {
+                    Text("Type the bolt circle diameter and number of holes.").foregroundStyle(Theme.secondary)
+                } else {
+                    ForEach(list, id: \.number) { hole in
+                        HStack {
+                            Text("\(hole.number)").font(.body.weight(.semibold)).frame(width: 28, alignment: .leading)
+                            Text(MathFormat.angle(hole.angle)).foregroundStyle(Theme.secondary)
+                            Spacer()
+                            Text("X \(MathFormat.length(hole.x))   Y \(MathFormat.length(hole.y))").monospacedDigit()
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("hole-\(hole.number)")
+                    }
+                }
+            }
+        }
+        .toolbar { ClearButton { entry = Self.start } }
+    }
+}
+
 // MARK: Countersink
 
 struct CountersinkCard: View {
     private static let linked = ["diameter", "depth"]
     private static let start = DiagramEntry([("angle", 90), ("tip", 0)])
+    private static let spots: [String: (Double, Double)] = [
+        "diameter": (0.38, 0.10), "depth": (0.86, 0.62), "angle": (0.86, 0.28), "tip": (0.38, 0.91),
+    ]
     @State private var entry = CountersinkCard.start
 
     private var diameter: Double? {
@@ -93,22 +199,25 @@ struct CountersinkCard: View {
     var body: some View {
         Form {
             DrawingSection {
-                DrawingInput(height: 270) { pen in
-                    let part: [(Double, Double)] = [(0.03, 0.40), (0.22, 0.40), (0.44, 0.78), (0.56, 0.78), (0.78, 0.40), (0.97, 0.40), (0.97, 0.98), (0.03, 0.98)]
+                DrawingInput(height: 300) { pen in
+                    let part: [(Double, Double)] = [(0.02, 0.45), (0.18, 0.45), (0.33, 0.78), (0.43, 0.78), (0.58, 0.45), (0.98, 0.45), (0.98, 0.98), (0.02, 0.98)]
                     pen.fill(part, color: Theme.secondary.opacity(0.15))
                     pen.line(Array(part.prefix(6)))
-                    pen.line([(0.22, 0.40), (0.22, 0.15)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.78, 0.40), (0.78, 0.15)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.22, 0.20, 0.78, 0.20)
-                    pen.line([(0.78, 0.40), (0.95, 0.40)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.56, 0.78), (0.95, 0.78)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.90, 0.40, 0.90, 0.78)
-                    pen.line([(0.5, 0.30), (0.5, 0.86)], width: 1, dashed: true, color: Theme.blue)
+                    pen.line([(0.18, 0.45), (0.18, 0.27)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.58, 0.45), (0.58, 0.27)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.18, 0.31, 0.58, 0.31)
+                    pen.line([(0.58, 0.45), (0.69, 0.45)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.43, 0.78), (0.69, 0.78)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.66, 0.45, 0.66, 0.78)
+                    let targets: [String: (Double, Double)] = [
+                        "diameter": (0.38, 0.31), "depth": (0.66, 0.62), "angle": (0.47, 0.56), "tip": (0.38, 0.78),
+                    ]
+                    for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
-                    DiagramBox(key: "diameter", entry: $entry, result: diameter, caption: "top diameter", group: Self.linked, keep: 1).spot(0.5, 0.18)
-                    DiagramBox(key: "depth", entry: $entry, result: depth, caption: "Z depth", group: Self.linked, keep: 1).spot(0.86, 0.59)
-                    DiagramBox(key: "angle", entry: $entry, result: nil, kind: .angle, caption: "tool angle").spot(0.5, 0.58)
-                    DiagramBox(key: "tip", entry: $entry, result: nil, caption: "tip").spot(0.5, 0.91)
+                    DiagramBox(key: "diameter", entry: $entry, result: diameter, caption: "top diameter", group: Self.linked, keep: 1).spot(Self.spots["diameter"]!)
+                    DiagramBox(key: "depth", entry: $entry, result: depth, caption: "Z depth", group: Self.linked, keep: 1).spot(Self.spots["depth"]!)
+                    DiagramBox(key: "angle", entry: $entry, result: nil, kind: .angle, caption: "tool angle").spot(Self.spots["angle"]!)
+                    DiagramBox(key: "tip", entry: $entry, result: nil, caption: "tip").spot(Self.spots["tip"]!)
                 }
             } footer: {
                 Text("Type the top diameter to get the Z depth, or the Z depth to get the diameter: the one you typed last drives the other. Tool angle: 82° for most inch flat-head screws, 90° for metric, 90° or 120° for spot drills. Tip is the flat on the tool: 0 for a sharp point.")
@@ -123,6 +232,10 @@ struct CountersinkCard: View {
 struct EdgeChamferCard: View {
     private static let linked = ["depth", "offset"]
     private static let start = DiagramEntry([("angle", 90), ("tip", 0)])
+    private static let spots: [String: (Double, Double)] = [
+        "diameter": (0.52, 0.06), "angle": (0.885, 0.38), "size": (0.123, 0.42),
+        "depth": (0.82, 0.68), "tip": (0.80, 0.90), "offset": (0.20, 0.90),
+    ]
     @State private var entry = EdgeChamferCard.start
 
     private var depth: Double? {
@@ -145,37 +258,42 @@ struct EdgeChamferCard: View {
         let result = chamfer
         Form {
             DrawingSection {
-                DrawingInput(height: 330) { pen in
-                    // The part: top face at y 0.62, wall at x 0.36, chamfer from (0.28, 0.62) to (0.36, 0.70).
-                    let part: [(Double, Double)] = [(0.0, 0.62), (0.28, 0.62), (0.36, 0.70), (0.36, 1.0), (0.0, 1.0)]
+                DrawingInput(height: 360) { pen in
+                    // The part: top face at y 0.60, wall at x 0.40, chamfer from (0.33, 0.60) to (0.40, 0.67).
+                    let part: [(Double, Double)] = [(0.0, 0.60), (0.33, 0.60), (0.40, 0.67), (0.40, 1.0), (0.0, 1.0)]
                     pen.fill(part, color: Theme.secondary.opacity(0.18))
                     pen.line(Array(part.prefix(4)))
-                    pen.line([(0.28, 0.62), (0.36, 0.62), (0.36, 0.70)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.33, 0.60), (0.40, 0.60), (0.40, 0.67)], width: 1, dashed: true, color: Theme.secondary)
                     // The tool: body, cone, and flat tip at Z below the top. The left side of the cone lies on the chamfer.
-                    let tool: [(Double, Double)] = [(0.14, 0.06), (0.80, 0.06), (0.80, 0.48), (0.50, 0.78), (0.44, 0.78), (0.14, 0.48)]
+                    let tool: [(Double, Double)] = [(0.29, 0.22), (0.75, 0.22), (0.75, 0.56), (0.55, 0.76), (0.49, 0.76), (0.29, 0.56)]
                     pen.fill(tool, color: Theme.blue.opacity(0.10))
                     pen.line(tool, color: Theme.blue, closed: true)
-                    pen.line([(0.14, 0.48), (0.80, 0.48)], width: 1, color: Theme.blue)
-                    pen.line([(0.47, 0.02), (0.47, 0.99)], width: 1, dashed: true, color: Theme.blue)
+                    pen.line([(0.29, 0.56), (0.75, 0.56)], width: 1, color: Theme.blue)
+                    pen.line([(0.52, 0.17), (0.52, 0.86)], width: 1, dashed: true, color: Theme.blue)
                     // Tool diameter.
-                    pen.dimension(0.14, 0.26, 0.80, 0.26)
-                    // Chamfer width on the top face, with a leader to its box.
-                    pen.dimension(0.28, 0.575, 0.36, 0.575)
-                    pen.line([(0.32, 0.575), (0.20, 0.70)], width: 1, color: Theme.secondary)
+                    pen.line([(0.29, 0.22), (0.29, 0.12)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.75, 0.22), (0.75, 0.12)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.29, 0.15, 0.75, 0.15)
+                    // Chamfer width on the top face.
+                    pen.dimension(0.33, 0.565, 0.40, 0.565)
                     // Z: top face to tip.
-                    pen.line([(0.36, 0.62), (0.96, 0.62)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.50, 0.78), (0.96, 0.78)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.93, 0.62, 0.93, 0.78)
-                    // Tip leader and X: wall to tool center.
-                    pen.line([(0.48, 0.78), (0.62, 0.84)], width: 1, color: Theme.secondary)
-                    pen.dimension(0.36, 0.95, 0.47, 0.95)
+                    pen.line([(0.40, 0.60), (0.98, 0.60)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.55, 0.76), (0.98, 0.76)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.95, 0.60, 0.95, 0.76)
+                    // X: part wall to tool center.
+                    pen.dimension(0.40, 0.83, 0.52, 0.83)
+                    let targets: [String: (Double, Double)] = [
+                        "diameter": (0.52, 0.15), "angle": (0.73, 0.58), "size": (0.365, 0.565),
+                        "depth": (0.95, 0.68), "tip": (0.53, 0.76), "offset": (0.46, 0.83),
+                    ]
+                    for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
-                    DiagramBox(key: "diameter", entry: $entry, result: nil, caption: "tool diameter").spot(0.47, 0.26)
-                    DiagramBox(key: "angle", entry: $entry, result: nil, kind: .angle, caption: "tool angle").spot(0.62, 0.60)
-                    DiagramBox(key: "tip", entry: $entry, result: nil, caption: "tip").spot(0.74, 0.86)
-                    DiagramBox(key: "size", entry: $entry, result: nil, caption: "chamfer").spot(0.13, 0.77)
-                    DiagramBox(key: "depth", entry: $entry, result: depth, caption: "Z depth", group: Self.linked, keep: 1).spot(0.86, 0.70)
-                    DiagramBox(key: "offset", entry: $entry, result: offset, caption: "X offset", group: Self.linked, keep: 1).spot(0.42, 0.93)
+                    DiagramBox(key: "diameter", entry: $entry, result: nil, caption: "tool diameter").spot(Self.spots["diameter"]!)
+                    DiagramBox(key: "angle", entry: $entry, result: nil, kind: .angle, caption: "tool angle").spot(Self.spots["angle"]!)
+                    DiagramBox(key: "tip", entry: $entry, result: nil, caption: "tip").spot(Self.spots["tip"]!)
+                    DiagramBox(key: "size", entry: $entry, result: nil, caption: "chamfer").spot(Self.spots["size"]!)
+                    DiagramBox(key: "depth", entry: $entry, result: depth, caption: "Z depth", group: Self.linked, keep: 1).spot(Self.spots["depth"]!)
+                    DiagramBox(key: "offset", entry: $entry, result: offset, caption: "X offset", group: Self.linked, keep: 1).spot(Self.spots["offset"]!)
                 }
                 if let result, result.tipCutsChamfer {
                     Label("Z is too shallow: the tool tip would cut into the chamfer and leave a step. Go at least \(MathFormat.length(result.minimumDepth)) deep.", systemImage: "exclamationmark.triangle")
@@ -204,6 +322,7 @@ struct EdgeChamferCard: View {
 struct SineBarCard: View {
     private static let linked = ["angle", "stack"]
     private static let start = DiagramEntry([("length", 5)])
+    private static let spots: [String: (Double, Double)] = ["length": (0.22, 0.22), "angle": (0.40, 0.91), "stack": (0.86, 0.91)]
     @State private var entry = SineBarCard.start
 
     private var angle: Double? {
@@ -221,13 +340,14 @@ struct SineBarCard: View {
     var body: some View {
         Form {
             DrawingSection {
-                DrawingInput(height: 270) { pen in
-                    let low = (0.18, 0.78), high = (0.80, 0.40)
-                    let roll = 0.07
+                DrawingInput(height: 300) { pen in
+                    let low = (0.16, 0.74), high = (0.70, 0.40)
+                    let roll = 0.06
                     // Surface plate and gauge block stack under the high roll.
-                    pen.line([(0.02, 0.85), (0.98, 0.85)], width: 3, color: Theme.secondary)
-                    pen.fill([(0.73, 0.85), (0.87, 0.85), (0.87, 0.47), (0.73, 0.47)], color: Theme.secondary.opacity(0.25))
-                    pen.line([(0.73, 0.85), (0.87, 0.85), (0.87, 0.47), (0.73, 0.47)], width: 1, closed: true)
+                    pen.line([(0.02, 0.80), (0.98, 0.80)], width: 3, color: Theme.secondary)
+                    let block: [(Double, Double)] = [(0.64, 0.80), (0.76, 0.80), (0.76, 0.46), (0.64, 0.46)]
+                    pen.fill(block, color: Theme.secondary.opacity(0.25))
+                    pen.line(block, width: 1, closed: true)
                     // The bar sits on top of both rolls.
                     let dx = high.0 - low.0, dy = high.1 - low.1
                     let start = (low.0 - dx * 0.14, low.1 - dy * 0.14), end = (high.0 + dx * 0.14, high.1 + dy * 0.14)
@@ -240,22 +360,28 @@ struct SineBarCard: View {
                     pen.line(bar, width: 1.5, closed: true)
                     pen.circle(low.0, low.1, radius: roll)
                     pen.circle(high.0, high.1, radius: roll)
-                    pen.circle(low.0, low.1, radius: 0.008, filled: true)
-                    pen.circle(high.0, high.1, radius: 0.008, filled: true)
-                    // L runs along the center line through both roll centers.
+                    // Length runs along the center line through both roll centers.
                     pen.line([(low.0 - dx * 0.1, low.1 - dy * 0.1), (high.0 + dx * 0.1, high.1 + dy * 0.1)], width: 1, dashed: true, color: Theme.secondary)
                     pen.dimension(low.0, low.1, high.0, high.1)
-                    // H: plate to the bottom of the high roll.
-                    pen.line([(0.87, 0.47), (0.97, 0.47)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.94, 0.47, 0.94, 0.85)
+                    // Stack: plate to the bottom of the high roll.
+                    pen.line([(0.76, 0.46), (0.83, 0.46)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.80, 0.46, 0.80, 0.80)
                     // Angle from the plate, at the low roll.
-                    pen.line([low, (0.62, 0.78)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([low, (0.50, 0.74)], width: 1, dashed: true, color: Theme.secondary)
                     let shown = degreesOf(-dy * Double(pen.size.height), dx * Double(pen.size.width))
                     pen.arc(low.0, low.1, radius: 0.24, from: 0, to: shown)
+                    let half = shown / 2 * .pi / 180
+                    let aspect = Double(pen.size.height) / max(Double(pen.size.width), 1)
+                    let targets: [String: (Double, Double)] = [
+                        "length": ((low.0 + high.0) / 2, (low.1 + high.1) / 2),
+                        "angle": (low.0 + 0.24 * aspect * cos(half), low.1 - 0.24 * sin(half)),
+                        "stack": (0.80, 0.63),
+                    ]
+                    for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
-                    DiagramBox(key: "length", entry: $entry, result: nil, caption: "length").spot(0.49, 0.56)
-                    DiagramBox(key: "stack", entry: $entry, result: stack, caption: "block stack", group: Self.linked, keep: 1).spot(0.86, 0.66)
-                    DiagramBox(key: "angle", entry: $entry, result: angle, kind: .angle, caption: "angle", group: Self.linked, keep: 1).spot(0.40, 0.76)
+                    DiagramBox(key: "length", entry: $entry, result: nil, caption: "length").spot(Self.spots["length"]!)
+                    DiagramBox(key: "stack", entry: $entry, result: stack, caption: "block stack", group: Self.linked, keep: 1).spot(Self.spots["stack"]!)
+                    DiagramBox(key: "angle", entry: $entry, result: angle, kind: .angle, caption: "angle", group: Self.linked, keep: 1).spot(Self.spots["angle"]!)
                 }
             } footer: {
                 Text("Length is the distance between the roll centers (often 5 in or 100 mm). Type the angle to get the block stack, or the stack to get the angle: the one you typed last drives the other.")
@@ -268,6 +394,9 @@ struct SineBarCard: View {
 // MARK: Taper
 
 struct TaperCard: View {
+    private static let spots: [String: (Double, Double)] = [
+        "large": (0.123, 0.12), "small": (0.877, 0.20), "length": (0.5, 0.93), "angle": (0.5, 0.08), "perFoot": (0.877, 0.85),
+    ]
     @State private var entry = DiagramEntry()
 
     private var taper: ShopGeometry.Taper? {
@@ -278,29 +407,36 @@ struct TaperCard: View {
         let t = taper
         Form {
             DrawingSection {
-                DrawingInput(height: 250) { pen in
-                    let shape: [(Double, Double)] = [(0.28, 0.15), (0.70, 0.32), (0.70, 0.68), (0.28, 0.85)]
+                DrawingInput(height: 300) { pen in
+                    let shape: [(Double, Double)] = [(0.30, 0.24), (0.70, 0.37), (0.70, 0.63), (0.30, 0.76)]
                     pen.fill(shape, color: Theme.secondary.opacity(0.15))
                     pen.line(shape, closed: true)
-                    pen.line([(0.20, 0.5), (0.80, 0.5)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.28, 0.15), (0.17, 0.15)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.28, 0.85), (0.17, 0.85)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.20, 0.15, 0.20, 0.85)
-                    pen.line([(0.70, 0.32), (0.81, 0.32)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.70, 0.68), (0.81, 0.68)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.78, 0.32, 0.78, 0.68)
-                    pen.line([(0.28, 0.85), (0.28, 0.97)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.70, 0.68), (0.70, 0.97)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.28, 0.94, 0.70, 0.94)
-                    pen.line([(0.28, 0.15), (0.62, 0.15)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.22, 0.5), (0.78, 0.5)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.30, 0.24), (0.19, 0.24)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.30, 0.76), (0.19, 0.76)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.22, 0.24, 0.22, 0.76)
+                    pen.line([(0.70, 0.37), (0.81, 0.37)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.70, 0.63), (0.81, 0.63)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.78, 0.37, 0.78, 0.63)
+                    pen.line([(0.30, 0.76), (0.30, 0.87)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.70, 0.63), (0.70, 0.87)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.30, 0.84, 0.70, 0.84)
+                    pen.line([(0.30, 0.24), (0.62, 0.24)], width: 1, dashed: true, color: Theme.secondary)
                     let w = Double(pen.size.width), h = Double(pen.size.height)
-                    pen.arc(0.28, 0.15, radius: 0.3, from: -degreesOf(0.17 * h, 0.42 * w), to: 0)
+                    let side = degreesOf(0.13 * h, 0.40 * w)
+                    pen.arc(0.30, 0.24, radius: 0.28, from: -side, to: 0)
+                    let half = -side / 2 * .pi / 180
+                    let targets: [String: (Double, Double)] = [
+                        "large": (0.22, 0.36), "small": (0.78, 0.45), "length": (0.5, 0.84),
+                        "angle": (0.30 + 0.28 * h / w * cos(half), 0.24 - 0.28 * sin(half)),
+                    ]
+                    for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
-                    DiagramBox(key: "large", entry: $entry, result: nil, caption: "large dia").spot(0.14, 0.5)
-                    DiagramBox(key: "small", entry: $entry, result: nil, caption: "small dia").spot(0.86, 0.5)
-                    DiagramBox(key: "length", entry: $entry, result: nil, caption: "length").spot(0.49, 0.92)
-                    DiagramBox(key: "angle", entry: $entry, result: t?.includedAngle, kind: .angle, caption: "included angle", readOnly: true).spot(0.49, 0.5)
-                    DiagramBox(key: "perFoot", entry: $entry, result: t?.perFoot, caption: "taper per foot", readOnly: true).spot(0.49, 0.08)
+                    DiagramBox(key: "large", entry: $entry, result: nil, caption: "large dia").spot(Self.spots["large"]!)
+                    DiagramBox(key: "small", entry: $entry, result: nil, caption: "small dia").spot(Self.spots["small"]!)
+                    DiagramBox(key: "length", entry: $entry, result: nil, caption: "length").spot(Self.spots["length"]!)
+                    DiagramBox(key: "angle", entry: $entry, result: t?.includedAngle, kind: .angle, caption: "included angle", readOnly: true).spot(Self.spots["angle"]!)
+                    DiagramBox(key: "perFoot", entry: $entry, result: t?.perFoot, caption: "taper per foot", readOnly: true).spot(Self.spots["perFoot"]!)
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -320,6 +456,10 @@ struct TaperCard: View {
 struct ThreadWireCard: View {
     private static let pitchKeys = ["pitch", "tpi"]
     private static let sizeKeys = ["major", "pitchDia", "overWires"]
+    private static let spots: [String: (Double, Double)] = [
+        "overWires": (0.89, 0.50), "major": (0.123, 0.08), "pitchDia": (0.20, 0.93),
+        "pitch": (0.5, 0.475), "tpi": (0.5, 0.595), "wire": (0.89, 0.78),
+    ]
     @State private var entry = DiagramEntry()
 
     private var pitch: Double? {
@@ -361,51 +501,57 @@ struct ThreadWireCard: View {
     var body: some View {
         Form {
             DrawingSection {
-                DrawingInput(height: 350) { pen in
+                DrawingInput(height: 380) { pen in
                     // Micrometer spindle and anvil.
-                    pen.fill([(0.30, 0.02), (0.70, 0.02), (0.70, 0.13), (0.30, 0.13)], color: Theme.secondary.opacity(0.35))
-                    pen.fill([(0.30, 0.87), (0.70, 0.87), (0.70, 0.98), (0.30, 0.98)], color: Theme.secondary.opacity(0.35))
+                    pen.fill([(0.32, 0.02), (0.68, 0.02), (0.68, 0.13), (0.32, 0.13)], color: Theme.secondary.opacity(0.35))
+                    pen.fill([(0.32, 0.87), (0.68, 0.87), (0.68, 0.98), (0.32, 0.98)], color: Theme.secondary.opacity(0.35))
                     pen.caption("spindle", 0.5, 0.075)
                     pen.caption("anvil", 0.5, 0.925)
                     // The thread, side on: crests and roots top and bottom, half a pitch apart.
                     var top: [(Double, Double)] = []
                     var bottom: [(Double, Double)] = []
-                    for i in 0...8 {
-                        let x = 0.02 + Double(i) * 0.12
+                    for i in 0...4 {
+                        let x = 0.28 + Double(i) * 0.11
                         top.append((x, i % 2 == 0 ? 0.22 : 0.34))
                         bottom.append((x, i % 2 == 0 ? 0.66 : 0.78))
                     }
                     pen.fill(top + bottom.reversed(), color: Theme.secondary.opacity(0.15))
                     pen.line(top)
                     pen.line(bottom)
-                    pen.line([(0.02, 0.28), (0.98, 0.28)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.02, 0.72), (0.98, 0.72)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.28, 0.28), (0.72, 0.28)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.28, 0.72), (0.72, 0.72)], width: 1, dashed: true, color: Theme.secondary)
                     // Three wires: two in the top grooves one pitch apart, one in the bottom groove between them.
-                    let r = 0.085
-                    for (x, y) in [(0.38, 0.13 + r), (0.62, 0.13 + r), (0.50, 0.87 - r)] {
+                    let r = 0.07
+                    for (x, y) in [(0.39, 0.13 + r), (0.61, 0.13 + r), (0.50, 0.87 - r)] {
                         pen.circle(x, y, radius: r, color: Theme.blue.opacity(0.25), filled: true)
                         pen.circle(x, y, radius: r, width: 1.5, color: Theme.blue)
                     }
                     // Over wires: spindle face to anvil face.
-                    pen.line([(0.70, 0.13), (0.96, 0.13)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.70, 0.87), (0.96, 0.87)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.93, 0.13, 0.93, 0.87)
+                    pen.line([(0.68, 0.13), (0.755, 0.13)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.68, 0.87), (0.755, 0.87)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.75, 0.13, 0.75, 0.87)
                     // Major diameter crest to crest, and pitch diameter on the dashed pitch lines.
-                    pen.dimension(0.035, 0.22, 0.035, 0.78)
-                    pen.dimension(0.10, 0.28, 0.10, 0.72)
+                    pen.line([(0.28, 0.22), (0.17, 0.22)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.28, 0.78), (0.17, 0.78)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.20, 0.22, 0.20, 0.78)
+                    pen.line([(0.28, 0.28), (0.09, 0.28)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.28, 0.72), (0.09, 0.72)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.12, 0.28, 0.12, 0.72)
                     // Pitch between the two top wires.
-                    pen.line([(0.38, 0.13 + r), (0.38, 0.40)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.62, 0.13 + r), (0.62, 0.40)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.38, 0.38, 0.62, 0.38)
-                    // Wire leader.
-                    pen.line([(0.56, 0.74), (0.70, 0.65)], width: 1, color: Theme.secondary)
+                    pen.line([(0.39, 0.13 + r), (0.39, 0.39)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.61, 0.13 + r), (0.61, 0.39)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.39, 0.37, 0.61, 0.37)
+                    let targets: [String: (Double, Double)] = [
+                        "overWires": (0.75, 0.50), "major": (0.20, 0.40), "pitchDia": (0.12, 0.60), "pitch": (0.5, 0.37), "wire": (0.55, 0.80),
+                    ]
+                    for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
-                    DiagramBox(key: "overWires", entry: $entry, result: overWires, caption: "over wires", group: Self.sizeKeys, keep: 1).spot(0.86, 0.30)
-                    DiagramBox(key: "major", entry: $entry, result: major, caption: "major dia", group: Self.sizeKeys, keep: 1).spot(0.14, 0.30)
-                    DiagramBox(key: "pitchDia", entry: $entry, result: pitchDiameter, caption: "pitch dia", group: Self.sizeKeys, keep: 1).spot(0.14, 0.66)
-                    DiagramBox(key: "pitch", entry: $entry, result: pitch, caption: "pitch", group: Self.pitchKeys, keep: 1).spot(0.5, 0.47)
-                    DiagramBox(key: "tpi", entry: $entry, result: tpi, kind: .number, caption: "TPI", group: Self.pitchKeys, keep: 1).spot(0.5, 0.585)
-                    DiagramBox(key: "wire", entry: $entry, result: wire, caption: "wire").spot(0.79, 0.62)
+                    DiagramBox(key: "overWires", entry: $entry, result: overWires, caption: "over wires", group: Self.sizeKeys, keep: 1).spot(Self.spots["overWires"]!)
+                    DiagramBox(key: "major", entry: $entry, result: major, caption: "major dia", group: Self.sizeKeys, keep: 1).spot(Self.spots["major"]!)
+                    DiagramBox(key: "pitchDia", entry: $entry, result: pitchDiameter, caption: "pitch dia", group: Self.sizeKeys, keep: 1).spot(Self.spots["pitchDia"]!)
+                    DiagramBox(key: "pitch", entry: $entry, result: pitch, caption: "pitch", group: Self.pitchKeys, keep: 1).spot(Self.spots["pitch"]!)
+                    DiagramBox(key: "tpi", entry: $entry, result: tpi, kind: .number, caption: "TPI", group: Self.pitchKeys, keep: 1).spot(Self.spots["tpi"]!)
+                    DiagramBox(key: "wire", entry: $entry, result: wire, caption: "wire").spot(Self.spots["wire"]!)
                 }
             } footer: {
                 Text("60° threads (UN and metric): pitch dia = over wires − 3 × wire + 0.866025 × pitch. Type the pitch or TPI, then the major diameter, pitch diameter or the reading over the wires: the one you typed last drives the other two. Major and pitch diameter are basic sizes. Leave wire empty to use the best wire size.")
@@ -419,6 +565,13 @@ struct ThreadWireCard: View {
 
 struct ArcCard: View {
     private static let arcKeys = ["radius", "angle", "chord", "height", "length"]
+    private static let arcSpots: [String: (Double, Double)] = [
+        "length": (0.17, 0.12), "height": (0.83, 0.12), "chord": (0.123, 0.82), "radius": (0.877, 0.82), "angle": (0.5, 0.75),
+    ]
+    private static let pointSpots: [String: (Double, Double)] = [
+        "x1": (0.123, 0.07), "y1": (0.123, 0.20), "x2": (0.877, 0.07), "y2": (0.877, 0.20), "x3": (0.25, 0.94), "y3": (0.75, 0.94),
+        "cx": (0.5, 0.29), "cy": (0.5, 0.42), "diameter": (0.5, 0.64),
+    ]
     @State private var arcEntry = DiagramEntry()
     @State private var points = DiagramEntry()
 
@@ -437,8 +590,8 @@ struct ArcCard: View {
         DiagramBox(key: key, entry: $arcEntry, result: value, kind: kind, caption: caption, group: Self.arcKeys, keep: 2)
     }
 
-    private func pointBox(_ key: String) -> DiagramBox {
-        DiagramBox(key: key, entry: $points, result: nil, caption: key.uppercased())
+    private func pointBox(_ key: String) -> some View {
+        DiagramBox(key: key, entry: $points, result: nil, caption: key.uppercased()).spot(Self.pointSpots[key]!)
     }
 
     var body: some View {
@@ -446,25 +599,32 @@ struct ArcCard: View {
         let c = circle
         Form {
             DrawingSection {
-                DrawingInput(height: 300) { pen in
+                DrawingInput(height: 320) { pen in
                     let sx = Double(pen.size.height) / max(Double(pen.size.width), 1)
-                    let cx = 0.5, cy = 0.92, r = 0.55
-                    let a1 = 35.0 * .pi / 180, a2 = 145.0 * .pi / 180
-                    let p1 = (cx + r * cos(a1) * sx, cy - r * sin(a1))
-                    let p2 = (cx + r * cos(a2) * sx, cy - r * sin(a2))
-                    pen.arc(cx, cy, radius: r, from: 35, to: 145, width: 2.5, color: Theme.label)
+                    let cx = 0.5, cy = 0.95, r = 0.52
+                    func at(_ degrees: Double) -> (Double, Double) {
+                        let t = degrees * .pi / 180
+                        return (cx + r * cos(t) * sx, cy - r * sin(t))
+                    }
+                    let p1 = at(40), p2 = at(140)
+                    pen.arc(cx, cy, radius: r, from: 40, to: 140, width: 2.5, color: Theme.label)
                     pen.line([p1, p2], width: 1.5, color: Theme.blue)
                     pen.line([(cx, cy), p1], width: 1, dashed: true, color: Theme.secondary)
                     pen.line([(cx, cy), p2], width: 1, dashed: true, color: Theme.secondary)
                     pen.circle(cx, cy, radius: 0.01, filled: true)
                     pen.dimension(cx, p1.1, cx, cy - r)
-                    pen.arc(cx, cy, radius: 0.14, from: 35, to: 145)
+                    pen.arc(cx, cy, radius: 0.12, from: 40, to: 140)
+                    let targets: [String: (Double, Double)] = [
+                        "length": at(118), "height": (cx, 0.52), "chord": (0.30, p1.1),
+                        "radius": ((cx + p1.0) / 2, (cy + p1.1) / 2), "angle": (cx, cy - 0.12),
+                    ]
+                    for (key, target) in targets { pen.leader(from: Self.arcSpots[key]!, to: target) }
                 } boxes: {
-                    arcBox("length", a?.arcLength, caption: "arc length").spot(0.5, 0.24)
-                    arcBox("height", a?.sagitta, caption: "height").spot(0.5, 0.49)
-                    arcBox("chord", a?.chord, caption: "chord").spot(0.26, 0.60)
-                    arcBox("angle", a?.angle, kind: .angle, caption: "angle").spot(0.5, 0.73)
-                    arcBox("radius", a?.radius, caption: "radius").spot(0.21, 0.84)
+                    arcBox("length", a?.arcLength, caption: "arc length").spot(Self.arcSpots["length"]!)
+                    arcBox("height", a?.sagitta, caption: "height").spot(Self.arcSpots["height"]!)
+                    arcBox("chord", a?.chord, caption: "chord").spot(Self.arcSpots["chord"]!)
+                    arcBox("angle", a?.angle, kind: .angle, caption: "angle").spot(Self.arcSpots["angle"]!)
+                    arcBox("radius", a?.radius, caption: "radius").spot(Self.arcSpots["radius"]!)
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
@@ -475,27 +635,32 @@ struct ArcCard: View {
                 }
             }
             DrawingSection("Circle through 3 points") {
-                DrawingInput(height: 330) { pen in
+                DrawingInput(height: 340) { pen in
                     let sx = Double(pen.size.height) / max(Double(pen.size.width), 1)
-                    let r = 0.34
-                    pen.circle(0.5, 0.5, radius: r, dashed: true)
+                    let r = 0.32
+                    pen.circle(0.5, 0.5, radius: r)
                     pen.circle(0.5, 0.5, radius: 0.012, color: Theme.blue, filled: true)
+                    var marks: [(Double, Double)] = []
                     for degrees in [150.0, 30.0, 270.0] {
                         let t = degrees * .pi / 180
                         let p = (0.5 + r * cos(t) * sx, 0.5 - r * sin(t))
-                        pen.line([(0.5, 0.5), p], width: 1, dashed: true, color: Theme.secondary)
-                        pen.circle(p.0, p.1, radius: 0.022, color: Theme.blue, filled: true)
+                        marks.append(p)
+                        pen.circle(p.0, p.1, radius: 0.018, color: Theme.blue, filled: true)
                     }
+                    pen.leader(from: Self.pointSpots["y1"]!, to: marks[0])
+                    pen.leader(from: Self.pointSpots["y2"]!, to: marks[1])
+                    pen.leader(from: Self.pointSpots["x3"]!, to: marks[2])
+                    pen.leader(from: Self.pointSpots["y3"]!, to: marks[2])
                 } boxes: {
-                    pointBox("x1").spot(0.13, 0.08)
-                    pointBox("y1").spot(0.13, 0.23)
-                    pointBox("x2").spot(0.87, 0.08)
-                    pointBox("y2").spot(0.87, 0.23)
-                    pointBox("x3").spot(0.24, 0.93)
-                    pointBox("y3").spot(0.76, 0.93)
-                    DiagramBox(key: "cx", entry: $points, result: c?.centerX, caption: "center X", readOnly: true).spot(0.5, 0.37)
-                    DiagramBox(key: "cy", entry: $points, result: c?.centerY, caption: "center Y", readOnly: true).spot(0.5, 0.525)
-                    DiagramBox(key: "diameter", entry: $points, result: c?.diameter, caption: "diameter", readOnly: true).spot(0.5, 0.68)
+                    pointBox("x1")
+                    pointBox("y1")
+                    pointBox("x2")
+                    pointBox("y2")
+                    pointBox("x3")
+                    pointBox("y3")
+                    DiagramBox(key: "cx", entry: $points, result: c?.centerX, caption: "center X", readOnly: true).spot(Self.pointSpots["cx"]!)
+                    DiagramBox(key: "cy", entry: $points, result: c?.centerY, caption: "center Y", readOnly: true).spot(Self.pointSpots["cy"]!)
+                    DiagramBox(key: "diameter", entry: $points, result: c?.diameter, caption: "diameter", readOnly: true).spot(Self.pointSpots["diameter"]!)
                 }
             } footer: {
                 Text(c == nil && Self.pointKeys.allSatisfy(points.has) ? "These three points are in a line." : "Type X and Y for three points on the circle to get its center and diameter.")

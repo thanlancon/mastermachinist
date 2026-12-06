@@ -247,6 +247,14 @@ struct DiagramPen {
         context.draw(Text(text).font(.headline.weight(.bold)).foregroundColor(color), at: point(x, y))
     }
 
+    /// A thin line from a value box (drawn from the box's spot, so the box hides its start) to what the value measures,
+    /// with a dot on the target.
+    func leader(from box: (Double, Double), to target: (Double, Double)) {
+        line([box, target], width: 1, color: Theme.secondary)
+        let p = point(target.0, target.1)
+        context.fill(Path(ellipseIn: CGRect(x: p.x - 2.5, y: p.y - 2.5, width: 5, height: 5)), with: .color(Theme.secondary))
+    }
+
     /// A small word on the drawing, such as "spindle".
     func caption(_ text: String, _ x: Double, _ y: Double, color: Color = Theme.secondary) {
         context.draw(Text(text).font(.caption2).foregroundColor(color), at: point(x, y))
@@ -290,75 +298,6 @@ struct DiagramPen {
         let nx = -dy / length * 0.03, ny = dx / length * 0.03
         line([(x1 - nx, y1 - ny), (x1 + nx, y1 + ny)], width: 1, color: Theme.blue)
         line([(x2 - nx, y2 - ny), (x2 + nx, y2 + ny)], width: 1, color: Theme.blue)
-    }
-}
-
-// MARK: Bolt circle
-
-struct BoltCircleCard: View {
-    @State private var diameter = 0.0
-    @State private var count = 6.0
-    @State private var start = 0.0
-    @State private var centerX = 0.0
-    @State private var centerY = 0.0
-
-    private var holes: [ShopGeometry.BoltHole] {
-        ShopGeometry.boltCircle(diameter: diameter, count: Int(count.rounded()), startAngle: start, centerX: centerX, centerY: centerY)
-    }
-
-    var body: some View {
-        Form {
-            Section {
-                MathDiagram { pen in
-                    let shown = max(1, min(24, Int(count.rounded())))
-                    let r = 0.36
-                    // Keep the circle round: x spacing is scaled by height / width.
-                    let sx = pen.size.height / max(pen.size.width, 1)
-                    pen.line([(0.5 - 0.48 * sx * 1.3, 0.5), (0.5 + 0.48 * sx * 1.3, 0.5)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.5, 0.04), (0.5, 0.96)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.circle(0.5, 0.5, radius: r, dashed: true)
-                    for index in 0..<shown {
-                        let t = (start + 360 * Double(index) / Double(shown)) * .pi / 180
-                        pen.circle(0.5 + r * cos(t) * sx, 0.5 - r * sin(t), radius: 0.045, color: index == 0 ? Theme.blue : Theme.label, filled: true)
-                    }
-                    let t0 = start * .pi / 180
-                    pen.line([(0.5, 0.5), (0.5 + r * cos(t0) * sx, 0.5 - r * sin(t0))], width: 1, color: Theme.blue)
-                    pen.arc(0.5, 0.5, radius: 0.12, from: 0, to: max(start, 0.1))
-                    pen.label("S", 0.5 + 0.2 * sx, 0.42)
-                    pen.label("D", 0.5 - r * 0.72 * sx, 0.5 - r * 0.72 - 0.08)
-                    pen.label("1", 0.5 + (r + 0.11) * cos(t0) * sx, 0.5 - (r + 0.11) * sin(t0))
-                    pen.label("X,Y", 0.5 + 0.09 * sx * 2.2, 0.58, color: Theme.secondary)
-                }
-            } footer: {
-                Text("0° points right (+X) and angles go counterclockwise. Hole 1 is at the start angle S.")
-            }
-            Section("Inputs") {
-                LetterField(letter: "D", title: "Bolt circle diameter", value: $diameter)
-                LetterField(letter: "N", title: "Number of holes", value: $count, digits: 0)
-                LetterField(letter: "S", title: "Start angle", unit: "°", value: $start)
-                LetterField(letter: "X", title: "Center X", value: $centerX)
-                LetterField(letter: "Y", title: "Center Y", value: $centerY)
-            }
-            Section("Holes") {
-                if holes.isEmpty {
-                    Text("Enter the diameter and number of holes.").foregroundStyle(Theme.secondary)
-                } else {
-                    if let spacing = ShopGeometry.boltSpacing(diameter: diameter, count: holes.count) {
-                        LabeledContent("Hole to hole", value: MathFormat.length(spacing))
-                    }
-                    ForEach(holes, id: \.number) { hole in
-                        HStack {
-                            Text("\(hole.number)").font(.body.weight(.semibold)).frame(width: 28, alignment: .leading)
-                            Text(MathFormat.angle(hole.angle)).foregroundStyle(Theme.secondary)
-                            Spacer()
-                            Text("X \(MathFormat.length(hole.x))   Y \(MathFormat.length(hole.y))").monospacedDigit()
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("hole-\(hole.number)")
-                    }
-                }
-            }
-        }
     }
 }
 
