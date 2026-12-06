@@ -74,10 +74,9 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var chipInches: Double
     public var notes: String
     public var sortIndex: Int
-    /// A tap's drill for this material only, chosen from the drill list. Nil uses the tool's cut drill.
-    /// Optional so backups written before 1.3 still read.
-    public var drillInches: Double?
-    public var drillName: String?
+    /// Tap only: a tap drill for this material. Nil uses the tool's tap drill.
+    public var tapDrillInches: Double?
+    public var tapDrillName: String
 
     public init(
         id: UUID,
@@ -87,8 +86,8 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         chipInches: Double = 0,
         notes: String = "",
         sortIndex: Int = 0,
-        drillInches: Double? = nil,
-        drillName: String? = nil
+        tapDrillInches: Double? = nil,
+        tapDrillName: String = ""
     ) {
         self.id = id
         self.name = name
@@ -97,11 +96,42 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         self.chipInches = chipInches
         self.notes = notes
         self.sortIndex = sortIndex
-        self.drillInches = drillInches
-        self.drillName = drillName
+        self.tapDrillInches = tapDrillInches
+        self.tapDrillName = tapDrillName
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, group, surfaceFeetPerMinute, chipInches, notes, sortIndex, tapDrillInches, tapDrillName
+    }
+
+    /// Names used by backups from 1.0 to 1.4.
+    private enum LegacyKeys: String, CodingKey {
+        case drillInches, drillName
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decodeIfPresent(String.self, forKey: .name) ?? ""
+        group = try values.decodeIfPresent(String.self, forKey: .group) ?? ""
+        surfaceFeetPerMinute = try values.decodeIfPresent(Double.self, forKey: .surfaceFeetPerMinute) ?? 0
+        chipInches = try values.decodeIfPresent(Double.self, forKey: .chipInches) ?? 0
+        notes = try values.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        sortIndex = try values.decodeIfPresent(Int.self, forKey: .sortIndex) ?? 0
+        if let drill = try values.decodeIfPresent(Double.self, forKey: .tapDrillInches) {
+            tapDrillInches = drill
+            tapDrillName = try values.decodeIfPresent(String.self, forKey: .tapDrillName) ?? ""
+        } else {
+            let drill = try legacy.decodeIfPresent(Double.self, forKey: .drillInches)
+            let drillName = try legacy.decodeIfPresent(String.self, forKey: .drillName) ?? ""
+            tapDrillInches = drill
+            tapDrillName = drill == nil ? "" : drillName
+        }
     }
 }
 
+/// A tool in the Library. Every value is the tool's own copy: nothing links back to a chart.
 public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var id: UUID
     public var kind: ToolKind
@@ -118,16 +148,15 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var widthOfCutInches: Double
     public var pointAngleDegrees: Double
     public var peckInches: Double
-    public var threadDesignation: String
-    public var threadsPerInch: Double
-    public var pitchInches: Double
+    /// Tap only: the size without the type, such as "1/4-20" or "M8 × 1.25".
+    public var threadSize: String
+    /// Tap only: UNC, UNF, metric coarse, or metric fine. Nil is any other thread.
+    public var threadSeries: ThreadSeries?
     public var majorDiameterInches: Double
-    public var includesCut: Bool
-    public var includesForm: Bool
-    public var cutDrillInches: Double?
-    public var cutDrillName: String
-    public var formDrillInches: Double?
-    public var formDrillName: String
+    public var pitchInches: Double
+    /// Tap only: the tap drill. Nil means no drill is set.
+    public var tapDrillInches: Double?
+    public var tapDrillName: String
     public var createdAt: String
     public var updatedAt: String
     public var materials: [MaterialSnapshot]
@@ -148,16 +177,12 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         widthOfCutInches: Double = 0,
         pointAngleDegrees: Double = 118,
         peckInches: Double = 0,
-        threadDesignation: String = "",
-        threadsPerInch: Double = 0,
-        pitchInches: Double = 0,
+        threadSize: String = "",
+        threadSeries: ThreadSeries? = nil,
         majorDiameterInches: Double = 0,
-        includesCut: Bool = false,
-        includesForm: Bool = false,
-        cutDrillInches: Double? = nil,
-        cutDrillName: String = "",
-        formDrillInches: Double? = nil,
-        formDrillName: String = "",
+        pitchInches: Double = 0,
+        tapDrillInches: Double? = nil,
+        tapDrillName: String = "",
         createdAt: String = "",
         updatedAt: String = "",
         materials: [MaterialSnapshot] = []
@@ -177,16 +202,12 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         self.widthOfCutInches = widthOfCutInches
         self.pointAngleDegrees = pointAngleDegrees
         self.peckInches = peckInches
-        self.threadDesignation = threadDesignation
-        self.threadsPerInch = threadsPerInch
-        self.pitchInches = pitchInches
+        self.threadSize = threadSize
+        self.threadSeries = threadSeries
         self.majorDiameterInches = majorDiameterInches
-        self.includesCut = includesCut
-        self.includesForm = includesForm
-        self.cutDrillInches = cutDrillInches
-        self.cutDrillName = cutDrillName
-        self.formDrillInches = formDrillInches
-        self.formDrillName = formDrillName
+        self.pitchInches = pitchInches
+        self.tapDrillInches = tapDrillInches
+        self.tapDrillName = tapDrillName
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.materials = materials
@@ -195,11 +216,89 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var cuttingDiameterInches: Double {
         kind == .tap ? majorDiameterInches : diameterInches
     }
+
+    /// Worked out from the pitch. Not stored.
+    public var threadsPerInch: Double {
+        pitchInches > 0 ? 1 / pitchInches : 0
+    }
+
+    /// "1/4-20 UNC" or "M8 × 1.25".
+    public var threadName: String {
+        ThreadName.display(size: threadSize, series: threadSeries)
+    }
+
+    /// The thread percent the tap drill gives.
+    public var tapDrillPercent: Double? {
+        guard let drill = tapDrillInches else { return nil }
+        return ShopMath.percentOfThread(major: majorDiameterInches, pitch: pitchInches, drill: drill)
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, name, toolNumber, maker, notes, isFavorite, unitOverride
+        case diameterInches, fluteCount, coating, depthOfCutInches, widthOfCutInches, pointAngleDegrees, peckInches
+        case threadSize, threadSeries, majorDiameterInches, pitchInches, tapDrillInches, tapDrillName
+        case createdAt, updatedAt, materials
+    }
+
+    /// Names used by backups from 1.0 to 1.4. Form tap fields in old backups are ignored.
+    private enum LegacyKeys: String, CodingKey {
+        case threadDesignation, threadsPerInch, cutDrillInches, cutDrillName
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        kind = try values.decode(ToolKind.self, forKey: .kind)
+        name = try values.decodeIfPresent(String.self, forKey: .name) ?? ""
+        toolNumber = try values.decodeIfPresent(String.self, forKey: .toolNumber) ?? ""
+        maker = try values.decodeIfPresent(String.self, forKey: .maker) ?? ""
+        notes = try values.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        isFavorite = try values.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
+        unitOverride = try values.decodeIfPresent(UnitSystem.self, forKey: .unitOverride)
+        diameterInches = try values.decodeIfPresent(Double.self, forKey: .diameterInches) ?? 0
+        fluteCount = try values.decodeIfPresent(Int.self, forKey: .fluteCount) ?? 0
+        coating = try values.decodeIfPresent(String.self, forKey: .coating) ?? ""
+        depthOfCutInches = try values.decodeIfPresent(Double.self, forKey: .depthOfCutInches) ?? 0
+        widthOfCutInches = try values.decodeIfPresent(Double.self, forKey: .widthOfCutInches) ?? 0
+        pointAngleDegrees = try values.decodeIfPresent(Double.self, forKey: .pointAngleDegrees) ?? 118
+        peckInches = try values.decodeIfPresent(Double.self, forKey: .peckInches) ?? 0
+        if let size = try values.decodeIfPresent(String.self, forKey: .threadSize) {
+            threadSize = size
+            threadSeries = try values.decodeIfPresent(ThreadSeries.self, forKey: .threadSeries)
+        } else {
+            let designation = try legacy.decodeIfPresent(String.self, forKey: .threadDesignation) ?? ""
+            let split = ThreadName.split(designation)
+            threadSize = split.size
+            threadSeries = split.series
+        }
+        majorDiameterInches = try values.decodeIfPresent(Double.self, forKey: .majorDiameterInches) ?? 0
+        if let pitch = try values.decodeIfPresent(Double.self, forKey: .pitchInches) {
+            pitchInches = pitch
+        } else {
+            let tpi = try legacy.decodeIfPresent(Double.self, forKey: .threadsPerInch) ?? 0
+            pitchInches = tpi > 0 ? 1 / tpi : 0
+        }
+        if let drill = try values.decodeIfPresent(Double.self, forKey: .tapDrillInches) {
+            tapDrillInches = drill
+            tapDrillName = try values.decodeIfPresent(String.self, forKey: .tapDrillName) ?? ""
+        } else {
+            let drill = try legacy.decodeIfPresent(Double.self, forKey: .cutDrillInches)
+            let drillName = try legacy.decodeIfPresent(String.self, forKey: .cutDrillName) ?? ""
+            tapDrillInches = drill
+            tapDrillName = drill == nil ? "" : drillName
+        }
+        createdAt = try values.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+        updatedAt = try values.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
+        materials = try values.decodeIfPresent([MaterialSnapshot].self, forKey: .materials) ?? []
+    }
 }
 
 public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public static let formatID = "mastermachinist.library"
-    public static let formatVersion = 1
+    /// 2 (1.5): tap drill and thread type, no form taps, no chart edits. Version 1 files still read.
+    public static let formatVersion = 2
+    public static let readableVersions = 1...formatVersion
 
     public var format: String
     public var version: Int
@@ -207,7 +306,6 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var defaultUnit: UnitSystem
     public var customMaterials: [CustomMaterialSnapshot]
     public var tools: [ToolSnapshot]
-    public var chart: ChartSnapshot
 
     public init(
         format: String = LibrarySnapshot.formatID,
@@ -215,8 +313,7 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         exportedAt: String? = nil,
         defaultUnit: UnitSystem = .inch,
         customMaterials: [CustomMaterialSnapshot] = [],
-        tools: [ToolSnapshot] = [],
-        chart: ChartSnapshot = .empty
+        tools: [ToolSnapshot] = []
     ) {
         self.format = format
         self.version = version
@@ -224,7 +321,6 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.defaultUnit = defaultUnit
         self.customMaterials = customMaterials
         self.tools = tools
-        self.chart = chart
     }
 
     public static let empty = LibrarySnapshot()
@@ -253,7 +349,6 @@ public enum LibraryMerge {
             merged.version = LibrarySnapshot.formatVersion
             merged.customMaterials = mergeMaterials(existing.customMaterials, incoming.customMaterials)
             merged.tools = mergeTools(existing.tools, incoming.tools)
-            merged.chart = mergeChart(existing.chart, incoming.chart)
             return merged
         }
     }
@@ -286,57 +381,98 @@ public enum LibraryMerge {
         }
         return result
     }
+}
 
-    static func mergeChart(_ existing: ChartSnapshot, _ incoming: ChartSnapshot) -> ChartSnapshot {
-        var hidden = existing.hiddenIDs
-        for id in incoming.hiddenIDs where !hidden.contains(id) {
-            hidden.append(id)
+/// Library sort orders.
+public enum LibrarySort: String, CaseIterable, Sendable, Identifiable {
+    case name
+    case size
+    case newest
+    case recentlyEdited
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .name: return "Name"
+        case .size: return "Size"
+        case .newest: return "Newest"
+        case .recentlyEdited: return "Recently edited"
         }
-        var overrides = existing.overrides
-        for override in incoming.overrides where !overrides.contains(where: { $0.id == override.id }) {
-            overrides.append(override)
-        }
-        var custom = existing.customRows
-        for row in incoming.customRows where !custom.contains(where: { $0.id == row.id }) {
-            custom.append(row)
-        }
-        return ChartSnapshot(hiddenIDs: hidden, overrides: overrides, customRows: custom)
     }
 }
 
 public enum LibraryText {
-    public static func subtitle(for tool: ToolSnapshot) -> String {
+    /// The second line of a Library row: size or thread, tap drill, and material count.
+    public static func subtitle(for tool: ToolSnapshot, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
         let count = tool.materials.count
-        let materials = count == 1 ? "1 material" : "\(count) materials"
+        var parts: [String] = []
+        func size(_ inches: Double) -> String {
+            ShopFormat.length(inches, unit: unit, locale: locale) + " " + unit.lengthUnit
+        }
         switch tool.kind {
         case .endMill:
-            return "End mill · \(materials)"
+            if tool.diameterInches > 0 { parts.append(size(tool.diameterInches)) }
+            if tool.fluteCount > 0 { parts.append(tool.fluteCount == 1 ? "1 flute" : "\(tool.fluteCount) flutes") }
         case .drill:
-            return "Drill · \(materials)"
+            if tool.diameterInches > 0 { parts.append(size(tool.diameterInches)) }
         case .tap:
-            let style: String
-            if tool.includesCut && tool.includesForm {
-                style = "Cut & form"
-            } else if tool.includesForm {
-                style = "Form"
+            let thread = tool.threadName
+            if !thread.isEmpty, thread != tool.name { parts.append(thread) }
+            if let drill = tool.tapDrillInches, drill > 0 {
+                let name = tool.tapDrillName.trimmingCharacters(in: .whitespaces)
+                parts.append("Drill " + (name.isEmpty ? size(drill) : name))
             } else {
-                style = "Cut"
+                parts.append("No tap drill")
             }
-            return "\(style) · \(materials)"
         }
+        parts.append(count == 1 ? "1 material" : "\(count) materials")
+        return parts.joined(separator: " · ")
+    }
+
+    /// True when `lhs` comes before `rhs` in the given order. Ties fall back to the name.
+    public static func inOrder(_ lhs: ToolSnapshot, _ rhs: ToolSnapshot, by sort: LibrarySort) -> Bool {
+        func byName() -> Bool {
+            let result = lhs.name.localizedStandardCompare(rhs.name)
+            if result != .orderedSame { return result == .orderedAscending }
+            return lhs.id.uuidString < rhs.id.uuidString
+        }
+        switch sort {
+        case .name:
+            return byName()
+        case .size:
+            if abs(lhs.cuttingDiameterInches - rhs.cuttingDiameterInches) > 1e-9 {
+                return lhs.cuttingDiameterInches < rhs.cuttingDiameterInches
+            }
+            if abs(lhs.pitchInches - rhs.pitchInches) > 1e-9 {
+                return lhs.pitchInches > rhs.pitchInches
+            }
+            return byName()
+        case .newest:
+            if lhs.createdAt != rhs.createdAt { return lhs.createdAt > rhs.createdAt }
+            return byName()
+        case .recentlyEdited:
+            if lhs.updatedAt != rhs.updatedAt { return lhs.updatedAt > rhs.updatedAt }
+            return byName()
+        }
+    }
+
+    public static func sorted(_ tools: [ToolSnapshot], by sort: LibrarySort) -> [ToolSnapshot] {
+        tools.sorted { inOrder($0, $1, by: sort) }
     }
 
     public static func matches(_ tool: ToolSnapshot, query: String) -> Bool {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty { return true }
         var parts = [
-            tool.name, tool.toolNumber, tool.maker, tool.notes, tool.threadDesignation,
-            tool.coating, tool.cutDrillName, tool.formDrillName,
+            tool.name, tool.toolNumber, tool.maker, tool.notes, tool.threadName,
+            tool.coating, tool.tapDrillName,
         ]
         for material in tool.materials {
             parts.append(material.name)
             parts.append(material.group)
             parts.append(material.notes)
+            parts.append(material.tapDrillName)
         }
         let blob = normalize(parts.joined(separator: "\n"))
         return blob.contains(normalize(trimmed))
@@ -385,9 +521,6 @@ public enum LibraryText {
             if tool.majorDiameterInches <= 0 || tool.pitchInches <= 0 {
                 issues.append("Enter the major diameter and pitch.")
             }
-            if !tool.includesCut && !tool.includesForm {
-                issues.append("Choose cut, form, or both.")
-            }
         }
         return issues
     }
@@ -417,7 +550,7 @@ public enum BackupError: Error, Equatable, CustomStringConvertible {
         case .unrecognizedFormat:
             return "This file is not a MasterMachinist backup."
         case .unsupportedVersion(let version):
-            return "This backup is version \(version), and this app reads version \(LibrarySnapshot.formatVersion)."
+            return "This backup is version \(version), and this app reads up to version \(LibrarySnapshot.formatVersion). Update the app, then import it again."
         case .invalidDocument(let message):
             return message
         }
@@ -447,35 +580,41 @@ public enum BackupCodec {
         return try decodeCSV(text)
     }
 
+    /// Reads version 2 and version 1 backups. Version 1 chart edits and form tap fields are ignored.
     public static func decodeJSON(_ data: Data) throws -> LibrarySnapshot {
+        struct Header: Decodable {
+            var format: String?
+            var version: Int?
+        }
         let decoder = JSONDecoder()
-        let snapshot: LibrarySnapshot
+        guard let header = try? decoder.decode(Header.self, from: data) else {
+            throw BackupError.invalidDocument("The JSON backup could not be read.")
+        }
+        guard header.format == LibrarySnapshot.formatID else { throw BackupError.unrecognizedFormat }
+        let version = header.version ?? 0
+        guard LibrarySnapshot.readableVersions.contains(version) else {
+            throw BackupError.unsupportedVersion(version)
+        }
         do {
-            snapshot = try decoder.decode(LibrarySnapshot.self, from: data)
+            var snapshot = try decoder.decode(LibrarySnapshot.self, from: data)
+            snapshot.version = LibrarySnapshot.formatVersion
+            return snapshot
         } catch {
             throw BackupError.invalidDocument("The JSON backup could not be read.")
         }
-        guard snapshot.format == LibrarySnapshot.formatID else { throw BackupError.unrecognizedFormat }
-        guard snapshot.version == LibrarySnapshot.formatVersion else {
-            throw BackupError.unsupportedVersion(snapshot.version)
-        }
-        return snapshot
     }
 
     public static let csvHeaders = [
         "record_type", "id", "kind", "name", "tool_number", "maker", "favorite", "unit_override",
         "diameter_in", "flutes", "coating", "doc_in", "woc_in", "point_angle_deg", "peck_in",
-        "thread", "tpi", "pitch_in", "major_in", "includes_cut", "includes_form",
-        "cut_drill_in", "cut_drill_name", "form_drill_in", "form_drill_name", "tool_notes",
-        "material_id", "material", "material_group", "sfm", "chip_in", "material_notes", "sort_index",
-        "created_at", "updated_at",
-        "chart_series", "chart_style", "chart_designation", "chart_major_in", "chart_pitch_in",
-        "chart_target_percent", "chart_drill_in", "chart_hidden", "chart_note", "chart_custom",
-        "chart_drill_set", "default_unit", "material_drill_in", "material_drill_name",
+        "thread_size", "thread_type", "major_in", "pitch_in", "tap_drill_in", "tap_drill_name", "tool_notes",
+        "material_id", "material", "material_group", "sfm", "chip_in",
+        "material_tap_drill_in", "material_tap_drill_name", "material_notes", "sort_index",
+        "created_at", "updated_at", "default_unit",
     ]
 
     public static func encodeCSV(_ snapshot: LibrarySnapshot) -> String {
-        var lines = ["# MasterMachinist CSV version 1. Lengths are inches. Surface speed is ft/min. Chip is inches per tooth, or inches per revolution for drills."]
+        var lines = ["# MasterMachinist CSV version 2. Lengths are inches. Surface speed is ft/min. Chip is inches per tooth, or inches per revolution for drills."]
         lines.append(csvHeaders.joined(separator: ","))
         var library = blankRow()
         library["record_type"] = "library"
@@ -501,53 +640,18 @@ public enum BackupCodec {
                     row["chip_in"] = number(material.chipInches)
                     row["material_notes"] = material.notes
                     row["sort_index"] = String(material.sortIndex)
-                    if let drill = material.drillInches {
-                        row["material_drill_in"] = number(drill)
-                        row["material_drill_name"] = material.drillName ?? ""
+                    if let drill = material.tapDrillInches {
+                        row["material_tap_drill_in"] = number(drill)
+                        row["material_tap_drill_name"] = material.tapDrillName
                     }
                 }
                 lines.append(emit(row))
             }
         }
-        for id in snapshot.chart.hiddenIDs {
-            var row = blankRow()
-            row["record_type"] = "chart"
-            row["id"] = id
-            row["chart_hidden"] = "true"
-            row["chart_custom"] = "false"
-            lines.append(emit(row))
-        }
-        for override in snapshot.chart.overrides {
-            var row = blankRow()
-            row["record_type"] = "chart"
-            row["id"] = override.id
-            row["chart_custom"] = "false"
-            row["chart_hidden"] = "false"
-            if let target = override.targetPercent { row["chart_target_percent"] = number(target) }
-            if let drill = override.drillInches { row["chart_drill_in"] = number(drill) }
-            if let note = override.note { row["chart_note"] = note }
-            lines.append(emit(row))
-        }
-        for custom in snapshot.chart.customRows {
-            var row = blankRow()
-            row["record_type"] = "chart"
-            row["id"] = custom.id
-            row["chart_custom"] = "true"
-            row["chart_hidden"] = custom.isHidden ? "true" : "false"
-            row["chart_series"] = custom.series.rawValue
-            row["chart_style"] = custom.style.rawValue
-            row["chart_designation"] = custom.designation
-            row["chart_major_in"] = number(custom.majorInches)
-            row["chart_pitch_in"] = number(custom.pitchInches)
-            row["chart_target_percent"] = number(custom.targetPercent)
-            if let drill = custom.drillInches { row["chart_drill_in"] = number(drill) }
-            row["chart_note"] = custom.note
-            row["chart_drill_set"] = custom.family.rawValue
-            lines.append(emit(row))
-        }
         return lines.joined(separator: "\n") + "\n"
     }
 
+    /// Reads version 2 and version 1 CSV files. Version 1 chart rows and form tap columns are ignored.
     public static func decodeCSV(_ text: String) throws -> LibrarySnapshot {
         let table = try CSVTable.parse(strippingBOM(text))
         guard table.headers.contains("record_type"), table.headers.contains("id") else {
@@ -556,10 +660,16 @@ public enum BackupCodec {
         var materials: [CustomMaterialSnapshot] = []
         var tools: [UUID: ToolSnapshot] = [:]
         var toolOrder: [UUID] = []
-        var hidden: [String] = []
-        var overrides: [ChartOverride] = []
-        var customRows: [CustomChartRow] = []
         var defaultUnit: UnitSystem = .inch
+
+        /// The first non-empty column of `names`. Version 1 files use the older names.
+        func field(_ row: [String: String], _ names: String...) -> String {
+            for name in names {
+                let value = row[name, default: ""]
+                if !value.trimmingCharacters(in: .whitespaces).isEmpty { return value }
+            }
+            return ""
+        }
 
         for row in table.rows {
             let type = row["record_type", default: ""].trimmingCharacters(in: .whitespaces)
@@ -578,43 +688,6 @@ public enum BackupCodec {
                     group: row["material_group", default: "Custom"],
                     name: row["material", default: ""]
                 ))
-                continue
-            }
-            if type == "chart" {
-                let id = row["id", default: ""]
-                guard !id.isEmpty else { throw BackupError.invalidDocument("A chart row is missing an id.") }
-                if row["chart_custom", default: ""] == "true" {
-                    guard
-                        let series = ThreadSeries(rawValue: row["chart_series", default: ""]),
-                        let style = TapStyle(rawValue: row["chart_style", default: ""]),
-                        let family = DrillFamily(rawValue: row["chart_drill_set", default: ""])
-                    else {
-                        throw BackupError.invalidDocument("A custom chart row is missing its series or style.")
-                    }
-                    customRows.append(CustomChartRow(
-                        id: id,
-                        series: series,
-                        style: style,
-                        designation: row["chart_designation", default: ""],
-                        majorInches: double(row["chart_major_in", default: ""]),
-                        pitchInches: double(row["chart_pitch_in", default: ""]),
-                        targetPercent: double(row["chart_target_percent", default: ""]),
-                        drillInches: optionalDouble(row["chart_drill_in", default: ""]),
-                        note: row["chart_note", default: ""],
-                        family: family,
-                        isHidden: row["chart_hidden", default: ""] == "true"
-                    ))
-                } else {
-                    if row["chart_hidden", default: ""] == "true", !hidden.contains(id) {
-                        hidden.append(id)
-                    }
-                    let target = optionalDouble(row["chart_target_percent", default: ""])
-                    let drill = optionalDouble(row["chart_drill_in", default: ""])
-                    let note = row["chart_note", default: ""]
-                    if target != nil || drill != nil || !note.isEmpty {
-                        overrides.append(ChartOverride(id: id, targetPercent: target, drillInches: drill, note: note.isEmpty ? nil : note))
-                    }
-                }
                 continue
             }
             if type != "tool" { continue }
@@ -639,23 +712,29 @@ public enum BackupCodec {
                 tool.widthOfCutInches = double(row["woc_in", default: ""])
                 tool.pointAngleDegrees = double(row["point_angle_deg", default: ""])
                 tool.peckInches = double(row["peck_in", default: ""])
-                tool.threadDesignation = row["thread", default: ""]
-                tool.threadsPerInch = double(row["tpi", default: ""])
-                tool.pitchInches = double(row["pitch_in", default: ""])
+                if table.headers.contains("thread_size") {
+                    tool.threadSize = row["thread_size", default: ""]
+                    tool.threadSeries = ThreadSeries(rawValue: row["thread_type", default: ""])
+                } else {
+                    let split = ThreadName.split(row["thread", default: ""])
+                    tool.threadSize = split.size
+                    tool.threadSeries = split.series
+                }
                 tool.majorDiameterInches = double(row["major_in", default: ""])
-                tool.includesCut = row["includes_cut", default: ""] == "true"
-                tool.includesForm = row["includes_form", default: ""] == "true"
-                tool.cutDrillInches = optionalDouble(row["cut_drill_in", default: ""])
-                tool.cutDrillName = row["cut_drill_name", default: ""]
-                tool.formDrillInches = optionalDouble(row["form_drill_in", default: ""])
-                tool.formDrillName = row["form_drill_name", default: ""]
+                tool.pitchInches = double(row["pitch_in", default: ""])
+                if tool.pitchInches <= 0 {
+                    let tpi = double(row["tpi", default: ""])
+                    tool.pitchInches = tpi > 0 ? 1 / tpi : 0
+                }
+                tool.tapDrillInches = optionalDouble(field(row, "tap_drill_in", "cut_drill_in"))
+                tool.tapDrillName = tool.tapDrillInches == nil ? "" : field(row, "tap_drill_name", "cut_drill_name")
                 tool.createdAt = row["created_at", default: ""]
                 tool.updatedAt = row["updated_at", default: ""]
                 tools[id] = tool
                 toolOrder.append(id)
             }
-            if let materialID = UUID(uuidString: row["material_id", default: ""]),
-               !row["material", default: ""].isEmpty || !row["material_id", default: ""].isEmpty {
+            if let materialID = UUID(uuidString: row["material_id", default: ""]) {
+                let drill = optionalDouble(field(row, "material_tap_drill_in", "material_drill_in"))
                 let material = MaterialSnapshot(
                     id: materialID,
                     name: row["material", default: ""],
@@ -664,8 +743,8 @@ public enum BackupCodec {
                     chipInches: double(row["chip_in", default: ""]),
                     notes: row["material_notes", default: ""],
                     sortIndex: Int(row["sort_index", default: ""]) ?? 0,
-                    drillInches: row["material_drill_in", default: ""].isEmpty ? nil : double(row["material_drill_in", default: ""]),
-                    drillName: row["material_drill_in", default: ""].isEmpty ? nil : row["material_drill_name", default: ""]
+                    tapDrillInches: drill,
+                    tapDrillName: drill == nil ? "" : field(row, "material_tap_drill_name", "material_drill_name")
                 )
                 tools[id]?.materials.append(material)
             }
@@ -674,8 +753,7 @@ public enum BackupCodec {
         return LibrarySnapshot(
             defaultUnit: defaultUnit,
             customMaterials: materials,
-            tools: ordered,
-            chart: ChartSnapshot(hiddenIDs: hidden, overrides: overrides, customRows: customRows)
+            tools: ordered
         )
     }
 
@@ -700,16 +778,12 @@ public enum BackupCodec {
         row["woc_in"] = number(tool.widthOfCutInches)
         row["point_angle_deg"] = number(tool.pointAngleDegrees)
         row["peck_in"] = number(tool.peckInches)
-        row["thread"] = tool.threadDesignation
-        row["tpi"] = number(tool.threadsPerInch)
-        row["pitch_in"] = number(tool.pitchInches)
+        row["thread_size"] = tool.threadSize
+        row["thread_type"] = tool.threadSeries?.rawValue ?? ""
         row["major_in"] = number(tool.majorDiameterInches)
-        row["includes_cut"] = tool.includesCut ? "true" : "false"
-        row["includes_form"] = tool.includesForm ? "true" : "false"
-        row["cut_drill_in"] = tool.cutDrillInches.map(number) ?? ""
-        row["cut_drill_name"] = tool.cutDrillName
-        row["form_drill_in"] = tool.formDrillInches.map(number) ?? ""
-        row["form_drill_name"] = tool.formDrillName
+        row["pitch_in"] = number(tool.pitchInches)
+        row["tap_drill_in"] = tool.tapDrillInches.map(number) ?? ""
+        row["tap_drill_name"] = tool.tapDrillName
         row["tool_notes"] = tool.notes
         row["created_at"] = tool.createdAt
         row["updated_at"] = tool.updatedAt

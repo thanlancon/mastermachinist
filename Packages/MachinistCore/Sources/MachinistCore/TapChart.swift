@@ -1,11 +1,11 @@
 import Foundation
 
+/// Thread types. A tap in the Library can have one of these, or none ("Other").
 public enum ThreadSeries: String, Codable, Sendable, CaseIterable {
     case unc
     case unf
     case metricCoarse
     case metricFine
-    case custom
 
     public var title: String {
         switch self {
@@ -13,296 +13,144 @@ public enum ThreadSeries: String, Codable, Sendable, CaseIterable {
         case .unf: return "UNF"
         case .metricCoarse: return "Metric coarse"
         case .metricFine: return "Metric fine"
-        case .custom: return "Custom"
         }
     }
 
     public var family: DrillFamily {
         switch self {
         case .unc, .unf: return .inch
-        case .metricCoarse, .metricFine, .custom: return .metric
+        case .metricCoarse, .metricFine: return .metric
         }
+    }
+
+    /// Thread types that match a unit: UNC and UNF for inch, coarse and fine for metric.
+    public static func choices(for unit: UnitSystem) -> [ThreadSeries] {
+        unit == .metric ? [.metricCoarse, .metricFine] : [.unc, .unf]
     }
 }
 
+/// How a thread reads everywhere: the size, then UNC or UNF ("1/4-20 UNC").
+/// Metric sizes already say what they are ("M8 × 1.25").
+public enum ThreadName {
+    public static func display(size: String, series: ThreadSeries?) -> String {
+        let trimmed = size.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let series, series == .unc || series == .unf, !trimmed.isEmpty else { return trimmed }
+        if trimmed.uppercased().hasSuffix(" " + series.title) { return trimmed }
+        return trimmed + " " + series.title
+    }
+
+    /// Splits "1/4-20 UNC" into "1/4-20" and UNC. Text with no UNC or UNF ending is all size.
+    public static func split(_ text: String) -> (size: String, series: ThreadSeries?) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        for series in [ThreadSeries.unc, .unf] {
+            let suffix = " " + series.title
+            if trimmed.uppercased().hasSuffix(suffix) {
+                return (String(trimmed.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces), series)
+            }
+        }
+        return (trimmed, nil)
+    }
+}
+
+/// One row of the standard tap drill chart: a cut tap at 75% thread and its stock drill.
+/// The chart is read-only reference data.
 public struct TapChartRow: Equatable, Sendable, Identifiable {
     public var id: String
     public var series: ThreadSeries
-    public var style: TapStyle
+    /// The size without the series: "1/4-20" or "M8 × 1.25".
+    public var size: String
+    /// The size with the series: "1/4-20 UNC" or "M8 × 1.25".
     public var designation: String
     public var majorInches: Double
     public var pitchInches: Double
-    public var targetPercent: Double
+    /// The 75% hole.
     public var calculatedHoleInches: Double
     public var drill: StandardDrill
+    /// The thread percent `drill` gives.
     public var actualPercent: Double
-    public var isShipped: Bool
-    public var isHidden: Bool
-    public var note: String
-    public var drillPinned: Bool
     public var family: DrillFamily
 
     public init(
         id: String,
         series: ThreadSeries,
-        style: TapStyle,
+        size: String,
         designation: String,
         majorInches: Double,
         pitchInches: Double,
-        targetPercent: Double,
         calculatedHoleInches: Double,
         drill: StandardDrill,
         actualPercent: Double,
-        isShipped: Bool,
-        isHidden: Bool,
-        note: String,
-        drillPinned: Bool,
         family: DrillFamily
     ) {
         self.id = id
         self.series = series
-        self.style = style
+        self.size = size
         self.designation = designation
         self.majorInches = majorInches
         self.pitchInches = pitchInches
-        self.targetPercent = targetPercent
         self.calculatedHoleInches = calculatedHoleInches
         self.drill = drill
         self.actualPercent = actualPercent
-        self.isShipped = isShipped
-        self.isHidden = isHidden
-        self.note = note
-        self.drillPinned = drillPinned
         self.family = family
     }
-}
 
-public struct ChartOverride: Codable, Equatable, Sendable, Identifiable {
-    public var id: String
-    public var targetPercent: Double?
-    public var drillInches: Double?
-    public var note: String?
-
-    public init(id: String, targetPercent: Double? = nil, drillInches: Double? = nil, note: String? = nil) {
-        self.id = id
-        self.targetPercent = targetPercent
-        self.drillInches = drillInches
-        self.note = note
-    }
-}
-
-public struct CustomChartRow: Codable, Equatable, Sendable, Identifiable {
-    public var id: String
-    public var series: ThreadSeries
-    public var style: TapStyle
-    public var designation: String
-    public var majorInches: Double
-    public var pitchInches: Double
-    public var targetPercent: Double
-    public var drillInches: Double?
-    public var note: String
-    public var family: DrillFamily
-    public var isHidden: Bool
-
-    public init(
-        id: String,
-        series: ThreadSeries,
-        style: TapStyle,
-        designation: String,
-        majorInches: Double,
-        pitchInches: Double,
-        targetPercent: Double,
-        drillInches: Double? = nil,
-        note: String = "",
-        family: DrillFamily,
-        isHidden: Bool = false
-    ) {
-        self.id = id
-        self.series = series
-        self.style = style
-        self.designation = designation
-        self.majorInches = majorInches
-        self.pitchInches = pitchInches
-        self.targetPercent = targetPercent
-        self.drillInches = drillInches
-        self.note = note
-        self.family = family
-        self.isHidden = isHidden
-    }
-}
-
-public struct ChartSnapshot: Codable, Equatable, Sendable {
-    public var hiddenIDs: [String]
-    public var overrides: [ChartOverride]
-    public var customRows: [CustomChartRow]
-
-    public init(
-        hiddenIDs: [String] = [],
-        overrides: [ChartOverride] = [],
-        customRows: [CustomChartRow] = []
-    ) {
-        self.hiddenIDs = hiddenIDs
-        self.overrides = overrides
-        self.customRows = customRows
-    }
-
-    public static let empty = ChartSnapshot()
+    public var unit: UnitSystem { family == .metric ? .metric : .inch }
 }
 
 public enum TapChart {
-    public static let revision = 1
+    public static let revision = 2
     public static let cutTargetPercent = 75.0
-    public static let formTargetPercent = 65.0
 
-    public static func shippedRows() -> [TapChartRow] {
-        resolve(.empty).filter(\.isShipped)
+    /// Every chart row, built once from the definitions and the published drills.
+    public static let rows: [TapChartRow] = TapChart.definitions.compactMap { definition in
+        guard let drill = TapChart.publishedDrills[definition.id],
+              let hole = ShopMath.drillDiameter(major: definition.major, pitch: definition.pitch, percent: TapChart.cutTargetPercent)
+        else { return nil }
+        let actual = ShopMath.percentOfThread(major: definition.major, pitch: definition.pitch, drill: drill.inches) ?? 0
+        return TapChartRow(
+            id: definition.id,
+            series: definition.series,
+            size: definition.size,
+            designation: definition.designation,
+            majorInches: definition.major,
+            pitchInches: definition.pitch,
+            calculatedHoleInches: hole,
+            drill: drill,
+            actualPercent: actual,
+            family: definition.family
+        )
     }
+
+    /// Same as `rows`.
+    public static func shippedRows() -> [TapChartRow] { rows }
 
     public static func publishedDrill(id: String) -> StandardDrill? {
         publishedDrills[id]
     }
 
-    /// The drill a new tap should start from. A shipped chart row for this major, pitch, and
-    /// style wins. Otherwise the nearest stock drill within 0.0015 in or 0.03 mm of the
-    /// target-percent hole, with the percent recomputed for that drill.
-    public static func seededDrill(
+    /// The stock drill nearest the hole for `percent` thread, and the percent that drill gives.
+    /// Inch threads use US number, letter, and fraction drills. Metric threads use millimetre drills.
+    public static func tapDrill(
         majorInches: Double,
         pitchInches: Double,
-        style: TapStyle,
-        targetPercent: Double,
-        family: DrillFamily,
-        preferChart: Bool = true
-    ) -> (name: String, inches: Double, percent: Double)? {
-        guard majorInches > 0, pitchInches > 0 else { return nil }
-        if preferChart,
-           let row = shippedRows().first(where: {
-               $0.style == style
-                   && abs($0.majorInches - majorInches) <= 1e-6
-                   && abs($0.pitchInches - pitchInches) <= 1e-6
-           }) {
-            return (row.drill.name, row.drill.inches, row.actualPercent)
-        }
-        guard let hole = ShopMath.drillDiameter(major: majorInches, pitch: pitchInches, percent: targetPercent, style: style) else {
-            return nil
-        }
-        let nearest = DrillCatalog.nearest(toInches: hole, family: family)
-        let limit = family == .metric ? 0.03 / ShopMath.millimetersPerInch : 0.0015
-        if abs(nearest.inches - hole) <= limit {
-            let percent = ShopMath.percentOfThread(
-                major: majorInches,
-                pitch: pitchInches,
-                drill: nearest.inches,
-                style: style
-            ) ?? targetPercent
-            return (nearest.name, nearest.inches, percent)
-        }
-        return (DrillCatalog.label(forInches: hole, family: family), hole, targetPercent)
-    }
-
-    public static func resolve(_ state: ChartSnapshot) -> [TapChartRow] {
-        let overrides = Dictionary(state.overrides.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
-        let hidden = Set(state.hiddenIDs)
-        var rows: [TapChartRow] = []
-        for definition in definitions {
-            let override = overrides[definition.id]
-            let target = override?.targetPercent ?? definition.target
-            let pinned = override?.drillInches
-            guard let published = publishedDrills[definition.id] else { continue }
-            guard let row = make(
-                id: definition.id,
-                series: definition.series,
-                style: definition.style,
-                designation: definition.designation,
-                major: definition.major,
-                pitch: definition.pitch,
-                target: target,
-                family: definition.family,
-                pinned: pinned,
-                note: override?.note ?? "",
-                shipped: true,
-                hidden: hidden.contains(definition.id),
-                published: published
-            ) else { continue }
-            rows.append(row)
-        }
-        for custom in state.customRows {
-            guard let row = make(
-                id: custom.id,
-                series: custom.series,
-                style: custom.style,
-                designation: custom.designation,
-                major: custom.majorInches,
-                pitch: custom.pitchInches,
-                target: custom.targetPercent,
-                family: custom.family,
-                pinned: custom.drillInches,
-                note: custom.note,
-                shipped: false,
-                hidden: custom.isHidden
-            ) else { continue }
-            rows.append(row)
-        }
-        return rows
-    }
-
-    public static func make(
-        id: String,
-        series: ThreadSeries,
-        style: TapStyle,
-        designation: String,
-        major: Double,
-        pitch: Double,
-        target: Double,
-        family: DrillFamily,
-        pinned: Double?,
-        note: String,
-        shipped: Bool,
-        hidden: Bool,
-        published: StandardDrill? = nil
-    ) -> TapChartRow? {
-        guard let calculated = ShopMath.drillDiameter(major: major, pitch: pitch, percent: target, style: style) else {
-            return nil
-        }
-        let drill: StandardDrill
-        let pinnedDrill: Bool
-        if let pinned {
-            drill = StandardDrill(name: DrillCatalog.label(forInches: pinned, family: family), inches: pinned)
-            pinnedDrill = true
-        } else if let published {
-            drill = published
-            pinnedDrill = false
-        } else {
-            drill = DrillCatalog.nearest(toInches: calculated, family: family)
-            pinnedDrill = false
-        }
-        let actual = ShopMath.percentOfThread(major: major, pitch: pitch, drill: drill.inches, style: style) ?? 0
-        return TapChartRow(
-            id: id,
-            series: series,
-            style: style,
-            designation: designation,
-            majorInches: major,
-            pitchInches: pitch,
-            targetPercent: target,
-            calculatedHoleInches: calculated,
-            drill: drill,
-            actualPercent: actual,
-            isShipped: shipped,
-            isHidden: hidden,
-            note: note,
-            drillPinned: pinnedDrill,
-            family: family
-        )
+        percent: Double,
+        family: DrillFamily
+    ) -> (drill: StandardDrill, percent: Double)? {
+        guard majorInches > 0, pitchInches > 0, percent > 0,
+              let hole = ShopMath.drillDiameter(major: majorInches, pitch: pitchInches, percent: percent),
+              hole > 0 else { return nil }
+        let drill = DrillCatalog.nearest(toInches: hole, family: family)
+        let actual = ShopMath.percentOfThread(major: majorInches, pitch: pitchInches, drill: drill.inches) ?? percent
+        return (drill, actual)
     }
 
     struct Definition {
         var id: String
         var series: ThreadSeries
-        var style: TapStyle
+        var size: String
         var designation: String
         var major: Double
         var pitch: Double
-        var target: Double
         var family: DrillFamily
     }
 
@@ -336,20 +184,15 @@ public enum TapChart {
         for (size, major, tpi) in threads {
             let pitch = 1.0 / Double(tpi)
             let token = size.replacingOccurrences(of: "#", with: "").replacingOccurrences(of: "/", with: "_")
-            let designation = "\(size)-\(tpi) \(label)"
-            for style in [TapStyle.cut, TapStyle.form] {
-                let target = style == .form ? formTargetPercent : cutTargetPercent
-                out.append(Definition(
-                    id: "\(key)-\(style.rawValue)-\(token)-\(tpi)",
-                    series: series,
-                    style: style,
-                    designation: designation,
-                    major: major,
-                    pitch: pitch,
-                    target: target,
-                    family: .inch
-                ))
-            }
+            out.append(Definition(
+                id: "\(key)-cut-\(token)-\(tpi)",
+                series: series,
+                size: "\(size)-\(tpi)",
+                designation: "\(size)-\(tpi) \(label)",
+                major: major,
+                pitch: pitch,
+                family: .inch
+            ))
         }
         return out
     }
@@ -375,19 +218,15 @@ public enum TapChart {
             let designation = "M\(majorToken) × \(pitchToken)"
             let major = majorMM / ShopMath.millimetersPerInch
             let pitch = pitchMM / ShopMath.millimetersPerInch
-            for style in [TapStyle.cut, TapStyle.form] {
-                let target = style == .form ? formTargetPercent : cutTargetPercent
-                out.append(Definition(
-                    id: "\(key)-\(style.rawValue)-M\(majorToken)x\(pitchToken)",
-                    series: series,
-                    style: style,
-                    designation: designation,
-                    major: major,
-                    pitch: pitch,
-                    target: target,
-                    family: .metric
-                ))
-            }
+            out.append(Definition(
+                id: "\(key)-cut-M\(majorToken)x\(pitchToken)",
+                series: series,
+                size: designation,
+                designation: designation,
+                major: major,
+                pitch: pitch,
+                family: .metric
+            ))
         }
         return out
     }

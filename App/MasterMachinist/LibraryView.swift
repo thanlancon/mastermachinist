@@ -35,13 +35,16 @@ final class LibraryViewModel: ObservableObject {
     @Published var query = ""
     @Published var favoritesOnly = false
 
-    func visible(_ tools: [SDTool]) -> [SDTool] {
-        tools.filter { tool in
-            (filter.kind == nil || tool.kind == filter.kind)
-                && (!favoritesOnly || tool.isFavorite)
-                && LibraryText.matches(tool.snapshot(), query: query)
-        }
-        .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    func visible(_ tools: [SDTool], sort: LibrarySort) -> [SDTool] {
+        tools
+            .map { (tool: $0, snapshot: $0.snapshot()) }
+            .filter { item in
+                (filter.kind == nil || item.tool.kind == filter.kind)
+                    && (!favoritesOnly || item.tool.isFavorite)
+                    && LibraryText.matches(item.snapshot, query: query)
+            }
+            .sorted { LibraryText.inOrder($0.snapshot, $1.snapshot, by: sort) }
+            .map(\.tool)
     }
 
     func heading(count: Int) -> String {
@@ -81,6 +84,9 @@ struct LibraryView: View {
     @State private var creating = false
     @State private var openTool: OpenTool?
     @State private var pendingDelete: SDTool?
+    @AppStorage("librarySort") private var sortRaw = LibrarySort.name.rawValue
+
+    private var sort: LibrarySort { LibrarySort(rawValue: sortRaw) ?? .name }
 
     var body: some View {
         NavigationStack {
@@ -106,6 +112,18 @@ struct LibraryView: View {
             .navigationTitle("MasterMachinist")
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker("Sort by", selection: $sortRaw) {
+                            ForEach(LibrarySort.allCases) { option in
+                                Text(option.title).tag(option.rawValue)
+                            }
+                        }
+                    } label: {
+                        Label("Sort", systemImage: "arrow.up.arrow.down")
+                    }
+                    .accessibilityIdentifier("library-sort")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         creating = true
@@ -130,7 +148,9 @@ struct LibraryView: View {
         }
     }
 
-    private var shown: [SDTool] { model.visible(tools) }
+    private var shown: [SDTool] { model.visible(tools, sort: sort) }
+
+    private var defaultUnit: UnitSystem { preferences.first?.defaultUnit ?? .inch }
 
     private var searchField: some View {
         HStack(spacing: 8) {
@@ -257,7 +277,7 @@ struct LibraryView: View {
                     }
                 }
             } header: {
-                Text(model.heading(count: shown.count))
+                Text("\(model.heading(count: shown.count)) · BY \(sort.title.uppercased())")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Theme.secondary)
             }
@@ -295,7 +315,7 @@ struct LibraryView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(tool.name.isEmpty ? "Untitled" : tool.name)
                     .font(.headline)
-                Text(LibraryText.subtitle(for: tool.snapshot()))
+                Text(LibraryText.subtitle(for: tool.snapshot(), unit: tool.unitOverride ?? defaultUnit, locale: .current))
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondary)
             }

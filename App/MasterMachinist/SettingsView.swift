@@ -7,7 +7,6 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @Query private var tools: [SDTool]
     @Query private var customs: [SDCustomMaterial]
-    @Query private var edits: [SDChartEdit]
     @Query private var preferences: [SDPreference]
 
     @State private var pendingUnit: UnitSystem?
@@ -42,7 +41,7 @@ struct SettingsView: View {
                     Button("Export JSON") { exportJSON() }
                     Button("Export CSV") { exportCSV() }
                     Button("Import") { importer = true }
-                    Text("JSON is a full backup: tools, notes, favorites, chart edits, and sizes you added. CSV is the same library as a spreadsheet. Nothing is uploaded.")
+                    Text("JSON is a full backup: tools, materials, notes, and favorites. Backups from older versions still import. CSV is the same library as a spreadsheet. Nothing is uploaded.")
                         .font(.footnote)
                         .foregroundStyle(Theme.secondary)
                 }
@@ -108,7 +107,7 @@ struct SettingsView: View {
 
     private func currentSnapshot() -> LibrarySnapshot {
         let preference = LibraryController.preference(in: context)
-        return LibraryController.snapshot(tools: tools, customMaterials: customs, edits: edits, preference: preference)
+        return LibraryController.snapshot(tools: tools, customMaterials: customs, preference: preference)
     }
 
     private func exportJSON() {
