@@ -1,0 +1,285 @@
+import SwiftUI
+import MachinistCore
+
+/// What a value box on a drawing is showing.
+enum BoxState: Equatable {
+    /// A value the person typed.
+    case input
+    /// A value worked out from the typed ones.
+    case calculated
+    /// Not typed, and it can't be worked out yet.
+    case needed
+
+    var icon: String {
+        switch self {
+        case .input: return "pencil"
+        case .calculated: return "equal"
+        case .needed: return "questionmark"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .input: return Theme.blue
+        case .calculated: return .green
+        case .needed: return .orange
+        }
+    }
+
+    var spoken: String {
+        switch self {
+        case .input: return "typed"
+        case .calculated: return "calculated"
+        case .needed: return "needs a value"
+        }
+    }
+}
+
+/// The values typed on a drawing, and the order they were typed in.
+struct DiagramEntry: Equatable {
+    private(set) var values: [String: Double] = [:]
+    private(set) var order: [String] = []
+
+    init(_ defaults: [(String, Double)] = []) {
+        for (key, value) in defaults {
+            values[key] = value
+            order.append(key)
+        }
+    }
+
+    func has(_ key: String) -> Bool { values[key] != nil }
+    func value(_ key: String) -> Double? { values[key] }
+    /// The typed value, or 0 when the box wasn't typed in (the "missing" value for the solvers).
+    subscript(_ key: String) -> Double { values[key] ?? 0 }
+
+    /// Records a typed value; nil clears the box. In a linked `group`, only the last `keep` typed boxes stay typed:
+    /// older ones turn into calculated values. A 0 in a group counts as cleared.
+    mutating func set(_ key: String, _ value: Double?, group: [String] = [], keep: Int = 0) {
+        order.removeAll { $0 == key }
+        let inGroup = group.contains(key)
+        guard let value, value.isFinite, !(inGroup && value <= 0) else {
+            values[key] = nil
+            return
+        }
+        values[key] = value
+        order.append(key)
+        guard inGroup, keep > 0 else { return }
+        let typed = order.filter { group.contains($0) }
+        for old in typed.dropLast(keep) {
+            values[old] = nil
+            order.removeAll { $0 == old }
+        }
+    }
+
+    func state(_ key: String, result: Double?) -> BoxState {
+        if has(key) { return .input }
+        if let result, result.isFinite { return .calculated }
+        return .needed
+    }
+}
+
+enum BoxKind {
+    case length, angle, number
+
+    func text(_ value: Double) -> String {
+        switch self {
+        case .length: return ShopFormat.fixed(value, fractionDigits: 4, locale: .current)
+        case .angle: return ShopFormat.trimmed(value, maxDigits: 4, minDigits: 1, locale: .current)
+        case .number: return ShopFormat.trimmed(value, maxDigits: 3, minDigits: 0, locale: .current)
+        }
+    }
+}
+
+/// A value box that sits on a drawing. Tap it to type; leave it to see the value. A typed box keeps its value;
+/// any other box shows what was worked out from the typed ones. The icon says which.
+struct DiagramBox: View {
+    var key: String
+    @Binding var entry: DiagramEntry
+    var result: Double?
+    var kind: BoxKind = .length
+    var caption: String? = nil
+    var group: [String] = []
+    var keep = 0
+    /// A result only, such as a taper angle: it can't be typed in.
+    var readOnly = false
+    var width: CGFloat = 92
+
+    @FocusState private var focused: Bool
+    @State private var text = ""
+    @State private var programmatic: String?
+
+    private var state: BoxState { entry.state(key, result: result) }
+    private var shown: Double? {
+        if let typed = entry.value(key) { return typed }
+        if let result, result.isFinite { return result }
+        return nil
+    }
+    private var rendered: String { shown.map(kind.text) ?? "" }
+
+    var body: some View {
+        VStack(spacing: 1) {
+            if let caption {
+                Text(caption)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            HStack(spacing: 3) {
+                Image(systemName: state.icon)
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(state.color)
+                    .frame(width: 12)
+                TextField(rendered.isEmpty ? "–" : rendered, text: $text)
+                    .keyboardType(.decimalPad)
+                    .font(.footnote.weight(state == .input ? .semibold : .regular).monospacedDigit())
+                    .foregroundStyle(state == .calculated ? Color.green : Theme.label)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .focused($focused)
+                    .disabled(readOnly)
+                    .accessibilityIdentifier("box-\(key)")
+                    .accessibilityLabel(caption ?? key)
+                    .accessibilityHint(state.spoken)
+                if kind == .angle {
+                    Text("°").font(.footnote).foregroundStyle(Theme.secondary)
+                }
+            }
+            .padding(.horizontal, 5)
+            .padding(.vertical, 5)
+            .frame(width: width)
+            .background(Theme.card.opacity(0.94), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .stroke(focused ? Theme.blue : state.color.opacity(0.7), lineWidth: focused ? 2 : 1)
+            )
+        }
+        .onAppear { show(rendered) }
+        .onChange(of: rendered) { _, next in
+            if !focused { show(next) }
+        }
+        .onChange(of: focused) { _, isFocused in
+            // Typing starts from an empty box (the old value shows faintly behind); leaving shows the value again.
+            show(isFocused ? "" : rendered)
+        }
+        .onChange(of: text) { _, newValue in
+            if programmatic == newValue {
+                programmatic = nil
+                return
+            }
+            guard focused else { return }
+            if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
+                entry.set(key, nil, group: group, keep: keep)
+            } else if let parsed = ShopFormat.parseDecimal(newValue, locale: .current) {
+                entry.set(key, parsed, group: group, keep: keep)
+            }
+        }
+    }
+
+    private func show(_ next: String) {
+        if text != next { programmatic = next }
+        text = next
+    }
+}
+
+/// Where a box sits on a drawing: 0...1 across and 0...1 down.
+private struct DiagramSpot: LayoutValueKey {
+    static let defaultValue = CGPoint(x: 0.5, y: 0.5)
+}
+
+extension View {
+    /// Places a view on a drawing at (x, y), 0...1 across and down. Boxes near an edge are pushed inside.
+    func spot(_ x: Double, _ y: Double) -> some View {
+        layoutValue(key: DiagramSpot.self, value: CGPoint(x: x, y: y))
+    }
+}
+
+/// Lays out boxes over a drawing by their spots.
+struct DiagramLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for subview in subviews {
+            let spot = subview[DiagramSpot.self]
+            let size = subview.sizeThatFits(.unspecified)
+            let halfW = min(size.width / 2, bounds.width / 2)
+            let halfH = min(size.height / 2, bounds.height / 2)
+            let x = min(max(bounds.minX + spot.x * bounds.width, bounds.minX + halfW), bounds.maxX - halfW)
+            let y = min(max(bounds.minY + spot.y * bounds.height, bounds.minY + halfH), bounds.maxY - halfH)
+            subview.place(at: CGPoint(x: x, y: y), anchor: .center, proposal: .unspecified)
+        }
+    }
+}
+
+/// A drawing with value boxes on it.
+struct DrawingInput<Boxes: View>: View {
+    var height: CGFloat
+    var draw: (inout DiagramPen) -> Void
+    var boxes: Boxes
+
+    init(height: CGFloat, draw: @escaping (inout DiagramPen) -> Void, @ViewBuilder boxes: () -> Boxes) {
+        self.height = height
+        self.draw = draw
+        self.boxes = boxes()
+    }
+
+    var body: some View {
+        MathDiagram(height: height, draw: draw)
+            .overlay {
+                DiagramLayout { boxes }
+            }
+    }
+}
+
+/// The key to the box icons, shown under each drawing.
+struct DiagramLegend: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            item(.input, "You typed")
+            item(.calculated, "Calculated")
+            item(.needed, "Needs a value")
+        }
+        .font(.caption)
+        .foregroundStyle(Theme.secondary)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func item(_ state: BoxState, _ title: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: state.icon)
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(state.color)
+            Text(title)
+        }
+    }
+}
+
+/// Puts a drawing in its own form row, nearly edge to edge, with the icon key under it.
+struct DrawingSection<Content: View, Footer: View>: View {
+    var title: String?
+    var content: Content
+    var footer: Footer
+
+    init(_ title: String? = nil, @ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.title = title
+        self.content = content()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        Section {
+            VStack(spacing: 8) {
+                content
+                DiagramLegend()
+            }
+            .listRowInsets(EdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 6))
+        } header: {
+            if let title { Text(title) }
+        } footer: {
+            footer
+        }
+    }
+}

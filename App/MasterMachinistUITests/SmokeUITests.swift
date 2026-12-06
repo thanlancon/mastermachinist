@@ -215,18 +215,29 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(chamferCard.waitForExistence(timeout: 5), "No Edge Chamfer card on the Math screen")
         capture("08c-math-cards", app: app)
         chamferCard.tap()
-        let chamferSize = app.textFields["field-C  Chamfer size"]
-        XCTAssertTrue(scrollTo(chamferSize, in: app), "No chamfer size field")
+        // Values are typed right on the drawing; the X offset box shows the calculated value.
+        let chamferSize = app.textFields["box-size"]
+        XCTAssertTrue(chamferSize.waitForExistence(timeout: 5), "No chamfer box on the drawing")
         clearAndType(chamferSize, "0.02", in: app)
-        hideKeyboard(app)
-        let zDepth = app.textFields["field-Z  Z depth"]
-        XCTAssertTrue(scrollTo(zDepth, in: app))
-        clearAndType(zDepth, "0.05", in: app)
-        hideKeyboard(app)
-        let offset = app.descendants(matching: .any)["result-X"]
-        XCTAssertTrue(scrollTo(offset, in: app), "No offset result")
-        XCTAssertTrue(offset.label.contains("0.0300"), offset.label)
+        clearAndType(app.textFields["box-depth"], "0.05", in: app)
+        let offset = app.textFields["box-offset"]
+        XCTAssertTrue(offset.waitForExistence(timeout: 5), "No X offset box")
+        XCTAssertEqual(offset.value as? String, "0.0300")
+        // Typing X instead works Z out: the box typed last drives the other.
+        clearAndType(offset, "0.04", in: app)
+        XCTAssertEqual(app.textFields["box-depth"].value as? String, "0.0600")
         capture("08d-edge-chamfer", app: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Right triangle: two sides give the hypotenuse and the height h to it.
+        let triangleCard = app.buttons["math-triangle"]
+        XCTAssertTrue(triangleCard.waitForExistence(timeout: 5))
+        triangleCard.tap()
+        clearAndType(app.textFields["box-a"], "3", in: app)
+        clearAndType(app.textFields["box-b"], "4", in: app)
+        XCTAssertEqual(app.textFields["box-c"].value as? String, "5.0000")
+        XCTAssertEqual(app.textFields["box-h"].value as? String, "2.4000")
+        capture("08e-right-triangle", app: app)
         app.tabBars.buttons["Library"].tap()
 
         app.terminate()

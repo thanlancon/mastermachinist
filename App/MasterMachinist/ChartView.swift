@@ -179,8 +179,8 @@ struct TapChartHeader: View {
     var body: some View {
         HStack {
             Text("Thread").frame(maxWidth: .infinity, alignment: .leading)
-            Text("Inch drill").frame(width: TapDrillCell.width, alignment: .trailing)
-            Text("Metric drill").frame(width: TapDrillCell.width, alignment: .trailing)
+            Text("Inch drill").frame(width: TapDrillCell.width, alignment: .center)
+            Text("Metric drill").frame(width: TapDrillCell.width, alignment: .center)
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(Theme.secondary)
@@ -216,7 +216,7 @@ struct TapDrillCell: View {
     var unit: UnitSystem
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 2) {
+        VStack(alignment: .center, spacing: 2) {
             Text(choice.drill.name)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -227,7 +227,8 @@ struct TapDrillCell: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .frame(width: Self.width, alignment: .trailing)
+        .multilineTextAlignment(.center)
+        .frame(width: Self.width, alignment: .center)
     }
 }
 
