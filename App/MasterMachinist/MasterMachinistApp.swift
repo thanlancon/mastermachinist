@@ -139,6 +139,9 @@ struct RootView: View {
             mainScreen
                 .tag(0)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2.fill") }
+            MathScreen()
+                .tag(1)
+                .tabItem { Label("Math", systemImage: "function") }
             SettingsView()
                 .tag(2)
                 .tabItem { Label("Settings", systemImage: "gearshape") }

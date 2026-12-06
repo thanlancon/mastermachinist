@@ -108,6 +108,8 @@ final class SmokeUITests: XCTestCase {
         hideKeyboard(app)
         app.buttons["save-tool"].tap()
         XCTAssertTrue(addMaterial.waitForExistence(timeout: 5))
+        // The tap's drill card is tall, so Add material can start below the sub menu bar. Scroll it up first.
+        app.scrollViews.firstMatch.swipeUp()
         addMaterial.tap()
         let tapMaterial = app.textFields["material-name"]
         XCTAssertTrue(tapMaterial.waitForExistence(timeout: 5))
@@ -206,6 +208,26 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(drillAdded.waitForExistence(timeout: 5))
         XCTAssertTrue(drillAdded.label.contains("Added #7 drill"), drillAdded.label)
         drillAdded.buttons["OK"].tap()
+
+        // Math: the edge chamfer card gives the tool offset from the edge for a Z depth.
+        app.tabBars.buttons["Math"].tap()
+        let chamferCard = app.buttons["math-edgeChamfer"]
+        XCTAssertTrue(chamferCard.waitForExistence(timeout: 5), "No Edge Chamfer card on the Math screen")
+        capture("08c-math-cards", app: app)
+        chamferCard.tap()
+        let chamferSize = app.textFields["field-C  Chamfer size"]
+        XCTAssertTrue(scrollTo(chamferSize, in: app), "No chamfer size field")
+        clearAndType(chamferSize, "0.02", in: app)
+        hideKeyboard(app)
+        let zDepth = app.textFields["field-Z  Z depth"]
+        XCTAssertTrue(scrollTo(zDepth, in: app))
+        clearAndType(zDepth, "0.05", in: app)
+        hideKeyboard(app)
+        let offset = app.descendants(matching: .any)["result-X"]
+        XCTAssertTrue(scrollTo(offset, in: app), "No offset result")
+        XCTAssertTrue(offset.label.contains("0.0300"), offset.label)
+        capture("08d-edge-chamfer", app: app)
+        app.tabBars.buttons["Library"].tap()
 
         app.terminate()
         // Relaunch without -uiTestResetStore so the tools saved above persist.
