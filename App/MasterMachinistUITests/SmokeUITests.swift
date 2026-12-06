@@ -120,7 +120,6 @@ final class SmokeUITests: XCTestCase {
 
         // The tap drill comes only from Thread %: there is no drill picker. Both an inch and a metric drill show.
         XCTAssertFalse(app.buttons["material-choose-drill"].exists, "The material form should not offer a drill list")
-        XCTAssertTrue(scrollTo(app.descendants(matching: .any)["material-drill-metric"], in: app), "No metric drill on the tap material")
         let ownPercent = app.switches["material-own-percent"]
         XCTAssertTrue(scrollTo(ownPercent, in: app), "No thread % switch on the tap material")
         let inner = ownPercent.switches.firstMatch
@@ -129,9 +128,11 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(percentField.waitForExistence(timeout: 5), "The thread % switch did not turn on")
         replaceText(percentField, "78.5")
         hideKeyboard(app)
-        // 78.5% in 1/4-20 is the #8 drill.
+        // 78.5% in 1/4-20 is the #8 drill. The drills sit below the switch, so scroll this form (not the screen behind it).
+        ownPercent.swipeUp()
         let eight = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '#8 · 0.1990 in'")).firstMatch
-        XCTAssertTrue(scrollTo(eight, in: app), "Thread % 78.5 did not give the #8 drill")
+        XCTAssertTrue(eight.waitForExistence(timeout: 5), "Thread % 78.5 did not give the #8 drill")
+        XCTAssertTrue(app.descendants(matching: .any)["material-drill-metric"].waitForExistence(timeout: 5), "No metric drill on the tap material")
         capture("06b-material-drill", app: app)
         app.buttons["save-material"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '38.20'")).firstMatch.waitForExistence(timeout: 8))
