@@ -68,8 +68,15 @@ struct NumberField: View {
                 .frame(width: 78, alignment: .leading)
         }
         .onAppear { show(rendered) }
-        .onChange(of: value) { _, _ in
-            if !focused { show(rendered) }
+        .onChange(of: value) { _, newValue in
+            if !focused {
+                show(rendered)
+                return
+            }
+            // Changed from outside while this field has focus, such as an Inch/Metric switch or a calculator:
+            // show the new value. A value that came from typing here matches the text and is left alone.
+            let typed = ShopFormat.parseDecimal(text, locale: .current) ?? 0
+            if abs(typed - newValue) > 1e-9 { show(rendered) }
         }
         .onChange(of: focused) { _, isFocused in
             show(isFocused && value == 0 ? "" : rendered)
