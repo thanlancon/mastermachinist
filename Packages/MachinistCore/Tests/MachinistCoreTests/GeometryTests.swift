@@ -194,4 +194,29 @@ final class GeometryTests: XCTestCase {
         XCTAssertNil(ShopGeometry.arc(radius: 1, angle: 0, chord: 3, sagitta: 0, length: 0))
         XCTAssertNil(ShopGeometry.arc(radius: 0, angle: 0, chord: 3, sagitta: 0, length: 2))
     }
+
+    func testTaperFromAnyThree() throws {
+        // D 1, d 0.5, L 1: 0.5 per unit, 28.0725° included, 6 per foot.
+        let full = try XCTUnwrap(ShopGeometry.taper(large: 1, small: 0.5, length: 1, perUnit: 0))
+        XCTAssertEqual(full.perUnit, 0.5, accuracy: 1e-12)
+        XCTAssertEqual(full.includedAngle, 28.0725, accuracy: 1e-4)
+        XCTAssertEqual(full.perFoot, 6, accuracy: 1e-12)
+        let p = try XCTUnwrap(ShopGeometry.taperPerUnit(includedAngle: full.includedAngle))
+        XCTAssertEqual(p, 0.5, accuracy: 1e-12)
+        for solved in [
+            ShopGeometry.taper(large: 1, small: 0.5, length: 0, perUnit: 0.5),
+            ShopGeometry.taper(large: 1, small: 0, length: 1, perUnit: 0.5),
+            ShopGeometry.taper(large: 0, small: 0.5, length: 1, perUnit: 0.5),
+        ] {
+            let s = try XCTUnwrap(solved)
+            XCTAssertEqual(s.large, 1, accuracy: 1e-12)
+            XCTAssertEqual(s.small, 0.5, accuracy: 1e-12)
+            XCTAssertEqual(s.length, 1, accuracy: 1e-12)
+        }
+        // 0.75 per foot is 3.5798° included.
+        let perFoot = try XCTUnwrap(ShopGeometry.taper(large: 1, small: 0, length: 4, perUnit: 0.75 / 12))
+        XCTAssertEqual(perFoot.includedAngle, 3.5798, accuracy: 1e-4)
+        XCTAssertNil(ShopGeometry.taper(large: 1, small: 0, length: 20, perUnit: 0.5))
+        XCTAssertNil(ShopGeometry.taper(large: 0.5, small: 1, length: 1, perUnit: 0))
+    }
 }

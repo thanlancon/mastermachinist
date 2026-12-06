@@ -146,7 +146,7 @@ enum MathFormat {
 
     static func angle(_ value: Double?) -> String {
         guard let value, value.isFinite else { return "—" }
-        return ShopFormat.trimmed(value, maxDigits: 4, minDigits: 1, locale: .current) + "°"
+        return ShopFormat.fixed(value, fractionDigits: 2, locale: .current) + "°"
     }
 }
 
@@ -315,10 +315,10 @@ struct ConverterCard: View {
     var body: some View {
         Form {
             Section {
-                NumberField(title: "Inches", unit: "in", value: $inches, digits: 4) {
+                NumberField(title: "Inches", unit: "in", value: $inches, digits: 4, fixed: true) {
                     millimeters = UnitConversion.millimeters(inches: inches)
                 }
-                NumberField(title: "Millimetres", unit: "mm", value: $millimeters, digits: 3) {
+                NumberField(title: "Millimetres", unit: "mm", value: $millimeters, digits: 4, fixed: true) {
                     inches = UnitConversion.inches(millimeters: millimeters)
                 }
             } header: {
@@ -327,7 +327,7 @@ struct ConverterCard: View {
                 Text("Type in either field. 1 in = 25.4 mm.")
             }
             Section {
-                NumberField(title: "Decimal", unit: "in", value: $decimal, digits: 4)
+                NumberField(title: "Decimal", unit: "in", value: $decimal, digits: 4, fixed: true)
                 let fraction = ShopGeometry.fraction(decimal)
                 LabeledContent("Nearest 64th", value: decimal > 0 ? fraction.text : "—")
                     .accessibilityIdentifier("result-fraction")
@@ -336,7 +336,7 @@ struct ConverterCard: View {
                 Text("Decimal → fraction")
             }
             Section {
-                NumberField(title: "Decimal degrees", unit: "°", value: $degrees, digits: 4) {
+                NumberField(title: "Decimal degrees", unit: "°", value: $degrees, digits: 4, fixed: true) {
                     let parts = ShopGeometry.dms(degrees)
                     d = Double(parts.degrees)
                     m = Double(parts.minutes)

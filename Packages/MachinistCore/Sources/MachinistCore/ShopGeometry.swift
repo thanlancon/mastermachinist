@@ -175,6 +175,41 @@ public enum ShopGeometry {
         return Taper(includedAngle: degrees(2 * atan(perUnit / 2)), perUnit: perUnit)
     }
 
+    /// A taper with all four sizes known.
+    public struct TaperSolution: Equatable, Sendable {
+        public var large: Double
+        public var small: Double
+        public var length: Double
+        /// Diameter change per unit of length.
+        public var perUnit: Double
+        public var includedAngle: Double { degrees(2 * atan(perUnit / 2)) }
+        public var perFoot: Double { perUnit * 12 }
+    }
+
+    /// Diameter change per unit of length for a taper with this included angle.
+    public static func taperPerUnit(includedAngle: Double) -> Double? {
+        guard includedAngle > 0, includedAngle < 180 else { return nil }
+        return 2 * tan(radians(includedAngle / 2))
+    }
+
+    /// Solves a taper from any three of large diameter D, small diameter d, length L and taper per unit.
+    /// Pass 0 for the one you don't have. Nil when the values can't make a taper (D must be larger than d).
+    public static func taper(large: Double, small: Double, length: Double, perUnit: Double) -> TaperSolution? {
+        let hasD = large > 0, hasd = small > 0, hasL = length > 0, hasP = perUnit > 0
+        var solution: TaperSolution?
+        if hasD && hasd && hasL {
+            solution = TaperSolution(large: large, small: small, length: length, perUnit: (large - small) / length)
+        } else if hasD && hasd && hasP {
+            solution = TaperSolution(large: large, small: small, length: (large - small) / perUnit, perUnit: perUnit)
+        } else if hasD && hasL && hasP {
+            solution = TaperSolution(large: large, small: large - perUnit * length, length: length, perUnit: perUnit)
+        } else if hasd && hasL && hasP {
+            solution = TaperSolution(large: small + perUnit * length, small: small, length: length, perUnit: perUnit)
+        }
+        guard let solution, solution.large > solution.small, solution.small >= 0, solution.length > 0, solution.perUnit > 0 else { return nil }
+        return solution
+    }
+
     // MARK: Three-wire thread measurement
 
     /// Best wire size for a 60° thread of pitch P: it touches the flanks at the pitch diameter.
