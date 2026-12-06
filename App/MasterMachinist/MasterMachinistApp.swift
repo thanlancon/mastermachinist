@@ -89,15 +89,33 @@ enum StoreRecovery {
     static var didRecover = false
 }
 
-/// The three parts of the app's main screen, picked from one menu at the top.
+/// The Library tab's sub menus: My Tool (your own tools), the Tap chart, and the Drill chart.
 enum MainSection: String, CaseIterable, Identifiable {
     case library, tapChart, drillChart
 
     var id: String { rawValue }
 
+    /// The word on the button. The charts show an icon in place of the word "Chart".
     var title: String {
         switch self {
-        case .library: return "Library"
+        case .library: return "My Tool"
+        case .tapChart: return "Tap"
+        case .drillChart: return "Drill"
+        }
+    }
+
+    var icon: String? {
+        switch self {
+        case .library: return nil
+        case .tapChart: return "tablecells"
+        case .drillChart: return "ruler"
+        }
+    }
+
+    /// What VoiceOver reads.
+    var spokenTitle: String {
+        switch self {
+        case .library: return "My Tool"
         case .tapChart: return "Tap Chart"
         case .drillChart: return "Drill Chart"
         }
@@ -135,19 +153,9 @@ struct RootView: View {
         }
     }
 
-    /// Library, Tap Chart, and Drill Chart share one screen. The menu at the top switches between them.
+    /// The Library tab: My Tool, the Tap chart, and the Drill chart, picked from the sub menu just above the tab bar.
     private var mainScreen: some View {
         VStack(spacing: 0) {
-            Picker("Show", selection: $section) {
-                ForEach(MainSection.allCases) { item in
-                    Text(item.title).tag(item)
-                }
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("main-section")
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Theme.background)
             Group {
                 switch section {
                 case .library:
@@ -159,6 +167,36 @@ struct RootView: View {
                 }
             }
             .frame(maxHeight: .infinity)
+            Divider()
+            HStack(spacing: 8) {
+                ForEach(MainSection.allCases) { item in
+                    Button {
+                        section = item
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(item.title)
+                            if let icon = item.icon {
+                                Image(systemName: icon)
+                            }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .foregroundStyle(section == item ? Color.white : Theme.blue)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(section == item ? Theme.blue : Theme.blue.opacity(0.12))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.spokenTitle)
+                    .accessibilityAddTraits(section == item ? .isSelected : [])
+                    .accessibilityIdentifier("section-\(item.rawValue)")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Theme.background)
         }
     }
 }
