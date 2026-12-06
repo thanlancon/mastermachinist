@@ -163,6 +163,7 @@ final class SmokeUITests: XCTestCase {
         hideKeyboard(app)
         XCTAssertTrue(findText("#10-32 UNF", in: app), "10-32 UNF was not found from the UNC tab")
         XCTAssertTrue(findText("#21", in: app))
+        XCTAssertTrue(findText("0.1590 · 76.4%", in: app), "The chart row should show the drill diameter before its thread %")
         capture("08a-chart-10-32-from-unc", app: app)
         // On its own tab the row shows only the size.
         app.buttons["UNF"].tap()
