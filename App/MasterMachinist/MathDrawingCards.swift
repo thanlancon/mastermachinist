@@ -95,8 +95,8 @@ struct TriangleCard: View {
 struct BoltCircleCard: View {
     private static let start = DiagramEntry([("count", 6), ("start", 0), ("cx", 0), ("cy", 0)])
     private static let spots: [String: (Double, Double)] = [
-        "diameter": (0.138, 0.08), "count": (0.862, 0.065), "start": (0.862, 0.19),
-        "cx": (0.25, 0.93), "cy": (0.75, 0.93),
+        "diameter": (0.138, 0.08), "start": (0.862, 0.19),
+        "cx": (0.138, 0.93), "count": (0.5, 0.93), "cy": (0.862, 0.93),
     ]
     @State private var entry = BoltCircleCard.start
 
@@ -122,7 +122,8 @@ struct BoltCircleCard: View {
                         return (cx + radius * cos(t) * sx, cy - radius * sin(t))
                     }
                     pen.line([(cx - 0.36 * sx, cy), (cx + 0.36 * sx, cy)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(cx, cy - 0.36), (cx, cy + 0.36)], width: 1, dashed: true, color: Theme.secondary)
+                    // The vertical center line stops short of the holes box below the circle.
+                    pen.line([(cx, cy - 0.36), (cx, cy + 0.34)], width: 1, dashed: true, color: Theme.secondary)
                     pen.circle(cx, cy, radius: r, dashed: true)
                     // Hole 1 sits at the start angle and the rest follow, counterclockwise.
                     let shown = max(1, min(24, count > 0 ? count : 6))
