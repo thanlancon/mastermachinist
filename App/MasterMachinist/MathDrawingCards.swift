@@ -93,7 +93,7 @@ struct BoltCircleCard: View {
     private static let start = DiagramEntry([("count", 6), ("start", 0), ("cx", 0), ("cy", 0)])
     private static let spots: [String: (Double, Double)] = [
         "diameter": (0.123, 0.08), "count": (0.877, 0.08), "start": (0.877, 0.225),
-        "cx": (0.25, 0.93), "cy": (0.75, 0.93), "spacing": (0.877, 0.80),
+        "cx": (0.25, 0.93), "cy": (0.75, 0.93),
     ]
     @State private var entry = BoltCircleCard.start
 
@@ -103,8 +103,8 @@ struct BoltCircleCard: View {
         ShopGeometry.boltCircle(diameter: entry["diameter"], count: count, startAngle: entry["start"], centerX: entry["cx"], centerY: entry["cy"])
     }
 
-    private func box(_ key: String, _ value: Double?, kind: BoxKind = .length, caption: String, readOnly: Bool = false) -> some View {
-        DiagramBox(key: key, entry: $entry, result: value, kind: kind, caption: caption, readOnly: readOnly).spot(Self.spots[key]!)
+    private func box(_ key: String, _ value: Double?, kind: BoxKind = .length, caption: String) -> some View {
+        DiagramBox(key: key, entry: $entry, result: value, kind: kind, caption: caption).spot(Self.spots[key]!)
     }
 
     var body: some View {
@@ -121,25 +121,20 @@ struct BoltCircleCard: View {
                     pen.line([(cx - 0.36 * sx, cy), (cx + 0.36 * sx, cy)], width: 1, dashed: true, color: Theme.secondary)
                     pen.line([(cx, cy - 0.36), (cx, cy + 0.36)], width: 1, dashed: true, color: Theme.secondary)
                     pen.circle(cx, cy, radius: r, dashed: true)
-                    // A sketch, not to scale: hole 1 is drawn at about 2 o'clock so its start angle line is easy to see.
+                    // Hole 1 sits at the start angle and the rest follow, counterclockwise.
                     let shown = max(1, min(24, count > 0 ? count : 6))
-                    let first = 30.0, step = 360.0 / Double(shown)
+                    let first = entry["start"], step = 360.0 / Double(shown)
                     for index in 0..<shown {
                         let p = at(first + step * Double(index), r)
                         pen.circle(p.0, p.1, radius: 0.03, color: index == 0 ? Theme.blue : Theme.label, filled: true)
                     }
-                    pen.line([(cx, cy), at(first, r)], width: 1, color: Theme.blue)
-                    pen.arc(cx, cy, radius: 0.12, from: 0, to: first)
+                    pen.line([(cx, cy), at(first, r)], width: 1.5, color: Theme.blue)
+                    if abs(first) > 0.01 { pen.arc(cx, cy, radius: 0.12, from: min(0, first), to: max(0, first)) }
                     pen.circle(cx, cy, radius: 0.01, filled: true)
-                    // Hole to hole: from hole 1 to its neighbour clockwise.
-                    let h1 = at(first, r), h2 = at(first - step, r)
-                    if shown > 1 { pen.line([h1, h2], width: 1, color: Theme.blue) }
                     let targets: [String: (Double, Double)] = [
                         "diameter": at(135, r),
-                        "count": at(first + step, r),
                         "start": at(first / 2, 0.12),
                         "cx": (cx, cy), "cy": (cx, cy),
-                        "spacing": ((h1.0 + h2.0) / 2, (h1.1 + h2.1) / 2),
                     ]
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
@@ -148,10 +143,9 @@ struct BoltCircleCard: View {
                     box("start", nil, kind: .angle, caption: "start angle")
                     box("cx", nil, caption: "center X")
                     box("cy", nil, caption: "center Y")
-                    box("spacing", ShopGeometry.boltSpacing(diameter: entry["diameter"], count: count), caption: "hole to hole", readOnly: true)
                 }
             } footer: {
-                Text("0° points right (+X) and angles go counterclockwise. Hole 1 is at the start angle. The drawing is a sketch: hole 1 is always drawn at about 2 o'clock.")
+                Text("0° points right (+X) and angles go counterclockwise. Hole 1 (blue) is at the start angle.")
             }
             Section("Holes") {
                 if list.isEmpty {
@@ -180,7 +174,7 @@ struct CountersinkCard: View {
     private static let linked = ["diameter", "depth"]
     private static let start = DiagramEntry([("angle", 90), ("tip", 0)])
     private static let spots: [String: (Double, Double)] = [
-        "diameter": (0.38, 0.10), "depth": (0.86, 0.62), "angle": (0.86, 0.28), "tip": (0.38, 0.91),
+        "tool": (0.86, 0.10), "diameter": (0.12, 0.70), "angle": (0.46, 0.60), "tip": (0.46, 0.93), "depth": (0.78, 0.70),
     ]
     @State private var entry = CountersinkCard.start
 
@@ -197,30 +191,54 @@ struct CountersinkCard: View {
     }
 
     var body: some View {
+        let top = diameter
         Form {
             DrawingSection {
-                DrawingInput(height: 300) { pen in
-                    let part: [(Double, Double)] = [(0.02, 0.45), (0.18, 0.45), (0.33, 0.78), (0.43, 0.78), (0.58, 0.45), (0.98, 0.45), (0.98, 0.98), (0.02, 0.98)]
+                DrawingInput(height: 340) { pen in
+                    // The part, with the countersink cut into its top surface at y 0.55.
+                    let part: [(Double, Double)] = [(0.0, 0.55), (0.265, 0.55), (0.40, 0.82), (0.52, 0.82), (0.655, 0.55), (1.0, 0.55), (1.0, 1.0), (0.0, 1.0)]
                     pen.fill(part, color: Theme.secondary.opacity(0.15))
                     pen.line(Array(part.prefix(6)))
-                    pen.line([(0.18, 0.45), (0.18, 0.27)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.58, 0.45), (0.58, 0.27)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.18, 0.31, 0.58, 0.31)
-                    pen.line([(0.58, 0.45), (0.69, 0.45)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.43, 0.78), (0.69, 0.78)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.66, 0.45, 0.66, 0.78)
+                    // The tool: body, and a cone that starts a little above the surface and ends in a flat tip.
+                    let tool: [(Double, Double)] = [(0.20, 0.16), (0.72, 0.16), (0.72, 0.42), (0.52, 0.82), (0.40, 0.82), (0.20, 0.42)]
+                    pen.fill(tool, color: Theme.blue.opacity(0.10))
+                    pen.line(tool, color: Theme.blue, closed: true)
+                    pen.line([(0.20, 0.42), (0.72, 0.42)], width: 1, color: Theme.blue)
+                    // Tool diameter across the top.
+                    pen.line([(0.20, 0.16), (0.20, 0.07)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.72, 0.16), (0.72, 0.07)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.20, 0.10, 0.72, 0.10)
+                    // Countersink diameter where the cone meets the surface.
+                    pen.line([(0.265, 0.55), (0.265, 0.46)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.655, 0.55), (0.655, 0.46)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.265, 0.48, 0.655, 0.48)
+                    // Z: surface to tip.
+                    pen.line([(0.655, 0.55), (0.96, 0.55)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.52, 0.82), (0.96, 0.82)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.93, 0.55, 0.93, 0.82)
+                    // The tool angle arc, centered where the cone's sides would meet.
+                    let side = degreesOf((0.94 - 0.42) * Double(pen.size.height), (0.46 - 0.20) * Double(pen.size.width))
+                    pen.arc(0.46, 0.94, radius: 0.25, from: side, to: 180 - side)
                     let targets: [String: (Double, Double)] = [
-                        "diameter": (0.38, 0.31), "depth": (0.66, 0.62), "angle": (0.47, 0.56), "tip": (0.38, 0.78),
+                        "tool": (0.62, 0.10), "diameter": (0.40, 0.48), "tip": (0.46, 0.82), "depth": (0.93, 0.70),
                     ]
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
-                    DiagramBox(key: "diameter", entry: $entry, result: diameter, caption: "top diameter", group: Self.linked, keep: 1).spot(Self.spots["diameter"]!)
+                    DiagramBox(key: "tool", entry: $entry, result: nil, caption: "tool diameter").spot(Self.spots["tool"]!)
+                    DiagramBox(key: "diameter", entry: $entry, result: top, caption: "countersink dia", group: Self.linked, keep: 1).spot(Self.spots["diameter"]!)
                     DiagramBox(key: "depth", entry: $entry, result: depth, caption: "Z depth", group: Self.linked, keep: 1).spot(Self.spots["depth"]!)
                     DiagramBox(key: "angle", entry: $entry, result: nil, kind: .angle, caption: "tool angle").spot(Self.spots["angle"]!)
                     DiagramBox(key: "tip", entry: $entry, result: nil, caption: "tip").spot(Self.spots["tip"]!)
                 }
+                if let top, entry["tool"] > 0, top > entry["tool"] + 1e-12 {
+                    Label("The countersink is wider than the tool: this tool can only reach \(MathFormat.length(entry["tool"])) across.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("countersink-warning")
+                }
             } footer: {
-                Text("Type the top diameter to get the Z depth, or the Z depth to get the diameter: the one you typed last drives the other. Tool angle: 82° for most inch flat-head screws, 90° for metric, 90° or 120° for spot drills. Tip is the flat on the tool: 0 for a sharp point.")
+                Text("Type the countersink diameter to get the Z depth, or the Z depth to get the diameter: the one you typed last drives the other. Tool angle: 82° for most inch flat-head screws, 90° for metric, 90° or 120° for spot drills. Tip is the flat on the tool: 0 for a sharp point. Tool diameter is only used to check the tool is big enough.")
             }
         }
         .toolbar { ClearButton { entry = Self.start } }
