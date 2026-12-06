@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import MachinistCore
 
+/// A tool in the Library. Schema V3 (1.5). Every value is the tool's own copy; nothing links to a chart.
 @Model
 final class SDTool {
     var id: UUID
@@ -12,6 +13,7 @@ final class SDTool {
     var notes: String
     var isFavorite: Bool
     var unitOverrideRaw: String
+    // End mill and drill
     var diameterInches: Double
     var fluteCount: Int
     var coating: String
@@ -19,18 +21,13 @@ final class SDTool {
     var widthOfCutInches: Double
     var pointAngleDegrees: Double
     var peckInches: Double
-    var threadDesignation: String
-    var threadsPerInch: Double
-    var pitchInches: Double
+    // Tap
+    var threadSize: String = ""
+    var threadSeriesRaw: String = ""
     var majorDiameterInches: Double
-    var includesCut: Bool
-    var includesForm: Bool
-    var hasCutDrill: Bool
-    var cutDrillInches: Double
-    var cutDrillName: String
-    var hasFormDrill: Bool
-    var formDrillInches: Double
-    var formDrillName: String
+    var pitchInches: Double
+    var tapDrillInches: Double? = nil
+    var tapDrillName: String = ""
     var createdAt: Date
     var updatedAt: Date
 
@@ -53,18 +50,12 @@ final class SDTool {
         self.widthOfCutInches = 0
         self.pointAngleDegrees = 118
         self.peckInches = 0
-        self.threadDesignation = ""
-        self.threadsPerInch = 0
-        self.pitchInches = 0
+        self.threadSize = ""
+        self.threadSeriesRaw = ""
         self.majorDiameterInches = 0
-        self.includesCut = kind == .tap
-        self.includesForm = false
-        self.hasCutDrill = false
-        self.cutDrillInches = 0
-        self.cutDrillName = ""
-        self.hasFormDrill = false
-        self.formDrillInches = 0
-        self.formDrillName = ""
+        self.pitchInches = 0
+        self.tapDrillInches = nil
+        self.tapDrillName = ""
         self.createdAt = Date()
         self.updatedAt = Date()
         self.materials = []
@@ -73,6 +64,11 @@ final class SDTool {
     var kind: ToolKind {
         get { ToolKind(rawValue: kindRaw) ?? .endMill }
         set { kindRaw = newValue.rawValue }
+    }
+
+    var threadSeries: ThreadSeries? {
+        get { ThreadSeries(rawValue: threadSeriesRaw) }
+        set { threadSeriesRaw = newValue?.rawValue ?? "" }
     }
 
     var cuttingDiameterInches: Double {
@@ -105,16 +101,12 @@ final class SDTool {
             widthOfCutInches: widthOfCutInches,
             pointAngleDegrees: pointAngleDegrees,
             peckInches: peckInches,
-            threadDesignation: threadDesignation,
-            threadsPerInch: threadsPerInch,
-            pitchInches: pitchInches,
+            threadSize: threadSize,
+            threadSeries: threadSeries,
             majorDiameterInches: majorDiameterInches,
-            includesCut: includesCut,
-            includesForm: includesForm,
-            cutDrillInches: hasCutDrill ? cutDrillInches : nil,
-            cutDrillName: cutDrillName,
-            formDrillInches: hasFormDrill ? formDrillInches : nil,
-            formDrillName: formDrillName,
+            pitchInches: pitchInches,
+            tapDrillInches: tapDrillInches,
+            tapDrillName: tapDrillName,
             createdAt: Timestamp.string(createdAt),
             updatedAt: Timestamp.string(updatedAt),
             materials: rows.map { $0.snapshot() }
@@ -137,18 +129,12 @@ final class SDTool {
         widthOfCutInches = snapshot.widthOfCutInches
         pointAngleDegrees = snapshot.pointAngleDegrees
         peckInches = snapshot.peckInches
-        threadDesignation = snapshot.threadDesignation
-        threadsPerInch = snapshot.threadsPerInch
-        pitchInches = snapshot.pitchInches
+        threadSize = snapshot.threadSize
+        threadSeries = snapshot.threadSeries
         majorDiameterInches = snapshot.majorDiameterInches
-        includesCut = snapshot.includesCut
-        includesForm = snapshot.includesForm
-        hasCutDrill = snapshot.cutDrillInches != nil
-        cutDrillInches = snapshot.cutDrillInches ?? 0
-        cutDrillName = snapshot.cutDrillName
-        hasFormDrill = snapshot.formDrillInches != nil
-        formDrillInches = snapshot.formDrillInches ?? 0
-        formDrillName = snapshot.formDrillName
+        pitchInches = snapshot.pitchInches
+        tapDrillInches = snapshot.tapDrillInches
+        tapDrillName = snapshot.tapDrillName
         createdAt = Timestamp.date(snapshot.createdAt)
         updatedAt = Timestamp.date(snapshot.updatedAt)
     }
@@ -164,10 +150,9 @@ final class SDMaterial {
     var notes: String
     var sortIndex: Int
     var tool: SDTool?
-    /// Schema V2: a tap's drill for this material only. hasDrill false uses the tool's drill.
-    var hasDrill: Bool = false
-    var drillInches: Double = 0
-    var drillName: String = ""
+    /// Tap only: a tap drill for this material. Nil uses the tool's tap drill.
+    var tapDrillInches: Double? = nil
+    var tapDrillName: String = ""
 
     init(
         id: UUID = UUID(),
@@ -196,8 +181,8 @@ final class SDMaterial {
             chipInches: chipInches,
             notes: notes,
             sortIndex: sortIndex,
-            drillInches: hasDrill ? drillInches : nil,
-            drillName: hasDrill ? drillName : nil
+            tapDrillInches: tapDrillInches,
+            tapDrillName: tapDrillInches == nil ? "" : tapDrillName
         )
     }
 
@@ -209,9 +194,8 @@ final class SDMaterial {
         chipInches = snapshot.chipInches
         notes = snapshot.notes
         sortIndex = snapshot.sortIndex
-        hasDrill = snapshot.drillInches != nil
-        drillInches = snapshot.drillInches ?? 0
-        drillName = snapshot.drillName ?? ""
+        tapDrillInches = snapshot.tapDrillInches
+        tapDrillName = snapshot.tapDrillInches == nil ? "" : snapshot.tapDrillName
     }
 }
 
@@ -225,41 +209,6 @@ final class SDCustomMaterial {
         self.id = id
         self.groupName = groupName
         self.name = name
-    }
-}
-
-@Model
-final class SDChartEdit {
-    var rowID: String
-    var isHidden: Bool
-    var hasTargetOverride: Bool
-    var targetPercent: Double
-    var hasDrillOverride: Bool
-    var drillInches: Double
-    var note: String
-    var isCustom: Bool
-    var seriesRaw: String
-    var styleRaw: String
-    var designation: String
-    var majorInches: Double
-    var pitchInches: Double
-    var familyRaw: String
-
-    init(rowID: String, isCustom: Bool = false) {
-        self.rowID = rowID
-        self.isHidden = false
-        self.hasTargetOverride = false
-        self.targetPercent = 0
-        self.hasDrillOverride = false
-        self.drillInches = 0
-        self.note = ""
-        self.isCustom = isCustom
-        self.seriesRaw = ThreadSeries.custom.rawValue
-        self.styleRaw = TapStyle.cut.rawValue
-        self.designation = ""
-        self.majorInches = 0
-        self.pitchInches = 0
-        self.familyRaw = DrillFamily.inch.rawValue
     }
 }
 

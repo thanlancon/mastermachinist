@@ -6,13 +6,11 @@ import Foundation
 /// RPM is then rounded to the nearest whole number, and feed is calculated
 /// from that whole RPM, because a machine runs at an integer spindle speed.
 ///
-/// Cut tap drill:  major − (% × pitch / 76.98)
-/// Form tap drill: major − (0.0068 × % × pitch)
+/// Tap drill (cut taps): major − (% × pitch / 76.98)
 /// Pitch and diameters are in the same unit. Stored lengths in this module
 /// are inches unless a function says otherwise.
 public enum ShopMath {
     public static let cutThreadDivisor = 76.98
-    public static let formThreadFactor = 0.0068
     /// OSG prints 0.01299, which is 1.299/100 rounded. 1/76.98 differs in the 7th digit.
     public static let osgCutFactor = 0.01299
     public static let millimetersPerInch = 25.4
@@ -33,34 +31,16 @@ public enum ShopMath {
         return Int(exact.rounded(.toNearestOrAwayFromZero))
     }
 
-    public static func drillDiameter(
-        major: Double,
-        pitch: Double,
-        percent: Double,
-        style: TapStyle
-    ) -> Double? {
+    /// The hole for a cut tap at `percent` thread: major − (% × pitch / 76.98).
+    public static func drillDiameter(major: Double, pitch: Double, percent: Double) -> Double? {
         guard major.isFinite, pitch > 0, percent.isFinite else { return nil }
-        switch style {
-        case .cut:
-            return major - (percent * pitch / cutThreadDivisor)
-        case .form:
-            return major - (formThreadFactor * percent * pitch)
-        }
+        return major - (percent * pitch / cutThreadDivisor)
     }
 
-    public static func percentOfThread(
-        major: Double,
-        pitch: Double,
-        drill: Double,
-        style: TapStyle
-    ) -> Double? {
+    /// The thread percent a drill gives in a cut tap.
+    public static func percentOfThread(major: Double, pitch: Double, drill: Double) -> Double? {
         guard major.isFinite, pitch > 0, drill.isFinite else { return nil }
-        switch style {
-        case .cut:
-            return (major - drill) * cutThreadDivisor / pitch
-        case .form:
-            return (major - drill) / (formThreadFactor * pitch)
-        }
+        return (major - drill) * cutThreadDivisor / pitch
     }
 
     public static func pitchInches(threadsPerInch tpi: Double) -> Double? {
@@ -131,12 +111,6 @@ public enum ToolKind: String, Codable, Sendable, CaseIterable {
     }
 }
 
-public enum TapStyle: String, Codable, Sendable, CaseIterable {
-    case cut
-    case form
-
-    public var title: String { self == .cut ? "Cut" : "Form" }
-}
 
 public struct DerivedCutting: Equatable, Sendable {
     public var rpmExact: Double?
@@ -438,8 +412,7 @@ public enum ShopFormat {
     }
 
     public static func chip(_ inches: Double, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
-        let value = unit == .metric ? UnitConversion.millimeters(inches: inches) : inches
-        return fixed(value, fractionDigits: 4, locale: locale)
+        length(inches, unit: unit, locale: locale)
     }
 
     public static func feed(_ inchesPerMinute: Double?, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
@@ -450,22 +423,32 @@ public enum ShopFormat {
         return fixed(value, fractionDigits: 2, locale: locale)
     }
 
-    public static func length(_ inches: Double, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
-        switch unit {
-        case .inch:
-            return trimmed(inches, maxDigits: 4, minDigits: 3, locale: locale)
-        case .metric:
-            return trimmed(UnitConversion.millimeters(inches: inches), maxDigits: 3, minDigits: 1, locale: locale)
-        }
+    /// Decimal places for a size: 4 for inches, 3 for millimetres. Every size on screen uses these.
+    public static func lengthDigits(_ unit: UnitSystem) -> Int {
+        unit == .inch ? 4 : 3
     }
 
+    /// A size in the given unit: 0.2500 (inch) or 6.350 (mm).
+    public static func length(_ inches: Double, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
+        let value = unit == .metric ? UnitConversion.millimeters(inches: inches) : inches
+        return fixed(value, fractionDigits: lengthDigits(unit), locale: locale)
+    }
+
+    /// Same as `length`. Kept so drill sizes read the same as every other size.
     public static func drillSize(_ inches: Double, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
-        switch unit {
-        case .inch:
-            return fixed(inches, fractionDigits: 4, locale: locale)
-        case .metric:
-            return trimmed(UnitConversion.millimeters(inches: inches), maxDigits: 3, minDigits: 1, locale: locale)
+        length(inches, unit: unit, locale: locale)
+    }
+
+    /// How a drill reads everywhere: "#7 · 0.2010 in". A name that is already the size in this
+    /// unit ("10.2 mm" on a metric screen) shows only the size. No drill shows "—".
+    public static func drill(name: String, inches: Double?, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
+        guard let inches, inches > 0, inches.isFinite else { return "—" }
+        let size = length(inches, unit: unit, locale: locale) + " " + unit.lengthUnit
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty || trimmed.hasSuffix(" " + unit.lengthUnit) {
+            return size
         }
+        return trimmed + " · " + size
     }
 
     public static func percent(_ value: Double?, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
@@ -474,21 +457,17 @@ public enum ShopFormat {
     }
 
     public static func calculatedHole(_ inches: Double, metric: Bool, locale: Locale = Locale(identifier: "en_US_POSIX")) -> String {
-        if metric {
-            return trimmed(UnitConversion.millimeters(inches: inches), maxDigits: 3, minDigits: 3, locale: locale)
-        }
-        return fixed(inches, fractionDigits: 4, locale: locale)
+        length(inches, unit: metric ? .metric : .inch, locale: locale)
     }
 }
 
 public enum ShopCopy {
     public static let disclaimer = "Speeds, feeds, and tap drill sizes are entered by you or calculated from what you entered. They are not recommendations. Always check them against the tool maker's data before cutting."
-    public static let chartNote = "Cut taps at 75% thread. Each inch row uses the US number, letter, or fraction drill nearest the 75% hole, from the OSG and Tapmatic charts. Hole = major − (% × pitch / 76.98). No stock drill gives exactly 75%, so the Actual column shows the thread percent the chosen drill really gives. Where the charts disagree, the row uses OSG. These are hole sizes, not cutting speeds. Edit or hide a row, or add your own."
-    public static let chartFootnote = "Cut taps, 75% thread. Each row uses the US drill nearest the 75% hole, checked against OSG USA and Tapmatic. Actual percent is for that drill. Edit or hide a row, or add your own."
-    public static let chartFormFootnote = "Form taps use a larger pre-hole than cut taps. Inch rows use the US number, letter, or fraction drill nearest the 65% hole, major − (0.0068 × % × pitch). Actual percent is for that drill. Edit or hide a row, or add your own."
-    public static let chartMetricNote = "The drill on each shipped row comes from the OSG and Tapmatic charts. Metric rows use the millimetre drill OSG prints. Actual percent is computed from that drill: hole = major − (% × pitch / 76.98) for a cut tap, and hole = major − (0.0068 × % × pitch) for a form tap. Where the charts disagree, the row uses OSG. A metric forming tap uses a 0.05 mm drill inside OSG's 6HX range, nearest the midpoint, because Tapmatic's chart does not list forming taps. M2×0.4 and M2.5×0.45 use the 0.01 mm midpoint (1.83 mm and 2.33 mm) because those windows have no 0.05 mm step. M24×2, which has no 6HX row, uses the 0.05 mm step nearest the 65% hole (23.1 mm). These are hole sizes, not cutting speeds. Edit or hide a row, or add your own."
-    public static let chartMetricFootnote = "Cut taps. Metric rows use OSG's millimetre drill. Actual percent is for that drill. Edit or hide a row, or add your own."
-    public static let chartMetricFormFootnote = "Form taps use a larger pre-hole than cut taps. Metric rows use a 0.05 mm drill inside OSG's 6HX range, nearest the midpoint. M2×0.4 and M2.5×0.45 use the 0.01 mm midpoint (1.83 mm and 2.33 mm) because those windows have no 0.05 mm step. M24×2, which has no 6HX row, uses the 0.05 mm step nearest the 65% hole (23.1 mm). Actual percent is for that drill. Edit or hide a row, or add your own."
+    public static let chartNote = "Cut taps at 75% thread. Each inch row uses the US number, letter, or fraction drill nearest the 75% hole, from the OSG and Tapmatic charts. Hole = major − (% × pitch / 76.98). No stock drill gives exactly 75%, so the Thread % column shows the percent the chosen drill really gives. Where the charts disagree, the row uses OSG. These are hole sizes, not cutting speeds. The chart is a standard reference and cannot be edited."
+    public static let chartFootnote = "Cut taps, 75% thread. Each row uses the US drill nearest the 75% hole, checked against OSG USA and Tapmatic. Thread % is for that drill. Tap a row for details, or swipe it to add it to the Library."
+    public static let chartMetricNote = "The drill on each row comes from the OSG and Tapmatic charts. Metric rows use the millimetre drill OSG prints. Thread % is computed from that drill: hole = major − (% × pitch / 76.98). Where the charts disagree, the row uses OSG. These are hole sizes, not cutting speeds. The chart is a standard reference and cannot be edited."
+    public static let chartMetricFootnote = "Cut taps. Metric rows use OSG's millimetre drill. Thread % is for that drill. Tap a row for details, or swipe it to add it to the Library."
+    public static let tapDrillFooter = "Type a thread % to get the nearest stock drill, or choose a drill from the chart. Drill size can't be typed. Actual thread is the percent that drill gives."
     public static let backupHint = "These numbers stay on this iPhone. Export a backup from Settings."
     public static let noRecommendedSpeeds = "MasterMachinist does not ship recommended cutting speeds."
 }

@@ -19,20 +19,6 @@
       "metric": false
     },
     {
-      "id": "unc-form-2-56",
-      "series": "unc",
-      "style": "form",
-      "designation": "#2-56 UNC",
-      "majorInches": 0.086,
-      "pitchInches": 0.017857142857142856,
-      "targetPercent": 65.0,
-      "calcInches": 0.07810714285714285,
-      "drillName": "5/64",
-      "drillInches": 0.078125,
-      "actualPercent": 64.85294117647054,
-      "metric": false
-    },
-    {
       "id": "unc-cut-3-48",
       "series": "unc",
       "style": "cut",
@@ -44,20 +30,6 @@
       "drillName": "#47",
       "drillInches": 0.0785,
       "actualPercent": 75.74832000000002,
-      "metric": false
-    },
-    {
-      "id": "unc-form-3-48",
-      "series": "unc",
-      "style": "form",
-      "designation": "#3-48 UNC",
-      "majorInches": 0.099,
-      "pitchInches": 0.020833333333333332,
-      "targetPercent": 65.0,
-      "calcInches": 0.08979166666666667,
-      "drillName": "#43",
-      "drillInches": 0.089,
-      "actualPercent": 70.58823529411772,
       "metric": false
     },
     {
@@ -75,20 +47,6 @@
       "metric": false
     },
     {
-      "id": "unc-form-4-40",
-      "series": "unc",
-      "style": "form",
-      "designation": "#4-40 UNC",
-      "majorInches": 0.112,
-      "pitchInches": 0.025,
-      "targetPercent": 65.0,
-      "calcInches": 0.10095,
-      "drillName": "#38",
-      "drillInches": 0.1015,
-      "actualPercent": 61.76470588235291,
-      "metric": false
-    },
-    {
       "id": "unc-cut-5-40",
       "series": "unc",
       "style": "cut",
@@ -100,20 +58,6 @@
       "drillName": "#38",
       "drillInches": 0.1015,
       "actualPercent": 72.36119999999997,
-      "metric": false
-    },
-    {
-      "id": "unc-form-5-40",
-      "series": "unc",
-      "style": "form",
-      "designation": "#5-40 UNC",
-      "majorInches": 0.125,
-      "pitchInches": 0.025,
-      "targetPercent": 65.0,
-      "calcInches": 0.11395,
-      "drillName": "#33",
-      "drillInches": 0.113,
-      "actualPercent": 70.58823529411762,
       "metric": false
     },
     {
@@ -131,20 +75,6 @@
       "metric": false
     },
     {
-      "id": "unc-form-6-32",
-      "series": "unc",
-      "style": "form",
-      "designation": "#6-32 UNC",
-      "majorInches": 0.138,
-      "pitchInches": 0.03125,
-      "targetPercent": 65.0,
-      "calcInches": 0.1241875,
-      "drillName": "1/8",
-      "drillInches": 0.125,
-      "actualPercent": 61.176470588235354,
-      "metric": false
-    },
-    {
       "id": "unc-cut-8-32",
       "series": "unc",
       "style": "cut",
@@ -156,20 +86,6 @@
       "drillName": "#29",
       "drillInches": 0.136,
       "actualPercent": 68.97408,
-      "metric": false
-    },
-    {
-      "id": "unc-form-8-32",
-      "series": "unc",
-      "style": "form",
-      "designation": "#8-32 UNC",
-      "majorInches": 0.164,
-      "pitchInches": 0.03125,
-      "targetPercent": 65.0,
-      "calcInches": 0.1501875,
-      "drillName": "#25",
-      "drillInches": 0.1495,
-      "actualPercent": 68.23529411764713,
       "metric": false
     },
     {
@@ -187,20 +103,6 @@
       "metric": false
     },
     {
-      "id": "unc-form-10-24",
-      "series": "unc",
-      "style": "form",
-      "designation": "#10-24 UNC",
-      "majorInches": 0.19,
-      "pitchInches": 0.041666666666666664,
-      "targetPercent": 65.0,
-      "calcInches": 0.17158333333333334,
-      "drillName": "11/64",
-      "drillInches": 0.171875,
-      "actualPercent": 63.97058823529413,
-      "metric": false
-    },
-    {
       "id": "unc-cut-12-24",
       "series": "unc",
       "style": "cut",
@@ -212,20 +114,6 @@
       "drillName": "#16",
       "drillInches": 0.177,
       "actualPercent": 72.05328000000003,
-      "metric": false
-    },
-    {
-      "id": "unc-form-12-24",
-      "series": "unc",
-      "style": "form",
-      "designation": "#12-24 UNC",
-      "majorInches": 0.216,
-      "pitchInches": 0.041666666666666664,
-      "targetPercent": 65.0,
-      "calcInches": 0.19758333333333333,
-      "drillName": "#8",
-      "drillInches": 0.199,
-      "actualPercent": 59.999999999999964,
       "metric": false
     },
     {
@@ -243,20 +131,6 @@
       "metric": false
     },
     {
-      "id": "unc-form-1_4-20",
-      "series": "unc",
-      "style": "form",
-      "designation": "1/4-20 UNC",
-      "majorInches": 0.25,
-      "pitchInches": 0.05,
-      "targetPercent": 65.0,
-      "calcInches": 0.2279,
-      "drillName": "#1",
-      "drillInches": 0.228,
-      "actualPercent": 64.70588235294115,
-      "metric": false
-    },
-    {
       "id": "unc-cut-5_16-18",
       "series": "unc",
       "style": "cut",
@@ -268,20 +142,6 @@
       "drillName": "F",
       "drillInches": 0.257,
       "actualPercent": 76.90302,
-      "metric": false
-    },
-    {
-      "id": "unc-form-5_16-18",
-      "series": "unc",
-      "style": "form",
-      "designation": "5/16-18 UNC",
-      "majorInches": 0.3125,
-      "pitchInches": 0.05555555555555555,
-      "targetPercent": 65.0,
-      "calcInches": 0.28794444444444445,
-      "drillName": "L",
-      "drillInches": 0.29,
-      "actualPercent": 59.558823529411825,
       "metric": false
     },
     {
@@ -299,20 +159,6 @@
       "metric": false
     },
     {
-      "id": "unc-form-3_8-16",
-      "series": "unc",
-      "style": "form",
-      "designation": "3/8-16 UNC",
-      "majorInches": 0.375,
-      "pitchInches": 0.0625,
-      "targetPercent": 65.0,
-      "calcInches": 0.347375,
-      "drillName": "S",
-      "drillInches": 0.348,
-      "actualPercent": 63.52941176470594,
-      "metric": false
-    },
-    {
       "id": "unc-cut-7_16-14",
       "series": "unc",
       "style": "cut",
@@ -324,20 +170,6 @@
       "drillName": "U",
       "drillInches": 0.368,
       "actualPercent": 74.90154000000001,
-      "metric": false
-    },
-    {
-      "id": "unc-form-7_16-14",
-      "series": "unc",
-      "style": "form",
-      "designation": "7/16-14 UNC",
-      "majorInches": 0.4375,
-      "pitchInches": 0.07142857142857142,
-      "targetPercent": 65.0,
-      "calcInches": 0.4059285714285714,
-      "drillName": "13/32",
-      "drillInches": 0.40625,
-      "actualPercent": 64.33823529411765,
       "metric": false
     },
     {
@@ -355,20 +187,6 @@
       "metric": false
     },
     {
-      "id": "unc-form-1_2-13",
-      "series": "unc",
-      "style": "form",
-      "designation": "1/2-13 UNC",
-      "majorInches": 0.5,
-      "pitchInches": 0.07692307692307693,
-      "targetPercent": 65.0,
-      "calcInches": 0.466,
-      "drillName": "15/32",
-      "drillInches": 0.46875,
-      "actualPercent": 59.74264705882353,
-      "metric": false
-    },
-    {
       "id": "unc-cut-9_16-12",
       "series": "unc",
       "style": "cut",
@@ -380,20 +198,6 @@
       "drillName": "31/64",
       "drillInches": 0.484375,
       "actualPercent": 72.16875000000002,
-      "metric": false
-    },
-    {
-      "id": "unc-form-9_16-12",
-      "series": "unc",
-      "style": "form",
-      "designation": "9/16-12 UNC",
-      "majorInches": 0.5625,
-      "pitchInches": 0.08333333333333333,
-      "targetPercent": 65.0,
-      "calcInches": 0.5256666666666667,
-      "drillName": "17/32",
-      "drillInches": 0.53125,
-      "actualPercent": 55.14705882352942,
       "metric": false
     },
     {
@@ -411,20 +215,6 @@
       "metric": false
     },
     {
-      "id": "unc-form-5_8-11",
-      "series": "unc",
-      "style": "form",
-      "designation": "5/8-11 UNC",
-      "majorInches": 0.625,
-      "pitchInches": 0.09090909090909091,
-      "targetPercent": 65.0,
-      "calcInches": 0.5848181818181818,
-      "drillName": "37/64",
-      "drillInches": 0.578125,
-      "actualPercent": 75.82720588235294,
-      "metric": false
-    },
-    {
       "id": "unc-cut-3_4-10",
       "series": "unc",
       "style": "cut",
@@ -436,20 +226,6 @@
       "drillName": "21/32",
       "drillInches": 0.65625,
       "actualPercent": 72.16874999999999,
-      "metric": false
-    },
-    {
-      "id": "unc-form-3_4-10",
-      "series": "unc",
-      "style": "form",
-      "designation": "3/4-10 UNC",
-      "majorInches": 0.75,
-      "pitchInches": 0.1,
-      "targetPercent": 65.0,
-      "calcInches": 0.7058,
-      "drillName": "45/64",
-      "drillInches": 0.703125,
-      "actualPercent": 68.93382352941175,
       "metric": false
     },
     {
@@ -467,20 +243,6 @@
       "metric": false
     },
     {
-      "id": "unc-form-7_8-9",
-      "series": "unc",
-      "style": "form",
-      "designation": "7/8-9 UNC",
-      "majorInches": 0.875,
-      "pitchInches": 0.1111111111111111,
-      "targetPercent": 65.0,
-      "calcInches": 0.8258888888888889,
-      "drillName": "53/64",
-      "drillInches": 0.828125,
-      "actualPercent": 62.0404411764706,
-      "metric": false
-    },
-    {
       "id": "unc-cut-1-8",
       "series": "unc",
       "style": "cut",
@@ -492,20 +254,6 @@
       "drillName": "7/8",
       "drillInches": 0.875,
       "actualPercent": 76.98,
-      "metric": false
-    },
-    {
-      "id": "unc-form-1-8",
-      "series": "unc",
-      "style": "form",
-      "designation": "1-8 UNC",
-      "majorInches": 1.0,
-      "pitchInches": 0.125,
-      "targetPercent": 65.0,
-      "calcInches": 0.94475,
-      "drillName": "15/16",
-      "drillInches": 0.9375,
-      "actualPercent": 73.52941176470588,
       "metric": false
     },
     {
@@ -523,20 +271,6 @@
       "metric": false
     },
     {
-      "id": "unf-form-2-64",
-      "series": "unf",
-      "style": "form",
-      "designation": "#2-64 UNF",
-      "majorInches": 0.086,
-      "pitchInches": 0.015625,
-      "targetPercent": 65.0,
-      "calcInches": 0.07909374999999999,
-      "drillName": "#47",
-      "drillInches": 0.0785,
-      "actualPercent": 70.58823529411758,
-      "metric": false
-    },
-    {
       "id": "unf-cut-3-56",
       "series": "unf",
       "style": "cut",
@@ -548,20 +282,6 @@
       "drillName": "#45",
       "drillInches": 0.082,
       "actualPercent": 73.28496000000001,
-      "metric": false
-    },
-    {
-      "id": "unf-form-3-56",
-      "series": "unf",
-      "style": "form",
-      "designation": "#3-56 UNF",
-      "majorInches": 0.099,
-      "pitchInches": 0.017857142857142856,
-      "targetPercent": 65.0,
-      "calcInches": 0.09110714285714286,
-      "drillName": "#43",
-      "drillInches": 0.089,
-      "actualPercent": 82.35294117647067,
       "metric": false
     },
     {
@@ -579,20 +299,6 @@
       "metric": false
     },
     {
-      "id": "unf-form-4-48",
-      "series": "unf",
-      "style": "form",
-      "designation": "#4-48 UNF",
-      "majorInches": 0.112,
-      "pitchInches": 0.020833333333333332,
-      "targetPercent": 65.0,
-      "calcInches": 0.10279166666666667,
-      "drillName": "#37",
-      "drillInches": 0.104,
-      "actualPercent": 56.47058823529417,
-      "metric": false
-    },
-    {
       "id": "unf-cut-5-44",
       "series": "unf",
       "style": "cut",
@@ -604,20 +310,6 @@
       "drillName": "#37",
       "drillInches": 0.104,
       "actualPercent": 71.12952000000001,
-      "metric": false
-    },
-    {
-      "id": "unf-form-5-44",
-      "series": "unf",
-      "style": "form",
-      "designation": "#5-44 UNF",
-      "majorInches": 0.125,
-      "pitchInches": 0.022727272727272728,
-      "targetPercent": 65.0,
-      "calcInches": 0.11495454545454545,
-      "drillName": "#32",
-      "drillInches": 0.116,
-      "actualPercent": 58.23529411764702,
       "metric": false
     },
     {
@@ -635,20 +327,6 @@
       "metric": false
     },
     {
-      "id": "unf-form-6-40",
-      "series": "unf",
-      "style": "form",
-      "designation": "#6-40 UNF",
-      "majorInches": 0.138,
-      "pitchInches": 0.025,
-      "targetPercent": 65.0,
-      "calcInches": 0.12695,
-      "drillName": "#30",
-      "drillInches": 0.1285,
-      "actualPercent": 55.882352941176514,
-      "metric": false
-    },
-    {
       "id": "unf-cut-8-36",
       "series": "unf",
       "style": "cut",
@@ -660,20 +338,6 @@
       "drillName": "#29",
       "drillInches": 0.136,
       "actualPercent": 77.59584000000001,
-      "metric": false
-    },
-    {
-      "id": "unf-form-8-36",
-      "series": "unf",
-      "style": "form",
-      "designation": "#8-36 UNF",
-      "majorInches": 0.164,
-      "pitchInches": 0.027777777777777776,
-      "targetPercent": 65.0,
-      "calcInches": 0.15172222222222223,
-      "drillName": "#24",
-      "drillInches": 0.152,
-      "actualPercent": 63.52941176470595,
       "metric": false
     },
     {
@@ -691,20 +355,6 @@
       "metric": false
     },
     {
-      "id": "unf-form-10-32",
-      "series": "unf",
-      "style": "form",
-      "designation": "#10-32 UNF",
-      "majorInches": 0.19,
-      "pitchInches": 0.03125,
-      "targetPercent": 65.0,
-      "calcInches": 0.1761875,
-      "drillName": "#16",
-      "drillInches": 0.177,
-      "actualPercent": 61.176470588235354,
-      "metric": false
-    },
-    {
       "id": "unf-cut-12-28",
       "series": "unf",
       "style": "cut",
@@ -716,20 +366,6 @@
       "drillName": "#14",
       "drillInches": 0.182,
       "actualPercent": 73.28496000000001,
-      "metric": false
-    },
-    {
-      "id": "unf-form-12-28",
-      "series": "unf",
-      "style": "form",
-      "designation": "#12-28 UNF",
-      "majorInches": 0.216,
-      "pitchInches": 0.03571428571428571,
-      "targetPercent": 65.0,
-      "calcInches": 0.2002142857142857,
-      "drillName": "#7",
-      "drillInches": 0.201,
-      "actualPercent": 61.764705882352885,
       "metric": false
     },
     {
@@ -747,20 +383,6 @@
       "metric": false
     },
     {
-      "id": "unf-form-1_4-28",
-      "series": "unf",
-      "style": "form",
-      "designation": "1/4-28 UNF",
-      "majorInches": 0.25,
-      "pitchInches": 0.03571428571428571,
-      "targetPercent": 65.0,
-      "calcInches": 0.2342142857142857,
-      "drillName": "15/64",
-      "drillInches": 0.234375,
-      "actualPercent": 64.33823529411765,
-      "metric": false
-    },
-    {
       "id": "unf-cut-5_16-24",
       "series": "unf",
       "style": "cut",
@@ -772,20 +394,6 @@
       "drillName": "I",
       "drillInches": 0.272,
       "actualPercent": 74.82455999999998,
-      "metric": false
-    },
-    {
-      "id": "unf-form-5_16-24",
-      "series": "unf",
-      "style": "form",
-      "designation": "5/16-24 UNF",
-      "majorInches": 0.3125,
-      "pitchInches": 0.041666666666666664,
-      "targetPercent": 65.0,
-      "calcInches": 0.29408333333333336,
-      "drillName": "M",
-      "drillInches": 0.295,
-      "actualPercent": 61.764705882353006,
       "metric": false
     },
     {
@@ -803,20 +411,6 @@
       "metric": false
     },
     {
-      "id": "unf-form-3_8-24",
-      "series": "unf",
-      "style": "form",
-      "designation": "3/8-24 UNF",
-      "majorInches": 0.375,
-      "pitchInches": 0.041666666666666664,
-      "targetPercent": 65.0,
-      "calcInches": 0.35658333333333336,
-      "drillName": "T",
-      "drillInches": 0.358,
-      "actualPercent": 60.000000000000064,
-      "metric": false
-    },
-    {
       "id": "unf-cut-7_16-20",
       "series": "unf",
       "style": "cut",
@@ -828,20 +422,6 @@
       "drillName": "25/64",
       "drillInches": 0.390625,
       "actualPercent": 72.16874999999999,
-      "metric": false
-    },
-    {
-      "id": "unf-form-7_16-20",
-      "series": "unf",
-      "style": "form",
-      "designation": "7/16-20 UNF",
-      "majorInches": 0.4375,
-      "pitchInches": 0.05,
-      "targetPercent": 65.0,
-      "calcInches": 0.4154,
-      "drillName": "Z",
-      "drillInches": 0.413,
-      "actualPercent": 72.05882352941182,
       "metric": false
     },
     {
@@ -859,20 +439,6 @@
       "metric": false
     },
     {
-      "id": "unf-form-1_2-20",
-      "series": "unf",
-      "style": "form",
-      "designation": "1/2-20 UNF",
-      "majorInches": 0.5,
-      "pitchInches": 0.05,
-      "targetPercent": 65.0,
-      "calcInches": 0.4779,
-      "drillName": "31/64",
-      "drillInches": 0.484375,
-      "actualPercent": 45.955882352941174,
-      "metric": false
-    },
-    {
       "id": "unf-cut-9_16-18",
       "series": "unf",
       "style": "cut",
@@ -884,20 +450,6 @@
       "drillName": "33/64",
       "drillInches": 0.515625,
       "actualPercent": 64.951875,
-      "metric": false
-    },
-    {
-      "id": "unf-form-9_16-18",
-      "series": "unf",
-      "style": "form",
-      "designation": "9/16-18 UNF",
-      "majorInches": 0.5625,
-      "pitchInches": 0.05555555555555555,
-      "targetPercent": 65.0,
-      "calcInches": 0.5379444444444444,
-      "drillName": "17/32",
-      "drillInches": 0.53125,
-      "actualPercent": 82.72058823529413,
       "metric": false
     },
     {
@@ -915,20 +467,6 @@
       "metric": false
     },
     {
-      "id": "unf-form-5_8-18",
-      "series": "unf",
-      "style": "form",
-      "designation": "5/8-18 UNF",
-      "majorInches": 0.625,
-      "pitchInches": 0.05555555555555555,
-      "targetPercent": 65.0,
-      "calcInches": 0.6004444444444444,
-      "drillName": "19/32",
-      "drillInches": 0.59375,
-      "actualPercent": 82.72058823529413,
-      "metric": false
-    },
-    {
       "id": "unf-cut-3_4-16",
       "series": "unf",
       "style": "cut",
@@ -940,20 +478,6 @@
       "drillName": "11/16",
       "drillInches": 0.6875,
       "actualPercent": 76.98,
-      "metric": false
-    },
-    {
-      "id": "unf-form-3_4-16",
-      "series": "unf",
-      "style": "form",
-      "designation": "3/4-16 UNF",
-      "majorInches": 0.75,
-      "pitchInches": 0.0625,
-      "targetPercent": 65.0,
-      "calcInches": 0.722375,
-      "drillName": "23/32",
-      "drillInches": 0.71875,
-      "actualPercent": 73.52941176470588,
       "metric": false
     },
     {
@@ -971,20 +495,6 @@
       "metric": false
     },
     {
-      "id": "unf-form-7_8-14",
-      "series": "unf",
-      "style": "form",
-      "designation": "7/8-14 UNF",
-      "majorInches": 0.875,
-      "pitchInches": 0.07142857142857142,
-      "targetPercent": 65.0,
-      "calcInches": 0.8434285714285714,
-      "drillName": "27/32",
-      "drillInches": 0.84375,
-      "actualPercent": 64.33823529411765,
-      "metric": false
-    },
-    {
       "id": "unf-cut-1-12",
       "series": "unf",
       "style": "cut",
@@ -996,20 +506,6 @@
       "drillName": "59/64",
       "drillInches": 0.921875,
       "actualPercent": 72.16875000000002,
-      "metric": false
-    },
-    {
-      "id": "unf-form-1-12",
-      "series": "unf",
-      "style": "form",
-      "designation": "1-12 UNF",
-      "majorInches": 1.0,
-      "pitchInches": 0.08333333333333333,
-      "targetPercent": 65.0,
-      "calcInches": 0.9631666666666667,
-      "drillName": "31/32",
-      "drillInches": 0.96875,
-      "actualPercent": 55.14705882352942,
       "metric": false
     },
     {
@@ -1027,20 +523,6 @@
       "metric": true
     },
     {
-      "id": "mc-form-M2x0.4",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M2 \u00d7 0.4",
-      "majorInches": 0.07874015748031496,
-      "pitchInches": 0.015748031496062995,
-      "targetPercent": 65.0,
-      "calcInches": 0.07177952755905512,
-      "drillName": "1.83 mm",
-      "drillInches": 0.07204724409448819,
-      "actualPercent": 62.49999999999996,
-      "metric": true
-    },
-    {
       "id": "mc-cut-M2.5x0.45",
       "series": "metricCoarse",
       "style": "cut",
@@ -1052,20 +534,6 @@
       "drillName": "2.05 mm",
       "drillInches": 0.08070866141732283,
       "actualPercent": 76.98000000000005,
-      "metric": true
-    },
-    {
-      "id": "mc-form-M2.5x0.45",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M2.5 \u00d7 0.45",
-      "majorInches": 0.0984251968503937,
-      "pitchInches": 0.017716535433070866,
-      "targetPercent": 65.0,
-      "calcInches": 0.09059448818897639,
-      "drillName": "2.33 mm",
-      "drillInches": 0.09173228346456694,
-      "actualPercent": 55.55555555555553,
       "metric": true
     },
     {
@@ -1083,20 +551,6 @@
       "metric": true
     },
     {
-      "id": "mc-form-M3x0.5",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M3 \u00d7 0.5",
-      "majorInches": 0.11811023622047245,
-      "pitchInches": 0.01968503937007874,
-      "targetPercent": 65.0,
-      "calcInches": 0.10940944881889765,
-      "drillName": "2.8 mm",
-      "drillInches": 0.11023622047244094,
-      "actualPercent": 58.82352941176481,
-      "metric": true
-    },
-    {
       "id": "mc-cut-M3.5x0.6",
       "series": "metricCoarse",
       "style": "cut",
@@ -1108,20 +562,6 @@
       "drillName": "2.9 mm",
       "drillInches": 0.1141732283464567,
       "actualPercent": 76.98,
-      "metric": true
-    },
-    {
-      "id": "mc-form-M3.5x0.6",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M3.5 \u00d7 0.6",
-      "majorInches": 0.1377952755905512,
-      "pitchInches": 0.023622047244094488,
-      "targetPercent": 65.0,
-      "calcInches": 0.12735433070866142,
-      "drillName": "3.25 mm",
-      "drillInches": 0.1279527559055118,
-      "actualPercent": 61.27450980392164,
       "metric": true
     },
     {
@@ -1139,20 +579,6 @@
       "metric": true
     },
     {
-      "id": "mc-form-M4x0.7",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M4 \u00d7 0.7",
-      "majorInches": 0.15748031496062992,
-      "pitchInches": 0.027559055118110236,
-      "targetPercent": 65.0,
-      "calcInches": 0.1452992125984252,
-      "drillName": "3.7 mm",
-      "drillInches": 0.1456692913385827,
-      "actualPercent": 63.0252100840335,
-      "metric": true
-    },
-    {
       "id": "mc-cut-M5x0.8",
       "series": "metricCoarse",
       "style": "cut",
@@ -1164,20 +590,6 @@
       "drillName": "4.2 mm",
       "drillInches": 0.16535433070866143,
       "actualPercent": 76.97999999999999,
-      "metric": true
-    },
-    {
-      "id": "mc-form-M5x0.8",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M5 \u00d7 0.8",
-      "majorInches": 0.1968503937007874,
-      "pitchInches": 0.03149606299212599,
-      "targetPercent": 65.0,
-      "calcInches": 0.18292913385826773,
-      "drillName": "4.65 mm",
-      "drillInches": 0.18307086614173232,
-      "actualPercent": 64.33823529411752,
       "metric": true
     },
     {
@@ -1195,20 +607,6 @@
       "metric": true
     },
     {
-      "id": "mc-form-M6x1",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M6 \u00d7 1",
-      "majorInches": 0.2362204724409449,
-      "pitchInches": 0.03937007874015748,
-      "targetPercent": 65.0,
-      "calcInches": 0.2188188976377953,
-      "drillName": "5.55 mm",
-      "drillInches": 0.21850393700787402,
-      "actualPercent": 66.17647058823539,
-      "metric": true
-    },
-    {
       "id": "mc-cut-M8x1.25",
       "series": "metricCoarse",
       "style": "cut",
@@ -1220,20 +618,6 @@
       "drillName": "6.8 mm",
       "drillInches": 0.2677165354330709,
       "actualPercent": 73.90079999999995,
-      "metric": true
-    },
-    {
-      "id": "mc-form-M8x1.25",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M8 \u00d7 1.25",
-      "majorInches": 0.31496062992125984,
-      "pitchInches": 0.04921259842519685,
-      "targetPercent": 65.0,
-      "calcInches": 0.2932086614173228,
-      "drillName": "7.4 mm",
-      "drillInches": 0.2913385826771654,
-      "actualPercent": 70.58823529411752,
       "metric": true
     },
     {
@@ -1251,20 +635,6 @@
       "metric": true
     },
     {
-      "id": "mc-form-M10x1.5",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M10 \u00d7 1.5",
-      "majorInches": 0.3937007874015748,
-      "pitchInches": 0.05905511811023623,
-      "targetPercent": 65.0,
-      "calcInches": 0.36759842519685043,
-      "drillName": "9.3 mm",
-      "drillInches": 0.36614173228346464,
-      "actualPercent": 68.62745098039203,
-      "metric": true
-    },
-    {
       "id": "mc-cut-M12x1.75",
       "series": "metricCoarse",
       "style": "cut",
@@ -1276,20 +646,6 @@
       "drillName": "10.2 mm",
       "drillInches": 0.4015748031496063,
       "actualPercent": 79.17942857142862,
-      "metric": true
-    },
-    {
-      "id": "mc-form-M12x1.75",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M12 \u00d7 1.75",
-      "majorInches": 0.4724409448818898,
-      "pitchInches": 0.0688976377952756,
-      "targetPercent": 65.0,
-      "calcInches": 0.441988188976378,
-      "drillName": "11.15 mm",
-      "drillInches": 0.43897637795275596,
-      "actualPercent": 71.42857142857142,
       "metric": true
     },
     {
@@ -1307,20 +663,6 @@
       "metric": true
     },
     {
-      "id": "mc-form-M14x2",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M14 \u00d7 2",
-      "majorInches": 0.5511811023622047,
-      "pitchInches": 0.07874015748031496,
-      "targetPercent": 65.0,
-      "calcInches": 0.5163779527559056,
-      "drillName": "13 mm",
-      "drillInches": 0.5118110236220472,
-      "actualPercent": 73.52941176470596,
-      "metric": true
-    },
-    {
       "id": "mc-cut-M16x2",
       "series": "metricCoarse",
       "style": "cut",
@@ -1332,20 +674,6 @@
       "drillName": "14 mm",
       "drillInches": 0.5511811023622047,
       "actualPercent": 76.97999999999998,
-      "metric": true
-    },
-    {
-      "id": "mc-form-M16x2",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M16 \u00d7 2",
-      "majorInches": 0.6299212598425197,
-      "pitchInches": 0.07874015748031496,
-      "targetPercent": 65.0,
-      "calcInches": 0.5951181102362204,
-      "drillName": "15 mm",
-      "drillInches": 0.5905511811023623,
-      "actualPercent": 73.52941176470576,
       "metric": true
     },
     {
@@ -1363,20 +691,6 @@
       "metric": true
     },
     {
-      "id": "mc-form-M18x2.5",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M18 \u00d7 2.5",
-      "majorInches": 0.7086614173228347,
-      "pitchInches": 0.0984251968503937,
-      "targetPercent": 65.0,
-      "calcInches": 0.6651574803149607,
-      "drillName": "16.75 mm",
-      "drillInches": 0.6594488188976378,
-      "actualPercent": 73.52941176470593,
-      "metric": true
-    },
-    {
       "id": "mc-cut-M20x2.5",
       "series": "metricCoarse",
       "style": "cut",
@@ -1388,20 +702,6 @@
       "drillName": "17.5 mm",
       "drillInches": 0.6889763779527559,
       "actualPercent": 76.98000000000003,
-      "metric": true
-    },
-    {
-      "id": "mc-form-M20x2.5",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M20 \u00d7 2.5",
-      "majorInches": 0.7874015748031497,
-      "pitchInches": 0.0984251968503937,
-      "targetPercent": 65.0,
-      "calcInches": 0.7438976377952756,
-      "drillName": "18.75 mm",
-      "drillInches": 0.7381889763779528,
-      "actualPercent": 73.52941176470593,
       "metric": true
     },
     {
@@ -1419,20 +719,6 @@
       "metric": true
     },
     {
-      "id": "mc-form-M22x2.5",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M22 \u00d7 2.5",
-      "majorInches": 0.8661417322834646,
-      "pitchInches": 0.0984251968503937,
-      "targetPercent": 65.0,
-      "calcInches": 0.8226377952755906,
-      "drillName": "20.75 mm",
-      "drillInches": 0.8169291338582677,
-      "actualPercent": 73.52941176470593,
-      "metric": true
-    },
-    {
       "id": "mc-cut-M24x3",
       "series": "metricCoarse",
       "style": "cut",
@@ -1444,20 +730,6 @@
       "drillName": "21 mm",
       "drillInches": 0.8267716535433072,
       "actualPercent": 76.98,
-      "metric": true
-    },
-    {
-      "id": "mc-form-M24x3",
-      "series": "metricCoarse",
-      "style": "form",
-      "designation": "M24 \u00d7 3",
-      "majorInches": 0.9448818897637796,
-      "pitchInches": 0.11811023622047245,
-      "targetPercent": 65.0,
-      "calcInches": 0.8926771653543308,
-      "drillName": "22.5 mm",
-      "drillInches": 0.8858267716535434,
-      "actualPercent": 73.52941176470588,
       "metric": true
     },
     {
@@ -1475,20 +747,6 @@
       "metric": true
     },
     {
-      "id": "mf-form-M6x0.75",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M6 \u00d7 0.75",
-      "majorInches": 0.2362204724409449,
-      "pitchInches": 0.029527559055118113,
-      "targetPercent": 65.0,
-      "calcInches": 0.2231692913385827,
-      "drillName": "5.7 mm",
-      "drillInches": 0.22440944881889766,
-      "actualPercent": 58.82352941176474,
-      "metric": true
-    },
-    {
       "id": "mf-cut-M8x1",
       "series": "metricFine",
       "style": "cut",
@@ -1500,20 +758,6 @@
       "drillName": "7 mm",
       "drillInches": 0.2755905511811024,
       "actualPercent": 76.97999999999998,
-      "metric": true
-    },
-    {
-      "id": "mf-form-M8x1",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M8 \u00d7 1",
-      "majorInches": 0.31496062992125984,
-      "pitchInches": 0.03937007874015748,
-      "targetPercent": 65.0,
-      "calcInches": 0.2975590551181102,
-      "drillName": "7.55 mm",
-      "drillInches": 0.297244094488189,
-      "actualPercent": 66.17647058823518,
       "metric": true
     },
     {
@@ -1531,20 +775,6 @@
       "metric": true
     },
     {
-      "id": "mf-form-M10x1.25",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M10 \u00d7 1.25",
-      "majorInches": 0.3937007874015748,
-      "pitchInches": 0.04921259842519685,
-      "targetPercent": 65.0,
-      "calcInches": 0.3719488188976378,
-      "drillName": "9.4 mm",
-      "drillInches": 0.3700787401574803,
-      "actualPercent": 70.5882352941177,
-      "metric": true
-    },
-    {
       "id": "mf-cut-M10x1",
       "series": "metricFine",
       "style": "cut",
@@ -1556,20 +786,6 @@
       "drillName": "9 mm",
       "drillInches": 0.35433070866141736,
       "actualPercent": 76.97999999999998,
-      "metric": true
-    },
-    {
-      "id": "mf-form-M10x1",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M10 \u00d7 1",
-      "majorInches": 0.3937007874015748,
-      "pitchInches": 0.03937007874015748,
-      "targetPercent": 65.0,
-      "calcInches": 0.37629921259842525,
-      "drillName": "9.55 mm",
-      "drillInches": 0.375984251968504,
-      "actualPercent": 66.17647058823518,
       "metric": true
     },
     {
@@ -1587,20 +803,6 @@
       "metric": true
     },
     {
-      "id": "mf-form-M12x1.5",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M12 \u00d7 1.5",
-      "majorInches": 0.4724409448818898,
-      "pitchInches": 0.05905511811023623,
-      "targetPercent": 65.0,
-      "calcInches": 0.4463385826771654,
-      "drillName": "11.3 mm",
-      "drillInches": 0.44488188976377957,
-      "actualPercent": 68.62745098039217,
-      "metric": true
-    },
-    {
       "id": "mf-cut-M12x1.25",
       "series": "metricFine",
       "style": "cut",
@@ -1612,20 +814,6 @@
       "drillName": "10.75 mm",
       "drillInches": 0.42322834645669294,
       "actualPercent": 76.98000000000003,
-      "metric": true
-    },
-    {
-      "id": "mf-form-M12x1.25",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M12 \u00d7 1.25",
-      "majorInches": 0.4724409448818898,
-      "pitchInches": 0.04921259842519685,
-      "targetPercent": 65.0,
-      "calcInches": 0.4506889763779528,
-      "drillName": "11.45 mm",
-      "drillInches": 0.4507874015748031,
-      "actualPercent": 64.7058823529414,
       "metric": true
     },
     {
@@ -1643,20 +831,6 @@
       "metric": true
     },
     {
-      "id": "mf-form-M14x1.5",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M14 \u00d7 1.5",
-      "majorInches": 0.5511811023622047,
-      "pitchInches": 0.05905511811023623,
-      "targetPercent": 65.0,
-      "calcInches": 0.5250787401574804,
-      "drillName": "13.3 mm",
-      "drillInches": 0.5236220472440946,
-      "actualPercent": 68.62745098039203,
-      "metric": true
-    },
-    {
       "id": "mf-cut-M16x1.5",
       "series": "metricFine",
       "style": "cut",
@@ -1668,20 +842,6 @@
       "drillName": "14.5 mm",
       "drillInches": 0.5708661417322834,
       "actualPercent": 76.98,
-      "metric": true
-    },
-    {
-      "id": "mf-form-M16x1.5",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M16 \u00d7 1.5",
-      "majorInches": 0.6299212598425197,
-      "pitchInches": 0.05905511811023623,
-      "targetPercent": 65.0,
-      "calcInches": 0.6038188976377953,
-      "drillName": "15.3 mm",
-      "drillInches": 0.6023622047244095,
-      "actualPercent": 68.62745098039203,
       "metric": true
     },
     {
@@ -1699,20 +859,6 @@
       "metric": true
     },
     {
-      "id": "mf-form-M18x1.5",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M18 \u00d7 1.5",
-      "majorInches": 0.7086614173228347,
-      "pitchInches": 0.05905511811023623,
-      "targetPercent": 65.0,
-      "calcInches": 0.6825590551181103,
-      "drillName": "17.3 mm",
-      "drillInches": 0.6811023622047244,
-      "actualPercent": 68.62745098039231,
-      "metric": true
-    },
-    {
       "id": "mf-cut-M20x1.5",
       "series": "metricFine",
       "style": "cut",
@@ -1724,20 +870,6 @@
       "drillName": "18.5 mm",
       "drillInches": 0.7283464566929134,
       "actualPercent": 76.98,
-      "metric": true
-    },
-    {
-      "id": "mf-form-M20x1.5",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M20 \u00d7 1.5",
-      "majorInches": 0.7874015748031497,
-      "pitchInches": 0.05905511811023623,
-      "targetPercent": 65.0,
-      "calcInches": 0.7612992125984253,
-      "drillName": "19.3 mm",
-      "drillInches": 0.7598425196850395,
-      "actualPercent": 68.62745098039203,
       "metric": true
     },
     {
@@ -1755,20 +887,6 @@
       "metric": true
     },
     {
-      "id": "mf-form-M22x1.5",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M22 \u00d7 1.5",
-      "majorInches": 0.8661417322834646,
-      "pitchInches": 0.05905511811023623,
-      "targetPercent": 65.0,
-      "calcInches": 0.8400393700787402,
-      "drillName": "21.3 mm",
-      "drillInches": 0.8385826771653544,
-      "actualPercent": 68.62745098039203,
-      "metric": true
-    },
-    {
       "id": "mf-cut-M24x2",
       "series": "metricFine",
       "style": "cut",
@@ -1780,20 +898,6 @@
       "drillName": "22 mm",
       "drillInches": 0.8661417322834646,
       "actualPercent": 76.98000000000008,
-      "metric": true
-    },
-    {
-      "id": "mf-form-M24x2",
-      "series": "metricFine",
-      "style": "form",
-      "designation": "M24 \u00d7 2",
-      "majorInches": 0.9448818897637796,
-      "pitchInches": 0.07874015748031496,
-      "targetPercent": 65.0,
-      "calcInches": 0.9100787401574804,
-      "drillName": "23.1 mm",
-      "drillInches": 0.909448818897638,
-      "actualPercent": 66.17647058823518,
       "metric": true
     }
   ]

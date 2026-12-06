@@ -18,7 +18,6 @@ enum LibraryController {
     static func snapshot(
         tools: [SDTool],
         customMaterials: [SDCustomMaterial],
-        edits: [SDChartEdit],
         preference: SDPreference
     ) -> LibrarySnapshot {
         LibrarySnapshot(
@@ -27,56 +26,17 @@ enum LibraryController {
             customMaterials: customMaterials.map {
                 CustomMaterialSnapshot(id: $0.id, group: $0.groupName, name: $0.name)
             },
-            tools: tools.map { $0.snapshot() },
-            chart: chartSnapshot(edits)
+            tools: tools.map { $0.snapshot() }
         )
-    }
-
-    static func chartSnapshot(_ edits: [SDChartEdit]) -> ChartSnapshot {
-        var hidden: [String] = []
-        var overrides: [ChartOverride] = []
-        var custom: [CustomChartRow] = []
-        for edit in edits {
-            if edit.isCustom {
-                custom.append(CustomChartRow(
-                    id: edit.rowID,
-                    series: ThreadSeries(rawValue: edit.seriesRaw) ?? .custom,
-                    style: TapStyle(rawValue: edit.styleRaw) ?? .cut,
-                    designation: edit.designation,
-                    majorInches: edit.majorInches,
-                    pitchInches: edit.pitchInches,
-                    targetPercent: edit.targetPercent,
-                    drillInches: edit.hasDrillOverride ? edit.drillInches : nil,
-                    note: edit.note,
-                    family: DrillFamily(rawValue: edit.familyRaw) ?? .inch,
-                    isHidden: edit.isHidden
-                ))
-            } else {
-                if edit.isHidden {
-                    hidden.append(edit.rowID)
-                }
-                if edit.hasTargetOverride || edit.hasDrillOverride || !edit.note.isEmpty {
-                    overrides.append(ChartOverride(
-                        id: edit.rowID,
-                        targetPercent: edit.hasTargetOverride ? edit.targetPercent : nil,
-                        drillInches: edit.hasDrillOverride ? edit.drillInches : nil,
-                        note: edit.note.isEmpty ? nil : edit.note
-                    ))
-                }
-            }
-        }
-        return ChartSnapshot(hiddenIDs: hidden, overrides: overrides, customRows: custom)
     }
 
     static func apply(_ snapshot: LibrarySnapshot, mode: ImportMode, in context: ModelContext) throws {
         let currentTools = (try? context.fetch(FetchDescriptor<SDTool>())) ?? []
         let currentMaterials = (try? context.fetch(FetchDescriptor<SDCustomMaterial>())) ?? []
-        let currentEdits = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
         let preference = preference(in: context)
         let base = self.snapshot(
             tools: currentTools,
             customMaterials: currentMaterials,
-            edits: currentEdits,
             preference: preference
         )
         let result = LibraryMerge.apply(existing: base, incoming: snapshot, mode: mode)
@@ -85,7 +45,6 @@ enum LibraryController {
         }
         for tool in currentTools { context.delete(tool) }
         for material in currentMaterials { context.delete(material) }
-        for edit in currentEdits { context.delete(edit) }
         for material in result.customMaterials {
             let row = SDCustomMaterial(id: material.id, groupName: material.group, name: material.name)
             context.insert(row)
@@ -93,7 +52,6 @@ enum LibraryController {
         for tool in result.tools {
             insert(tool, in: context)
         }
-        insertChart(result.chart, in: context)
         try context.save()
     }
 
@@ -108,48 +66,6 @@ enum LibraryController {
             context.insert(row)
             tool.materials.append(row)
         }
-    }
-
-    static func insertChart(_ chart: ChartSnapshot, in context: ModelContext) {
-        var seen = Set<String>()
-        for id in chart.hiddenIDs {
-            let edit = SDChartEdit(rowID: id, isCustom: false)
-            edit.isHidden = true
-            if let override = chart.overrides.first(where: { $0.id == id }) {
-                apply(override, to: edit)
-            }
-            context.insert(edit)
-            seen.insert(id)
-        }
-        for override in chart.overrides where !seen.contains(override.id) {
-            let edit = SDChartEdit(rowID: override.id, isCustom: false)
-            apply(override, to: edit)
-            context.insert(edit)
-        }
-        for row in chart.customRows {
-            let edit = SDChartEdit(rowID: row.id, isCustom: true)
-            edit.seriesRaw = row.series.rawValue
-            edit.styleRaw = row.style.rawValue
-            edit.designation = row.designation
-            edit.majorInches = row.majorInches
-            edit.pitchInches = row.pitchInches
-            edit.targetPercent = row.targetPercent
-            edit.hasTargetOverride = true
-            edit.hasDrillOverride = row.drillInches != nil
-            edit.drillInches = row.drillInches ?? 0
-            edit.note = row.note
-            edit.familyRaw = row.family.rawValue
-            edit.isHidden = row.isHidden
-            context.insert(edit)
-        }
-    }
-
-    static func apply(_ override: ChartOverride, to edit: SDChartEdit) {
-        edit.hasTargetOverride = override.targetPercent != nil
-        edit.targetPercent = override.targetPercent ?? 0
-        edit.hasDrillOverride = override.drillInches != nil
-        edit.drillInches = override.drillInches ?? 0
-        edit.note = override.note ?? ""
     }
 
     static func duplicate(_ tool: SDTool, in context: ModelContext) -> UUID? {
@@ -172,8 +88,9 @@ enum LibraryController {
         case alreadyInLibrary(name: String)
     }
 
-    /// Adds a cut tap for a chart row to the library, with the row's thread and drill.
-    /// A tap with the same thread, pitch, and cut drill already in the library is not added twice.
+    /// Copies a tap chart row into a new Library tap: thread size and type, major, pitch, and drill.
+    /// The copy is independent: editing it never changes the chart, and the chart never changes it.
+    /// A tap with the same major, pitch, and drill already in the Library is not added twice.
     static func addTap(from row: TapChartRow, in context: ModelContext) -> AddFromChartResult {
         let name = row.designation
         let tools = (try? context.fetch(FetchDescriptor<SDTool>())) ?? []
@@ -181,31 +98,26 @@ enum LibraryController {
             tool.kind == .tap
                 && abs(tool.majorDiameterInches - row.majorInches) <= 1e-6
                 && abs(tool.pitchInches - row.pitchInches) <= 1e-6
-                && tool.hasCutDrill
-                && abs(tool.cutDrillInches - row.drill.inches) <= 1e-6
+                && abs((tool.tapDrillInches ?? -1) - row.drill.inches) <= 1e-6
         }
         if duplicate {
             return .alreadyInLibrary(name: name)
         }
         let tool = SDTool(kind: .tap, name: name)
         let preferred = preference(in: context).defaultUnit
-        let unit: UnitSystem = row.family == .metric ? .metric : .inch
-        tool.unitOverride = unit == preferred ? nil : unit
-        tool.threadDesignation = name
+        tool.unitOverride = row.unit == preferred ? nil : row.unit
+        tool.threadSize = row.size
+        tool.threadSeries = row.series
         tool.majorDiameterInches = row.majorInches
         tool.pitchInches = row.pitchInches
-        tool.threadsPerInch = row.pitchInches > 0 ? 1 / row.pitchInches : 0
-        tool.includesCut = true
-        tool.includesForm = false
-        tool.hasCutDrill = true
-        tool.cutDrillInches = row.drill.inches
-        tool.cutDrillName = row.drill.name
+        tool.tapDrillInches = row.drill.inches
+        tool.tapDrillName = row.drill.name
         context.insert(tool)
         context.saveOrReport()
         return .added(name: name)
     }
 
-    /// Adds a drill from the drill size chart to the library. The same diameter is not added twice.
+    /// Copies a drill chart size into a new Library drill. The same diameter is not added twice.
     static func addDrill(_ size: DrillSize, in context: ModelContext) -> AddFromChartResult {
         let name = "\(size.name) drill"
         let tools = (try? context.fetch(FetchDescriptor<SDTool>())) ?? []
@@ -220,15 +132,5 @@ enum LibraryController {
         context.insert(tool)
         context.saveOrReport()
         return .added(name: name)
-    }
-
-    static func upsertChartEdit(for row: TapChartRow, in context: ModelContext) -> SDChartEdit {
-        let edits = (try? context.fetch(FetchDescriptor<SDChartEdit>())) ?? []
-        if let existing = edits.first(where: { $0.rowID == row.id }) {
-            return existing
-        }
-        let created = SDChartEdit(rowID: row.id, isCustom: !row.isShipped)
-        context.insert(created)
-        return created
     }
 }

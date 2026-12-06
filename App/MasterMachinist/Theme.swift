@@ -30,6 +30,8 @@ struct NumberField: View {
     var unit: String
     @Binding var value: Double
     var digits: Int
+    /// Shows every decimal place (0.2500) instead of trimming zeros (0.25).
+    var fixed = false
     var onEdit: () -> Void = {}
 
     @FocusState private var focused: Bool
@@ -81,7 +83,22 @@ struct NumberField: View {
     }
 
     private var rendered: String {
-        ShopFormat.trimmed(value, maxDigits: digits, minDigits: min(1, digits), locale: .current)
+        if fixed {
+            return ShopFormat.fixed(value, fractionDigits: digits, locale: .current)
+        }
+        return ShopFormat.trimmed(value, maxDigits: digits, minDigits: min(1, digits), locale: .current)
+    }
+}
+
+/// A size field: 4 decimal places in inches, 3 in millimetres, like every size on screen.
+struct LengthField: View {
+    var title: String
+    var unit: UnitSystem
+    @Binding var value: Double
+    var onEdit: () -> Void = {}
+
+    var body: some View {
+        NumberField(title: title, unit: unit.lengthUnit, value: $value, digits: ShopFormat.lengthDigits(unit), fixed: true, onEdit: onEdit)
     }
 }
 

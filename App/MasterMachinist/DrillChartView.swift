@@ -76,7 +76,6 @@ struct DrillChartScreen: View {
 
             List {
                 Section {
-                    header
                     if visible.isEmpty {
                         Text("No drills match.")
                             .foregroundStyle(Theme.secondary)
@@ -111,11 +110,15 @@ struct DrillChartScreen: View {
                                 }
                         }
                     }
+                } header: {
+                    header
                 } footer: {
-                    Text((onPick == nil ? "Swipe a drill to add it to the Library. " : "") + "Searching a decimal shows drills within 0.005 in, or 0.15 mm for metric sizes. Check sizes against the drill maker's data before cutting.")
+                    Text((onPick == nil ? "Standard reference. Swipe a drill to add it to the Library. " : "") + "Searching a decimal shows drills within 0.005 in, or 0.15 mm for metric sizes. Check sizes against the drill maker's data before cutting.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondary)
                 }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
         }
         .background(Theme.background)
         .alert(addedMessage ?? "", isPresented: Binding(
@@ -152,6 +155,8 @@ struct DrillChartScreen: View {
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(Theme.secondary)
+        .textCase(nil)
+        .accessibilityIdentifier("drill-chart-header")
     }
 
     private func drillRow(_ row: DrillSize) -> some View {
@@ -169,7 +174,7 @@ struct DrillChartScreen: View {
             Text(ShopFormat.fixed(row.inches, fractionDigits: 4, locale: .current))
                 .frame(width: 84, alignment: .trailing)
                 .monospacedDigit()
-            Text(ShopFormat.fixed(row.millimeters, fractionDigits: 2, locale: .current))
+            Text(ShopFormat.fixed(row.millimeters, fractionDigits: 3, locale: .current))
                 .frame(width: 72, alignment: .trailing)
                 .monospacedDigit()
         }
@@ -181,7 +186,7 @@ struct DrillChartScreen: View {
 
 /// A button that opens the drill list and returns the chosen drill.
 struct ChooseDrillButton: View {
-    var title = "Choose from drill list"
+    var title = "Choose from drill chart"
     var metric: Bool
     var onPick: (DrillSize) -> Void
     @State private var showing = false
@@ -218,27 +223,41 @@ struct ChooseSizeButton: View {
         }
         .sheet(isPresented: $showing) {
             NavigationStack {
-                List(sizes) { size in
-                    Button {
-                        onPick(size)
-                        showing = false
-                    } label: {
-                        HStack {
-                            Text(size.name).font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text(ShopFormat.fixed(size.inches, fractionDigits: 4, locale: .current) + " in")
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.secondary)
-                            Text(ShopFormat.fixed(size.millimeters, fractionDigits: 2, locale: .current) + " mm")
-                                .monospacedDigit()
-                                .foregroundStyle(Theme.secondary)
-                                .frame(width: 84, alignment: .trailing)
+                List {
+                    Section {
+                        ForEach(sizes) { size in
+                            Button {
+                                onPick(size)
+                                showing = false
+                            } label: {
+                                HStack {
+                                    Text(size.name).font(.subheadline.weight(.semibold))
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                    Text(ShopFormat.fixed(size.inches, fractionDigits: 4, locale: .current))
+                                        .monospacedDigit()
+                                        .frame(width: 84, alignment: .trailing)
+                                    Text(ShopFormat.fixed(size.millimeters, fractionDigits: 3, locale: .current))
+                                        .monospacedDigit()
+                                        .frame(width: 72, alignment: .trailing)
+                                }
+                                .font(.subheadline)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("pick-size-\(size.name)")
                         }
-                        .contentShape(Rectangle())
+                    } header: {
+                        HStack {
+                            Text("Size").frame(maxWidth: .infinity, alignment: .leading)
+                            Text("Inch").frame(width: 84, alignment: .trailing)
+                            Text("mm").frame(width: 72, alignment: .trailing)
+                        }
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.secondary)
+                        .textCase(nil)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("pick-size-\(size.name)")
                 }
+                .listStyle(.plain)
                 .navigationTitle(listTitle)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -251,7 +270,8 @@ struct ChooseSizeButton: View {
     }
 }
 
-/// A button that opens the tap chart's cut-tap sizes and returns the row tapped.
+/// A button that opens the standard tap chart and returns the row tapped. The row only fills in
+/// the editor: the Library tool keeps its own copy of the values.
 struct ChooseTapButton: View {
     var metric: Bool
     var onPick: (TapChartRow) -> Void
@@ -260,8 +280,8 @@ struct ChooseTapButton: View {
 
     private var rows: [TapChartRow] {
         let needle = LibraryText.normalize(query.trimmingCharacters(in: .whitespacesAndNewlines))
-        return TapChart.shippedRows()
-            .filter { $0.style == .cut && ($0.family == .metric) == metric }
+        return TapChart.rows
+            .filter { ($0.family == .metric) == metric }
             .filter { needle.isEmpty || LibraryText.normalize($0.designation).contains(needle) }
             .sorted { lhs, rhs in
                 if lhs.majorInches != rhs.majorInches { return lhs.majorInches < rhs.majorInches }
@@ -278,22 +298,24 @@ struct ChooseTapButton: View {
         }
         .sheet(isPresented: $showing) {
             NavigationStack {
-                List(rows) { row in
-                    Button {
-                        onPick(row)
-                        showing = false
-                    } label: {
-                        HStack {
-                            Text(row.designation).font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Text("\(row.drill.name) · \(ShopFormat.percent(row.actualPercent, locale: .current))")
-                                .foregroundStyle(Theme.secondary)
+                List {
+                    Section {
+                        ForEach(rows) { row in
+                            Button {
+                                onPick(row)
+                                showing = false
+                            } label: {
+                                TapChartRowView(row: row, name: row.designation)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("pick-tap-\(row.designation)")
                         }
-                        .contentShape(Rectangle())
+                    } header: {
+                        TapChartHeader()
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("pick-tap-\(row.designation)")
                 }
+                .listStyle(.plain)
                 .searchable(text: $query, prompt: "Search thread")
                 .navigationTitle(metric ? "Metric taps" : "Inch taps")
                 .navigationBarTitleDisplayMode(.inline)

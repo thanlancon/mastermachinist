@@ -58,7 +58,7 @@ final class SmokeUITests: XCTestCase {
         let metric = app.descendants(matching: .any)["tool-units"].buttons["Metric"]
         XCTAssertTrue(metric.waitForExistence(timeout: 5))
         XCTAssertTrue(metric.isSelected, "Edit and save dropped the metric unit override.")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '12.7 mm'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '12.700 mm'")).firstMatch.waitForExistence(timeout: 5))
         capture("05b-metric-kept", app: app)
 
         app.navigationBars.buttons["MasterMachinist"].tap()
@@ -114,8 +114,13 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '78.5%'")).firstMatch.waitForExistence(timeout: 8))
         capture("07-tap-saved", app: app)
 
+        // The tap's own drill card shows Thread % above Drill size.
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '#7 · 0.2010 in'")).firstMatch.waitForExistence(timeout: 8), "The tap drill was not set from 75% thread")
+
         app.tabBars.buttons["Tap"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.waitForExistence(timeout: 5))
+        // The chart is read-only reference: there is no way to add a row.
+        XCTAssertFalse(app.buttons["Add thread"].exists, "The tap chart should not offer to add rows")
         app.buttons["Metric"].tap()
         let search = app.textFields["chart-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -136,8 +141,17 @@ final class SmokeUITests: XCTestCase {
         app.buttons["UNF"].tap()
         XCTAssertTrue(findText("#10-32", in: app), "10-32 was not found on the UNF tab")
 
-        // Swipe a chart row and add it to the Library.
+        // Tap a row for its read-only details.
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "#10-32")).firstMatch
+        row.tap()
+        let detailDrill = app.descendants(matching: .any)["chart-drill-size"]
+        XCTAssertTrue(detailDrill.waitForExistence(timeout: 5), "The chart row did not open its details")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '#21 · 0.1590 in'")).firstMatch.exists, app.debugDescription)
+        capture("08a2-chart-detail", app: app)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(waitForGone(detailDrill, timeout: 5))
+
+        // Swipe a chart row and add it to the Library.
         row.swipeLeft()
         let add = app.buttons["Add to Library"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
@@ -177,6 +191,14 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(findText("#7 drill", in: app), "The drill added from the drill chart is not in the Library")
         XCTAssertFalse(app.staticTexts["Tap drill chart"].exists, "The Library should not link to the chart")
         capture("09-relaunch", app: app)
+
+        // Sort the Library by size.
+        app.buttons["library-sort"].tap()
+        let bySize = app.buttons["Size"]
+        XCTAssertTrue(bySize.waitForExistence(timeout: 5), "The sort menu did not open")
+        bySize.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'BY SIZE'")).firstMatch.waitForExistence(timeout: 5))
+        capture("10-sorted-by-size", app: app)
     }
 
     func testGermanDecimalField() throws {
@@ -202,8 +224,8 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         XCTAssertTrue(save.isEnabled, "Save stayed disabled. Diameter field is \(shown)")
         save.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0,500 in'")).firstMatch.waitForExistence(timeout: 5))
-        capture("10-german-decimal", app: app)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0,5000 in'")).firstMatch.waitForExistence(timeout: 5))
+        capture("11-german-decimal", app: app)
     }
 
     private func waitForGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {

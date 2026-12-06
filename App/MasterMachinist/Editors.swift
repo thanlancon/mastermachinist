@@ -2,6 +2,11 @@ import SwiftUI
 import SwiftData
 import MachinistCore
 
+/// Rounds a thread percent to the one decimal place the screen shows.
+private func roundedPercent(_ value: Double) -> Double {
+    (value * 10).rounded() / 10
+}
+
 final class ToolEditorModel: ObservableObject {
     let original: ToolSnapshot
     @Published var name: String
@@ -20,18 +25,18 @@ final class ToolEditorModel: ObservableObject {
     @Published var pointAngle: Double
     @Published var customAngle: Bool
     @Published var peck: Double
-    @Published var thread: String
+    /// Tap: the size without the type, such as 1/4-20 or M8 × 1.25.
+    @Published var threadSize: String
+    /// Tap: UNC, UNF, metric coarse, or metric fine. Nil is any other thread.
+    @Published var threadSeries: ThreadSeries?
     @Published var tpi: Double
     @Published var major: Double
     @Published var pitch: Double
-    @Published var includesCut: Bool
-    @Published var includesForm: Bool
-    @Published var cutDrill: Double
-    @Published var cutPercent: Double
-    @Published var cutName: String
-    @Published var formDrill: Double
-    @Published var formPercent: Double
-    @Published var formName: String
+    /// Tap: helper only. The tap drill is the stock drill nearest this percent's hole. Not saved.
+    @Published var threadPercent: Double
+    /// Tap: the tap drill in inches. Read-only on screen, set from Thread % or the drill chart.
+    @Published var tapDrillInches: Double
+    @Published var tapDrillName: String
     /// The Settings default. A saved tool keeps a unit override only when the editor differs from this.
     let preferredUnit: UnitSystem
 
@@ -66,28 +71,14 @@ final class ToolEditorModel: ObservableObject {
             customAngle = true
         }
         peck = Self.length(snapshot.peckInches, unit: unit)
-        thread = snapshot.threadDesignation
+        threadSize = snapshot.threadSize
+        threadSeries = snapshot.threadSeries
         tpi = snapshot.threadsPerInch
         major = Self.length(snapshot.majorDiameterInches, unit: unit)
         pitch = Self.length(snapshot.pitchInches, unit: unit)
-        includesCut = snapshot.kind == .tap ? snapshot.includesCut || tool == nil : snapshot.includesCut
-        includesForm = snapshot.includesForm
-        cutDrill = Self.length(snapshot.cutDrillInches ?? 0, unit: unit)
-        formDrill = Self.length(snapshot.formDrillInches ?? 0, unit: unit)
-        cutName = snapshot.cutDrillName
-        formName = snapshot.formDrillName
-        cutPercent = 0
-        formPercent = 0
-        if let drill = snapshot.cutDrillInches {
-            cutPercent = ShopMath.percentOfThread(major: snapshot.majorDiameterInches, pitch: snapshot.pitchInches, drill: drill, style: .cut) ?? 75
-        } else if snapshot.kind == .tap {
-            cutPercent = 75
-        }
-        if let drill = snapshot.formDrillInches {
-            formPercent = ShopMath.percentOfThread(major: snapshot.majorDiameterInches, pitch: snapshot.pitchInches, drill: drill, style: .form) ?? 65
-        } else if snapshot.kind == .tap {
-            formPercent = 65
-        }
+        tapDrillInches = snapshot.tapDrillInches ?? 0
+        tapDrillName = snapshot.tapDrillName
+        threadPercent = snapshot.tapDrillPercent.map(roundedPercent) ?? TapChart.cutTargetPercent
     }
 
     static func length(_ inches: Double, unit: UnitSystem) -> Double {
@@ -100,6 +91,8 @@ final class ToolEditorModel: ObservableObject {
 
     var family: DrillFamily { unit == .metric ? .metric : .inch }
     var lengthUnit: String { unit.lengthUnit }
+    var majorInches: Double { Self.inches(major, unit: unit) }
+    var pitchInches: Double { Self.inches(pitch, unit: unit) }
 
     func changeUnit(to newUnit: UnitSystem) {
         guard newUnit != unit else { return }
@@ -113,97 +106,69 @@ final class ToolEditorModel: ObservableObject {
         peck = convert(peck)
         major = convert(major)
         pitch = convert(pitch)
-        cutDrill = convert(cutDrill)
-        formDrill = convert(formDrill)
         unit = newUnit
+        if let series = threadSeries, !ThreadSeries.choices(for: newUnit).contains(series) {
+            threadSeries = nil
+        }
     }
 
     func editedTPI() {
         guard tpi > 0 else { return }
-        let inches = 1 / tpi
-        pitch = Self.length(inches, unit: unit)
-        editedPercent(style: .cut)
-        editedPercent(style: .form)
+        pitch = Self.length(1 / tpi, unit: unit)
+        refreshDrill()
     }
 
     func editedPitch() {
-        let inches = Self.inches(pitch, unit: unit)
+        let inches = pitchInches
         if inches > 0 { tpi = 1 / inches }
-        editedPercent(style: .cut)
-        editedPercent(style: .form)
+        refreshDrill()
     }
 
-    func editedPercent(style: TapStyle, preferChart: Bool = true) {
-        let majorIn = Self.inches(major, unit: unit)
-        let pitchIn = Self.inches(pitch, unit: unit)
-        let percent = style == .cut ? cutPercent : formPercent
-        guard let seeded = TapChart.seededDrill(
-            majorInches: majorIn,
-            pitchInches: pitchIn,
-            style: style,
-            targetPercent: percent,
-            family: family,
-            preferChart: preferChart
-        ) else { return }
-        let shown = Self.length(seeded.inches, unit: unit)
-        if style == .cut {
-            cutDrill = shown
-            cutName = seeded.name
-            cutPercent = seeded.percent
-        } else {
-            formDrill = shown
-            formName = seeded.name
-            formPercent = seeded.percent
+    /// Sets the tap drill to the stock drill nearest the hole for Thread %.
+    func refreshDrill() {
+        guard let found = TapChart.tapDrill(majorInches: majorInches, pitchInches: pitchInches, percent: threadPercent, family: family) else {
+            return
         }
+        tapDrillInches = found.drill.inches
+        tapDrillName = found.drill.name
     }
 
-    func editedDrill(style: TapStyle) {
-        let majorIn = Self.inches(major, unit: unit)
-        let pitchIn = Self.inches(pitch, unit: unit)
-        let shown = style == .cut ? cutDrill : formDrill
-        let drill = Self.inches(shown, unit: unit)
-        let name = DrillCatalog.label(forInches: drill, family: family)
-        let percent = ShopMath.percentOfThread(major: majorIn, pitch: pitchIn, drill: drill, style: style) ?? 0
-        if style == .cut {
-            cutPercent = percent
-            cutName = name
-        } else {
-            formPercent = percent
-            formName = name
-        }
+    /// The thread percent the tap drill gives.
+    var actualPercent: Double? {
+        guard tapDrillInches > 0 else { return nil }
+        return ShopMath.percentOfThread(major: majorInches, pitch: pitchInches, drill: tapDrillInches)
     }
 
-    /// Fills the tap from a tap chart row: thread, major, pitch, and its 75% cut drill.
+    var drillText: String {
+        ShopFormat.drill(name: tapDrillName, inches: tapDrillInches > 0 ? tapDrillInches : nil, unit: unit, locale: .current)
+    }
+
+    /// Fills the tap from a standard tap chart row: size, type, major, pitch, and drill.
+    /// Every value can still be changed. The tool keeps its own copy.
     func pickTap(_ row: TapChartRow) {
-        let newUnit: UnitSystem = row.family == .metric ? .metric : .inch
-        if newUnit != unit { changeUnit(to: newUnit) }
-        thread = row.designation
+        if row.unit != unit { changeUnit(to: row.unit) }
+        threadSize = row.size
+        threadSeries = row.series
         major = Self.length(row.majorInches, unit: unit)
         pitch = Self.length(row.pitchInches, unit: unit)
         tpi = row.pitchInches > 0 ? 1 / row.pitchInches : 0
-        includesCut = true
-        cutDrill = Self.length(row.drill.inches, unit: unit)
-        cutName = row.drill.name
-        cutPercent = row.actualPercent
-        if includesForm { editedPercent(style: .form) }
+        tapDrillInches = row.drill.inches
+        tapDrillName = row.drill.name
+        threadPercent = roundedPercent(row.actualPercent)
         if name.trimmingCharacters(in: .whitespaces).isEmpty { name = row.designation }
+    }
+
+    /// Sets the tap drill from the drill chart. Thread % becomes the percent that drill gives.
+    func pickTapDrill(_ size: DrillSize) {
+        tapDrillInches = size.inches
+        tapDrillName = size.name
+        if let percent = actualPercent { threadPercent = roundedPercent(percent) }
     }
 
     /// Sets a drill or end mill diameter from a list.
     func pickDiameter(_ size: DrillSize, suffix: String) {
         diameter = Self.length(size.inches, unit: unit)
         if name.trimmingCharacters(in: .whitespaces).isEmpty { name = "\(size.name) \(suffix)" }
-    }
-
-    func seedTapStyle(_ style: TapStyle) {
-        if style == .cut {
-            if cutPercent <= 0 { cutPercent = 75 }
-        } else if formPercent <= 0 {
-            formPercent = 65
-        }
-        if major > 0, pitch > 0 {
-            editedPercent(style: style)
-        }
     }
 
     func snapshot() -> ToolSnapshot {
@@ -222,29 +187,20 @@ final class ToolEditorModel: ObservableObject {
         copy.widthOfCutInches = Self.inches(woc, unit: unit)
         copy.pointAngleDegrees = pointAngle
         copy.peckInches = Self.inches(peck, unit: unit)
-        copy.threadDesignation = thread.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pitchInches = Self.inches(pitch, unit: unit)
+        let isTap = kind == .tap
+        copy.threadSize = isTap ? threadSize.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        copy.threadSeries = isTap ? threadSeries : nil
         copy.pitchInches = pitchInches
-        copy.threadsPerInch = pitchInches > 0 ? 1 / pitchInches : tpi
-        copy.majorDiameterInches = Self.inches(major, unit: unit)
-        copy.includesCut = kind == .tap ? includesCut : false
-        copy.includesForm = kind == .tap ? includesForm : false
-        if kind == .tap && includesCut && cutDrill > 0 {
-            copy.cutDrillInches = Self.inches(cutDrill, unit: unit)
-            copy.cutDrillName = cutName
+        copy.majorDiameterInches = majorInches
+        if isTap && tapDrillInches > 0 {
+            copy.tapDrillInches = tapDrillInches
+            copy.tapDrillName = tapDrillName
         } else {
-            copy.cutDrillInches = nil
-            copy.cutDrillName = ""
+            copy.tapDrillInches = nil
+            copy.tapDrillName = ""
         }
-        if kind == .tap && includesForm && formDrill > 0 {
-            copy.formDrillInches = Self.inches(formDrill, unit: unit)
-            copy.formDrillName = formName
-        } else {
-            copy.formDrillInches = nil
-            copy.formDrillName = ""
-        }
-        if copy.name.isEmpty, kind == .tap, !copy.threadDesignation.isEmpty {
-            copy.name = copy.threadDesignation
+        if copy.name.isEmpty, isTap, !copy.threadName.isEmpty {
+            copy.name = copy.threadName
         }
         copy.updatedAt = Timestamp.now()
         if copy.createdAt.isEmpty { copy.createdAt = copy.updatedAt }
@@ -280,12 +236,8 @@ struct ToolEditorView: View {
                     }
                     .accessibilityIdentifier("tool-type")
                     .onChange(of: model.kind) { _, newKind in
-                        if newKind == .tap {
-                            if !model.includesCut && !model.includesForm {
-                                model.includesCut = true
-                            }
-                            if model.includesCut { model.seedTapStyle(.cut) }
-                            model.seedTapStyle(.form)
+                        if newKind == .tap && model.tapDrillInches <= 0 {
+                            model.refreshDrill()
                         }
                         if newKind == .endMill && model.flutes < 1 {
                             model.flutes = 4
@@ -335,7 +287,7 @@ struct ToolEditorView: View {
 
     private var endMillSection: some View {
         Section("End mill") {
-            NumberField(title: "Diameter", unit: model.lengthUnit, value: $model.diameter, digits: 4)
+            LengthField(title: "Diameter", unit: model.unit, value: $model.diameter)
             ChooseSizeButton(
                 title: "Choose a common size",
                 listTitle: model.unit == .metric ? "Metric end mills" : "Inch end mills",
@@ -350,14 +302,14 @@ struct ToolEditorView: View {
             if model.coating == "Custom" {
                 TextField("Coating name", text: $model.customCoating)
             }
-            NumberField(title: "DOC", unit: model.lengthUnit, value: $model.doc, digits: 4)
-            NumberField(title: "WOC", unit: model.lengthUnit, value: $model.woc, digits: 4)
+            LengthField(title: "DOC", unit: model.unit, value: $model.doc)
+            LengthField(title: "WOC", unit: model.unit, value: $model.woc)
         }
     }
 
     private var drillSection: some View {
         Section("Drill") {
-            NumberField(title: "Diameter", unit: model.lengthUnit, value: $model.diameter, digits: 4)
+            LengthField(title: "Diameter", unit: model.unit, value: $model.diameter)
             ChooseDrillButton(metric: model.unit == .metric) { model.pickDiameter($0, suffix: "drill") }
                 .accessibilityIdentifier("choose-drill-size")
             Picker("Point angle", selection: $model.pointAngle) {
@@ -369,53 +321,50 @@ struct ToolEditorView: View {
             if model.customAngle {
                 NumberField(title: "Angle", unit: "°", value: $model.pointAngle, digits: 1)
             }
-            NumberField(title: "Peck", unit: model.lengthUnit, value: $model.peck, digits: 4)
+            LengthField(title: "Peck", unit: model.unit, value: $model.peck)
         }
     }
 
+    @ViewBuilder
     private var tapSection: some View {
-        Section("Tap") {
-            TextField("Thread, such as 1/4-20 or M8 × 1.25", text: $model.thread)
+        Section {
             ChooseTapButton(metric: model.unit == .metric) { model.pickTap($0) }
                 .accessibilityIdentifier("choose-tap")
-            NumberField(title: "Major Ø", unit: model.lengthUnit, value: $model.major, digits: 4) {
-                model.editedPercent(style: .cut)
-                model.editedPercent(style: .form)
+            TextField("Thread size, such as 1/4-20 or M8 × 1.25", text: $model.threadSize)
+                .accessibilityIdentifier("thread-size")
+            Picker("Thread type", selection: $model.threadSeries) {
+                ForEach(ThreadSeries.choices(for: model.unit), id: \.self) { series in
+                    Text(series.title).tag(Optional(series))
+                }
+                Text("Other").tag(ThreadSeries?.none)
             }
+            .accessibilityIdentifier("thread-type")
+            LengthField(title: "Major Ø", unit: model.unit, value: $model.major) { model.refreshDrill() }
             if model.unit == .inch {
                 NumberField(title: "TPI", unit: "tpi", value: $model.tpi, digits: 2) { model.editedTPI() }
             }
-            NumberField(title: "Pitch", unit: model.lengthUnit, value: $model.pitch, digits: 4) { model.editedPitch() }
-            Toggle("Cut tap", isOn: $model.includesCut)
-                .onChange(of: model.includesCut) { _, on in
-                    if on { model.seedTapStyle(.cut) }
-                }
-            if model.includesCut {
-                NumberField(title: "Cut drill", unit: model.lengthUnit, value: $model.cutDrill, digits: 4) {
-                    model.editedDrill(style: .cut)
-                }
-                NumberField(title: "Cut thread", unit: "%", value: $model.cutPercent, digits: 1) {
-                    model.editedPercent(style: .cut, preferChart: false)
-                }
-                if !model.cutName.isEmpty {
-                    Text(model.cutName).font(.footnote).foregroundStyle(Theme.secondary)
-                }
+            LengthField(title: "Pitch", unit: model.unit, value: $model.pitch) { model.editedPitch() }
+        } header: {
+            Text("Tap")
+        } footer: {
+            Text("Choose from the tap chart to fill in standard values, then change any of them for this tool. The chart is not changed.")
+        }
+        Section {
+            NumberField(title: "Thread %", unit: "%", value: $model.threadPercent, digits: 1) { model.refreshDrill() }
+            ChooseDrillButton(metric: model.unit == .metric) { model.pickTapDrill($0) }
+                .accessibilityIdentifier("choose-tap-drill")
+            LabeledContent("Drill size") {
+                Text(model.drillText)
             }
-            Toggle("Form tap", isOn: $model.includesForm)
-                .onChange(of: model.includesForm) { _, on in
-                    if on { model.seedTapStyle(.form) }
-                }
-            if model.includesForm {
-                NumberField(title: "Form drill", unit: model.lengthUnit, value: $model.formDrill, digits: 4) {
-                    model.editedDrill(style: .form)
-                }
-                NumberField(title: "Form thread", unit: "%", value: $model.formPercent, digits: 1) {
-                    model.editedPercent(style: .form, preferChart: false)
-                }
-                if !model.formName.isEmpty {
-                    Text(model.formName).font(.footnote).foregroundStyle(Theme.secondary)
-                }
+            .accessibilityIdentifier("tap-drill-size")
+            LabeledContent("Actual thread") {
+                Text(ShopFormat.percent(model.actualPercent, locale: .current))
             }
+            .accessibilityIdentifier("tap-drill-percent")
+        } header: {
+            Text("Tap drill")
+        } footer: {
+            Text(ShopCopy.tapDrillFooter)
         }
     }
 
@@ -451,27 +400,31 @@ final class MaterialEditorModel: ObservableObject {
     let flutes: Int
     let pitchInches: Double
     let majorInches: Double
-    let tapStyle: TapStyle
-    /// Tap only: a drill for this material instead of the tool's drill.
+    /// The tap's own drill, used when this material has none.
+    let toolDrillInches: Double?
+    let toolDrillName: String
+    /// Tap only: a tap drill for this material instead of the tap's drill.
     @Published var useOwnDrill: Bool
-    @Published var drill: Double
-    @Published var drillName: String
+    /// This material's tap drill in inches. Read-only on screen, set from Thread % or the drill chart.
+    @Published var tapDrillInches: Double
+    @Published var tapDrillName: String
     /// Helper only: type a thread % to set the nearest stock drill. Not saved.
-    @Published var findPercent: Double
+    @Published var threadPercent: Double
 
     init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem) {
         majorInches = tool.majorDiameterInches
-        tapStyle = tool.includesCut || !tool.includesForm ? .cut : .form
-        let toolDrill = tapStyle == .cut ? (tool.hasCutDrill ? tool.cutDrillInches : 0) : (tool.hasFormDrill ? tool.formDrillInches : 0)
-        let toolDrillName = tapStyle == .cut ? tool.cutDrillName : tool.formDrillName
-        useOwnDrill = existing?.hasDrill ?? false
-        let startInches = (existing?.hasDrill ?? false) ? (existing?.drillInches ?? 0) : toolDrill
-        drill = unit == .metric ? UnitConversion.millimeters(inches: startInches) : startInches
-        drillName = (existing?.hasDrill ?? false) ? (existing?.drillName ?? "") : toolDrillName
+        pitchInches = tool.pitchInches
+        toolDrillInches = tool.tapDrillInches
+        toolDrillName = tool.tapDrillName
+        let own = existing?.tapDrillInches
+        useOwnDrill = own != nil
+        let startInches = own ?? tool.tapDrillInches ?? 0
+        tapDrillInches = startInches
+        tapDrillName = own != nil ? (existing?.tapDrillName ?? "") : tool.tapDrillName
         let startPercent = startInches > 0
-            ? ShopMath.percentOfThread(major: tool.majorDiameterInches, pitch: tool.pitchInches, drill: startInches, style: tapStyle)
+            ? ShopMath.percentOfThread(major: tool.majorDiameterInches, pitch: tool.pitchInches, drill: startInches)
             : nil
-        findPercent = startPercent.map { ($0 * 10).rounded() / 10 } ?? (tapStyle == .cut ? TapChart.cutTargetPercent : TapChart.formTargetPercent)
+        threadPercent = startPercent.map(roundedPercent) ?? TapChart.cutTargetPercent
         materialID = existing?.id ?? UUID()
         group = existing?.groupName ?? ""
         name = existing?.name ?? ""
@@ -480,7 +433,6 @@ final class MaterialEditorModel: ObservableObject {
         kind = tool.kind
         diameterInches = tool.cuttingDiameterInches
         flutes = tool.fluteCount
-        pitchInches = tool.pitchInches
         inputs = CuttingInputs(
             surfaceFeetPerMinute: existing?.surfaceFeetPerMinute ?? 0,
             chipInches: existing?.chipInches ?? 0
@@ -497,31 +449,38 @@ final class MaterialEditorModel: ObservableObject {
         group = option.group
     }
 
-    var drillInches: Double {
-        unit == .metric ? UnitConversion.inches(millimeters: drill) : drill
+    /// The drill this material taps with: its own, or the tap's.
+    var shownDrillInches: Double? {
+        if useOwnDrill { return tapDrillInches > 0 ? tapDrillInches : nil }
+        return toolDrillInches
     }
 
-    /// Thread percent for this material's drill, worked out from the tap's major and pitch.
+    var drillText: String {
+        ShopFormat.drill(name: useOwnDrill ? tapDrillName : toolDrillName, inches: shownDrillInches, unit: unit, locale: .current)
+    }
+
+    /// Thread percent for the shown drill, worked out from the tap's major and pitch.
     var drillPercent: Double? {
-        guard drillInches > 0 else { return nil }
-        return ShopMath.percentOfThread(major: majorInches, pitch: pitchInches, drill: drillInches, style: tapStyle)
+        guard let drill = shownDrillInches else { return nil }
+        return ShopMath.percentOfThread(major: majorInches, pitch: pitchInches, drill: drill)
     }
 
+    /// Sets the drill from the drill chart. Thread % becomes the percent that drill gives.
     func pickDrill(_ size: DrillSize) {
-        drill = unit == .metric ? size.millimeters : size.inches
-        drillName = size.name
+        tapDrillInches = size.inches
+        tapDrillName = size.name
         useOwnDrill = true
+        if let percent = drillPercent { threadPercent = roundedPercent(percent) }
     }
 
-    /// Sets the drill to the stock drill nearest the hole for findPercent.
+    /// Sets the drill to the stock drill nearest the hole for Thread %.
     func typedPercent() {
         let family: DrillFamily = unit == .metric ? .metric : .inch
-        guard findPercent > 0,
-              let hole = ShopMath.drillDiameter(major: majorInches, pitch: pitchInches, percent: findPercent, style: tapStyle),
-              hole > 0 else { return }
-        let nearest = DrillCatalog.nearest(toInches: hole, family: family)
-        drill = unit == .metric ? UnitConversion.millimeters(inches: nearest.inches) : nearest.inches
-        drillName = nearest.name
+        guard let found = TapChart.tapDrill(majorInches: majorInches, pitchInches: pitchInches, percent: threadPercent, family: family) else {
+            return
+        }
+        tapDrillInches = found.drill.inches
+        tapDrillName = found.drill.name
     }
 
     func editedSurface() {
@@ -576,8 +535,8 @@ final class MaterialEditorModel: ObservableObject {
             chipInches: inputs.chipInches,
             notes: notes,
             sortIndex: sortIndex,
-            drillInches: kind == .tap && useOwnDrill && drillInches > 0 ? drillInches : nil,
-            drillName: kind == .tap && useOwnDrill && drillInches > 0 ? drillName : nil
+            tapDrillInches: kind == .tap && useOwnDrill && tapDrillInches > 0 ? tapDrillInches : nil,
+            tapDrillName: kind == .tap && useOwnDrill && tapDrillInches > 0 ? tapDrillName : ""
         )
     }
 }
@@ -617,14 +576,14 @@ struct MaterialEditorView: View {
                         model.editedRPM()
                     }
                     if tool.kind == .endMill {
-                        NumberField(title: "Chip load", unit: model.unit.chipUnit, value: $model.chip, digits: 4) {
+                        NumberField(title: "Chip load", unit: model.unit.chipUnit, value: $model.chip, digits: ShopFormat.lengthDigits(model.unit), fixed: true) {
                             model.editedChip()
                         }
                         NumberField(title: model.unit == .inch ? "IPM" : "Feed", unit: model.unit.feedUnit, value: $model.feed, digits: 2) {
                             model.editedFeed()
                         }
                     } else if tool.kind == .drill {
-                        NumberField(title: model.unit == .inch ? "IPR" : "mm/rev", unit: model.unit.revolutionUnit, value: $model.chip, digits: 4) {
+                        NumberField(title: model.unit == .inch ? "IPR" : "mm/rev", unit: model.unit.revolutionUnit, value: $model.chip, digits: ShopFormat.lengthDigits(model.unit), fixed: true) {
                             model.editedChip()
                         }
                         NumberField(title: model.unit == .inch ? "IPM" : "Feed", unit: model.unit.feedUnit, value: $model.feed, digits: 2) {
@@ -642,29 +601,27 @@ struct MaterialEditorView: View {
                 }
                 if tool.kind == .tap {
                     Section {
-                        Toggle("Use a different drill for this material", isOn: $model.useOwnDrill)
+                        Toggle("Use a different tap drill", isOn: $model.useOwnDrill)
                             .accessibilityIdentifier("material-own-drill")
                         if model.useOwnDrill {
-                            ChooseDrillButton(metric: model.unit == .metric) { model.pickDrill($0) }
-                                .accessibilityIdentifier("material-choose-drill")
-                            NumberField(title: "Thread %", unit: "%", value: $model.findPercent, digits: 1) {
+                            NumberField(title: "Thread %", unit: "%", value: $model.threadPercent, digits: 1) {
                                 model.typedPercent()
                             }
-                            LabeledContent("Drill size") {
-                                Text(model.drillName.isEmpty ? "—" : model.drillName)
-                            }
-                            .accessibilityIdentifier("material-drill-size")
-                            LabeledContent("Actual thread") {
-                                Text(model.drillPercent == nil ? "—" : ShopFormat.percent(model.drillPercent, locale: .current))
-                            }
-                            .accessibilityIdentifier("material-drill-percent")
+                            ChooseDrillButton(metric: model.unit == .metric) { model.pickDrill($0) }
+                                .accessibilityIdentifier("material-choose-drill")
                         }
+                        LabeledContent("Drill size") {
+                            Text(model.drillText)
+                        }
+                        .accessibilityIdentifier("material-drill-size")
+                        LabeledContent("Actual thread") {
+                            Text(ShopFormat.percent(model.drillPercent, locale: .current))
+                        }
+                        .accessibilityIdentifier("material-drill-percent")
                     } header: {
-                        Text("Drill")
+                        Text("Tap drill")
                     } footer: {
-                        Text(model.useOwnDrill
-                             ? "Type a thread % to get the nearest stock drill, or choose a drill from the list. Actual thread is the percent that drill gives."
-                             : "This material uses the tap's drill.")
+                        Text(model.useOwnDrill ? ShopCopy.tapDrillFooter : "This material uses the tap's drill.")
                     }
                 }
                 Section("Notes") {
