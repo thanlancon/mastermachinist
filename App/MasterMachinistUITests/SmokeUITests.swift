@@ -45,14 +45,14 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(rpm.value as? String, "6112")
         XCTAssertEqual(ipm.value as? String, "48.90")
         // From RPM: SFM and IPM follow.
-        clearAndType(rpm, "5000", in: app)
+        replaceText(rpm, "5000")
         hideKeyboard(app)
         XCTAssertEqual(sfm.value as? String, "800.0", "Typing RPM alone should not change SFM")
         app.buttons["calc-RPM"].tap()
         XCTAssertEqual(sfm.value as? String, "654.5")
         XCTAssertEqual(ipm.value as? String, "40.00")
         // Back to 800 SFM from the SFM calculator.
-        clearAndType(sfm, "800", in: app)
+        replaceText(sfm, "800")
         hideKeyboard(app)
         app.buttons["calc-SFM"].tap()
         XCTAssertEqual(rpm.value as? String, "6112")
