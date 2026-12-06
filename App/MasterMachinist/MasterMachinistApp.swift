@@ -89,11 +89,45 @@ enum StoreRecovery {
     static var didRecover = false
 }
 
+/// The Library tab's sub menus: My Tool (your own tools), the Tap chart, and the Drill chart.
+enum MainSection: String, CaseIterable, Identifiable {
+    case library, tapChart, drillChart
+
+    var id: String { rawValue }
+
+    /// The word on the button. The charts show an icon in place of the word "Chart".
+    var title: String {
+        switch self {
+        case .library: return "My Tool"
+        case .tapChart: return "Tap"
+        case .drillChart: return "Drill"
+        }
+    }
+
+    var icon: String? {
+        switch self {
+        case .library: return nil
+        case .tapChart: return "tablecells"
+        case .drillChart: return "ruler"
+        }
+    }
+
+    /// What VoiceOver reads.
+    var spokenTitle: String {
+        switch self {
+        case .library: return "My Tool"
+        case .tapChart: return "Tap Chart"
+        case .drillChart: return "Drill Chart"
+        }
+    }
+}
+
 struct RootView: View {
-    @State private var tab = Self.opensOnChart ? 1 : 0
+    @State private var tab = 0
+    @State private var section: MainSection = Self.opensOnChart ? .tapChart : .library
     @ObservedObject private var saves = SaveReporter.shared
 
-    /// CI passes `-TapDrillChart` so the chart screenshot is not the home tab.
+    /// CI passes `-TapDrillChart` so the chart screenshot is not the home screen.
     /// A normal launch stays on the library.
     private static var opensOnChart: Bool {
         let args = ProcessInfo.processInfo.arguments
@@ -102,19 +136,12 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            LibraryView()
+            mainScreen
                 .tag(0)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2.fill") }
-            NavigationStack {
-                ChartScreen()
-            }
-            .tag(1)
-            .tabItem { Label("Tap", systemImage: "tablecells.fill") }
-            NavigationStack {
-                DrillChartScreen()
-            }
-            .tag(3)
-            .tabItem { Label("Drills", systemImage: "ruler") }
+            MathScreen()
+                .tag(1)
+                .tabItem { Label("Math", systemImage: "function") }
             SettingsView()
                 .tag(2)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
@@ -126,6 +153,53 @@ struct RootView: View {
             Button("OK", role: .cancel) { saves.message = nil }
         } message: {
             Text(saves.message ?? "")
+        }
+    }
+
+    /// The Library tab: My Tool, the Tap chart, and the Drill chart, picked from the sub menu just above the tab bar.
+    private var mainScreen: some View {
+        VStack(spacing: 0) {
+            Group {
+                switch section {
+                case .library:
+                    LibraryView()
+                case .tapChart:
+                    NavigationStack { ChartScreen() }
+                case .drillChart:
+                    NavigationStack { DrillChartScreen() }
+                }
+            }
+            .frame(maxHeight: .infinity)
+            Divider()
+            HStack(spacing: 8) {
+                ForEach(MainSection.allCases) { item in
+                    Button {
+                        section = item
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(item.title)
+                            if let icon = item.icon {
+                                Image(systemName: icon)
+                            }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .foregroundStyle(section == item ? Color.white : Theme.blue)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(section == item ? Theme.blue : Theme.blue.opacity(0.12))
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.spokenTitle)
+                    .accessibilityAddTraits(section == item ? .isSelected : [])
+                    .accessibilityIdentifier("section-\(item.rawValue)")
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Theme.background)
         }
     }
 }

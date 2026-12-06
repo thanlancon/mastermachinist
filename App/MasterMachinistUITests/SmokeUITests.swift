@@ -108,6 +108,8 @@ final class SmokeUITests: XCTestCase {
         hideKeyboard(app)
         app.buttons["save-tool"].tap()
         XCTAssertTrue(addMaterial.waitForExistence(timeout: 5))
+        // The tap's drill card is tall, so Add material can start below the sub menu bar. Scroll it up first.
+        app.scrollViews.firstMatch.swipeUp()
         addMaterial.tap()
         let tapMaterial = app.textFields["material-name"]
         XCTAssertTrue(tapMaterial.waitForExistence(timeout: 5))
@@ -144,7 +146,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["detail-drill-metric"].exists, "The metric tap drill is missing from the tap details")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Straight Tap'")).firstMatch.exists, "The tap type is missing from the tap details")
 
-        app.tabBars.buttons["Tap"].tap()
+        app.buttons["section-tapChart"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.waitForExistence(timeout: 5))
         // The chart is read-only reference: there is no way to add a row.
         XCTAssertFalse(app.buttons["Add thread"].exists, "The tap chart should not offer to add rows")
@@ -163,6 +165,7 @@ final class SmokeUITests: XCTestCase {
         hideKeyboard(app)
         XCTAssertTrue(findText("#10-32 UNF", in: app), "10-32 UNF was not found from the UNC tab")
         XCTAssertTrue(findText("#21", in: app))
+        XCTAssertTrue(findText("0.1590 · 76.4%", in: app), "The chart row should show the drill diameter before its thread %")
         capture("08a-chart-10-32-from-unc", app: app)
         // On its own tab the row shows only the size.
         app.buttons["UNF"].tap()
@@ -189,7 +192,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(added.label.contains("Added #10-32 UNF"), added.label)
         added.buttons["OK"].tap()
 
-        app.tabBars.buttons["Drills"].tap()
+        app.buttons["section-drillChart"].tap()
         let drillSearch = app.textFields["drill-search"]
         XCTAssertTrue(drillSearch.waitForExistence(timeout: 5))
         clearAndType(drillSearch, "#7", in: app)
@@ -205,6 +208,26 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(drillAdded.waitForExistence(timeout: 5))
         XCTAssertTrue(drillAdded.label.contains("Added #7 drill"), drillAdded.label)
         drillAdded.buttons["OK"].tap()
+
+        // Math: the edge chamfer card gives the tool offset from the edge for a Z depth.
+        app.tabBars.buttons["Math"].tap()
+        let chamferCard = app.buttons["math-edgeChamfer"]
+        XCTAssertTrue(chamferCard.waitForExistence(timeout: 5), "No Edge Chamfer card on the Math screen")
+        capture("08c-math-cards", app: app)
+        chamferCard.tap()
+        let chamferSize = app.textFields["field-C  Chamfer size"]
+        XCTAssertTrue(scrollTo(chamferSize, in: app), "No chamfer size field")
+        clearAndType(chamferSize, "0.02", in: app)
+        hideKeyboard(app)
+        let zDepth = app.textFields["field-Z  Z depth"]
+        XCTAssertTrue(scrollTo(zDepth, in: app))
+        clearAndType(zDepth, "0.05", in: app)
+        hideKeyboard(app)
+        let offset = app.descendants(matching: .any)["result-X"]
+        XCTAssertTrue(scrollTo(offset, in: app), "No offset result")
+        XCTAssertTrue(offset.label.contains("0.0300"), offset.label)
+        capture("08d-edge-chamfer", app: app)
+        app.tabBars.buttons["Library"].tap()
 
         app.terminate()
         // Relaunch without -uiTestResetStore so the tools saved above persist.

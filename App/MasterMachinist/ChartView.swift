@@ -179,8 +179,8 @@ struct TapChartHeader: View {
     var body: some View {
         HStack {
             Text("Thread").frame(maxWidth: .infinity, alignment: .leading)
-            Text("Inch drill").frame(width: 84, alignment: .trailing)
-            Text("Metric drill").frame(width: 84, alignment: .trailing)
+            Text("Inch drill").frame(width: TapDrillCell.width, alignment: .trailing)
+            Text("Metric drill").frame(width: TapDrillCell.width, alignment: .trailing)
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(Theme.secondary)
@@ -200,29 +200,34 @@ struct TapChartRowView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.label)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            TapDrillCell(choice: row.drills.inch)
-            TapDrillCell(choice: row.drills.metric)
+            TapDrillCell(choice: row.drills.inch, unit: row.unit)
+            TapDrillCell(choice: row.drills.metric, unit: row.unit)
         }
         .font(.subheadline)
         .foregroundStyle(Theme.label)
     }
 }
 
-/// A drill name over the thread % it gives.
+/// A drill name, and under it the drill's diameter in front of the thread % it gives ("0.2010 · 75.4%").
+/// The diameter is in the row's units: inches on inch rows, millimetres on metric rows.
 struct TapDrillCell: View {
+    static let width: CGFloat = 104
     var choice: TapDrillChoice
+    var unit: UnitSystem
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 2) {
             Text(choice.drill.name)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(ShopFormat.percent(choice.percent, locale: .current))
+            Text("\(ShopFormat.length(choice.drill.inches, unit: unit, locale: .current)) · \(ShopFormat.percent(choice.percent, locale: .current))")
                 .font(.caption)
                 .foregroundStyle(Theme.secondary)
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
-        .frame(width: 84, alignment: .trailing)
+        .frame(width: Self.width, alignment: .trailing)
     }
 }
 
