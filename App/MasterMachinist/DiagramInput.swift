@@ -71,6 +71,15 @@ struct DiagramEntry: Equatable {
         }
     }
 
+    /// Keeps only the last `keep` typed boxes of `group`; older ones turn into calculated values.
+    mutating func limit(_ group: [String], keep: Int) {
+        let typed = order.filter { group.contains($0) }
+        for old in typed.dropLast(keep) {
+            values[old] = nil
+            order.removeAll { $0 == old }
+        }
+    }
+
     func state(_ key: String, result: Double?) -> BoxState {
         if has(key) { return .input }
         if let result, result.isFinite { return .calculated }
@@ -78,14 +87,15 @@ struct DiagramEntry: Equatable {
     }
 }
 
+/// How a box shows its value: every Math value has 4 decimal places, except angles (2) and counts (whole numbers).
 enum BoxKind {
-    case length, angle, number
+    case length, angle, number, count
 
     func text(_ value: Double) -> String {
         switch self {
-        case .length: return ShopFormat.fixed(value, fractionDigits: 4, locale: .current)
-        case .angle: return ShopFormat.trimmed(value, maxDigits: 4, minDigits: 1, locale: .current)
-        case .number: return ShopFormat.trimmed(value, maxDigits: 3, minDigits: 0, locale: .current)
+        case .length, .number: return ShopFormat.fixed(value, fractionDigits: 4, locale: .current)
+        case .angle: return ShopFormat.fixed(value, fractionDigits: 2, locale: .current)
+        case .count: return ShopFormat.fixed(value, fractionDigits: 0, locale: .current)
         }
     }
 }
@@ -100,9 +110,13 @@ struct DiagramBox: View {
     var caption: String? = nil
     var group: [String] = []
     var keep = 0
-    /// A result only, such as a taper angle: it can't be typed in.
+    /// A result only: it can't be typed in.
     var readOnly = false
-    var width: CGFloat = 80
+    /// Wide enough for values like 1234.5678; angle boxes can be narrower (123.45°).
+    var width: CGFloat = 94
+    /// A second, wider group: only the last `outerKeep` typed boxes in it stay typed (the taper's three givens).
+    var outerGroup: [String] = []
+    var outerKeep = 0
 
     @FocusState private var focused: Bool
     @State private var text = ""
@@ -173,6 +187,7 @@ struct DiagramBox: View {
                 entry.set(key, nil, group: group, keep: keep)
             } else if let parsed = ShopFormat.parseDecimal(newValue, locale: .current) {
                 entry.set(key, parsed, group: group, keep: keep)
+                if outerKeep > 0 { entry.limit(outerGroup, keep: outerKeep) }
             }
         }
     }

@@ -26,7 +26,7 @@ struct TriangleCard: View {
     // Every box the same size and lined up: a column on the right with straight across leaders, a row along the bottom
     // with straight up leaders, and the long side's box at the upper left.
     private static let spots: [String: (Double, Double)] = [
-        "other": (0.86, 0.30), "b": (0.86, 0.44), "h": (0.86, 0.58), "c": (0.17, 0.20), "theta": (0.18, 0.86), "a": (0.45, 0.86),
+        "other": (0.86, 0.30), "b": (0.86, 0.44), "h": (0.86, 0.58), "c": (0.17, 0.20), "theta": (0.18, 0.86), "a": (0.47, 0.86),
     ]
     @State private var entry = DiagramEntry()
 
@@ -65,7 +65,7 @@ struct TriangleCard: View {
                         "h": (hx, 0.58),
                         "c": ((left.0 + top.0) / 2, (left.1 + top.1) / 2),
                         "theta": (0.18, 0.63),
-                        "a": (0.45, left.1),
+                        "a": (0.47, left.1),
                     ]
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
@@ -95,7 +95,7 @@ struct TriangleCard: View {
 struct BoltCircleCard: View {
     private static let start = DiagramEntry([("count", 6), ("start", 0), ("cx", 0), ("cy", 0)])
     private static let spots: [String: (Double, Double)] = [
-        "diameter": (0.123, 0.08), "count": (0.877, 0.08), "start": (0.877, 0.225),
+        "diameter": (0.138, 0.08), "count": (0.862, 0.065), "start": (0.862, 0.19),
         "cx": (0.25, 0.93), "cy": (0.75, 0.93),
     ]
     @State private var entry = BoltCircleCard.start
@@ -142,7 +142,7 @@ struct BoltCircleCard: View {
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
                     box("diameter", nil, caption: "bolt circle dia")
-                    box("count", nil, kind: .number, caption: "holes")
+                    box("count", nil, kind: .count, caption: "holes")
                     box("start", nil, kind: .angle, caption: "start angle")
                     box("cx", nil, caption: "center X")
                     box("cy", nil, caption: "center Y")
@@ -177,7 +177,7 @@ struct CountersinkCard: View {
     private static let linked = ["diameter", "depth"]
     private static let start = DiagramEntry([("angle", 90), ("tip", 0)])
     private static let spots: [String: (Double, Double)] = [
-        "tool": (0.46, 0.064), "diameter": (0.86, 0.39), "angle": (0.46, 0.65), "tip": (0.46, 0.94), "depth": (0.78, 0.74),
+        "tool": (0.44, 0.064), "diameter": (0.862, 0.39), "angle": (0.44, 0.65), "tip": (0.44, 0.94), "depth": (0.76, 0.74),
     ]
     @State private var entry = CountersinkCard.start
 
@@ -200,9 +200,11 @@ struct CountersinkCard: View {
                 DrawingInput(height: 390) { pen in
                     // Drawn on a 0...1 grid, then moved down to leave room for the tool diameter box on top.
                     func y(_ v: Double) -> Double { (v * 340 + 50) / 390 }
-                    func at(_ points: [(Double, Double)]) -> [(Double, Double)] { points.map { ($0.0, y($0.1)) } }
+                    // Everything sits 0.02 left of the grid so the countersink box fits on the right.
+                    func x(_ v: Double) -> Double { v - 0.02 }
+                    func at(_ points: [(Double, Double)]) -> [(Double, Double)] { points.map { (x($0.0), y($0.1)) } }
                     // The part, with the countersink cut into its top surface.
-                    let part = at([(0.0, 0.55), (0.265, 0.55), (0.40, 0.82), (0.52, 0.82), (0.655, 0.55), (1.0, 0.55), (1.0, 1.0), (0.0, 1.0)])
+                    let part = at([(0.02, 0.55), (0.265, 0.55), (0.40, 0.82), (0.52, 0.82), (0.655, 0.55), (1.02, 0.55), (1.02, 1.0), (0.02, 1.0)])
                     pen.fill(part, color: Theme.secondary.opacity(0.15))
                     pen.line(Array(part.prefix(6)))
                     // The tool: body, and a cone that starts a little above the surface and ends in a flat tip.
@@ -213,27 +215,27 @@ struct CountersinkCard: View {
                     // Tool diameter across the top, its box right above it.
                     pen.line(at([(0.20, 0.16), (0.20, 0.07)]), width: 1, dashed: true, color: Theme.secondary)
                     pen.line(at([(0.72, 0.16), (0.72, 0.07)]), width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.20, y(0.10), 0.72, y(0.10))
+                    pen.dimension(x(0.20), y(0.10), x(0.72), y(0.10))
                     // Countersink diameter: drawn inside the tool just above the cone, projected up from where the cone meets the surface.
                     pen.line(at([(0.265, 0.55), (0.265, 0.35)]), width: 1, dashed: true, color: Theme.secondary)
                     pen.line(at([(0.655, 0.55), (0.655, 0.35)]), width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.265, y(0.37), 0.655, y(0.37))
+                    pen.dimension(x(0.265), y(0.37), x(0.655), y(0.37))
                     // Z: surface to tip.
                     pen.line(at([(0.655, 0.55), (0.96, 0.55)]), width: 1, dashed: true, color: Theme.secondary)
                     pen.line(at([(0.52, 0.82), (0.96, 0.82)]), width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.93, y(0.55), 0.93, y(0.82))
+                    pen.dimension(x(0.93), y(0.55), x(0.93), y(0.82))
                     // The tool angle arc, centered where the cone's sides would meet.
                     let side = degreesOf((y(0.94) - y(0.42)) * Double(pen.size.height), (0.46 - 0.20) * Double(pen.size.width))
-                    pen.arc(0.46, y(0.94), radius: 0.25 * 340 / 390, from: side, to: 180 - side)
+                    pen.arc(x(0.46), y(0.94), radius: 0.25 * 340 / 390, from: side, to: 180 - side)
                     let targets: [String: (Double, Double)] = [
-                        "tool": (0.46, y(0.10)), "diameter": (0.56, y(0.37)), "tip": (0.46, y(0.82)), "depth": (0.93, y(0.70)),
+                        "tool": (x(0.46), y(0.10)), "diameter": (x(0.56), y(0.37)), "tip": (x(0.46), y(0.82)), "depth": (x(0.93), y(0.70)),
                     ]
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
                     DiagramBox(key: "tool", entry: $entry, result: nil, caption: "tool diameter").spot(Self.spots["tool"]!)
                     DiagramBox(key: "diameter", entry: $entry, result: top, caption: "countersink dia", group: Self.linked, keep: 1).spot(Self.spots["diameter"]!)
                     DiagramBox(key: "depth", entry: $entry, result: depth, caption: "Z depth", group: Self.linked, keep: 1).spot(Self.spots["depth"]!)
-                    DiagramBox(key: "angle", entry: $entry, result: nil, kind: .angle, caption: "tool angle").spot(Self.spots["angle"]!)
+                    DiagramBox(key: "angle", entry: $entry, result: nil, kind: .angle, caption: "tool angle", width: 82).spot(Self.spots["angle"]!)
                     DiagramBox(key: "tip", entry: $entry, result: nil, caption: "tip").spot(Self.spots["tip"]!)
                 }
                 if let top, entry["tool"] > 0, top > entry["tool"] + 1e-12 {
@@ -257,8 +259,8 @@ struct EdgeChamferCard: View {
     private static let linked = ["depth", "offset"]
     private static let start = DiagramEntry([("angle", 90), ("tip", 0)])
     private static let spots: [String: (Double, Double)] = [
-        "diameter": (0.52, 0.06), "angle": (0.885, 0.38), "size": (0.123, 0.42),
-        "depth": (0.82, 0.68), "tip": (0.80, 0.90), "offset": (0.55, 0.95),
+        "diameter": (0.49, 0.06), "angle": (0.862, 0.38), "size": (0.138, 0.72),
+        "depth": (0.81, 0.68), "tip": (0.83, 0.90), "offset": (0.52, 0.93),
     ]
     @State private var entry = EdgeChamferCard.start
 
@@ -283,32 +285,32 @@ struct EdgeChamferCard: View {
         Form {
             DrawingSection {
                 DrawingInput(height: 360) { pen in
-                    // The part: top face at y 0.60, wall at x 0.40, chamfer from (0.33, 0.60) to (0.40, 0.67).
-                    let part: [(Double, Double)] = [(0.0, 0.60), (0.33, 0.60), (0.40, 0.67), (0.40, 1.0), (0.0, 1.0)]
+                    // The part: top face at y 0.60, wall at x 0.37, chamfer from (0.30, 0.60) to (0.37, 0.67).
+                    let part: [(Double, Double)] = [(0.0, 0.60), (0.30, 0.60), (0.37, 0.67), (0.37, 1.0), (0.0, 1.0)]
                     pen.fill(part, color: Theme.secondary.opacity(0.18))
                     pen.line(Array(part.prefix(4)))
-                    pen.line([(0.33, 0.60), (0.40, 0.60), (0.40, 0.67)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.30, 0.60), (0.37, 0.60), (0.37, 0.67)], width: 1, dashed: true, color: Theme.secondary)
                     // The tool: body, cone, and flat tip at Z below the top. The left side of the cone lies on the chamfer.
-                    let tool: [(Double, Double)] = [(0.29, 0.22), (0.75, 0.22), (0.75, 0.56), (0.55, 0.76), (0.49, 0.76), (0.29, 0.56)]
+                    let tool: [(Double, Double)] = [(0.28, 0.22), (0.70, 0.22), (0.70, 0.58), (0.52, 0.76), (0.46, 0.76), (0.28, 0.58)]
                     pen.fill(tool, color: Theme.blue.opacity(0.10))
                     pen.line(tool, color: Theme.blue, closed: true)
-                    pen.line([(0.29, 0.56), (0.75, 0.56)], width: 1, color: Theme.blue)
-                    pen.line([(0.52, 0.17), (0.52, 0.86)], width: 1, dashed: true, color: Theme.blue)
+                    pen.line([(0.28, 0.58), (0.70, 0.58)], width: 1, color: Theme.blue)
+                    pen.line([(0.49, 0.17), (0.49, 0.86)], width: 1, dashed: true, color: Theme.blue)
                     // Tool diameter.
-                    pen.line([(0.29, 0.22), (0.29, 0.12)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.75, 0.22), (0.75, 0.12)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.29, 0.15, 0.75, 0.15)
+                    pen.line([(0.28, 0.22), (0.28, 0.12)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.70, 0.22), (0.70, 0.12)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.28, 0.15, 0.70, 0.15)
                     // Chamfer width on the top face.
-                    pen.dimension(0.33, 0.565, 0.40, 0.565)
+                    pen.dimension(0.30, 0.565, 0.37, 0.565)
                     // Z: top face to tip.
-                    pen.line([(0.40, 0.60), (0.98, 0.60)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.55, 0.76), (0.98, 0.76)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.95, 0.60, 0.95, 0.76)
+                    pen.line([(0.37, 0.60), (0.99, 0.60)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.52, 0.76), (0.99, 0.76)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.97, 0.60, 0.97, 0.76)
                     // X: part wall to tool center.
-                    pen.dimension(0.40, 0.83, 0.52, 0.83)
+                    pen.dimension(0.37, 0.83, 0.49, 0.83)
                     let targets: [String: (Double, Double)] = [
-                        "diameter": (0.52, 0.15), "angle": (0.73, 0.58), "size": (0.365, 0.565),
-                        "depth": (0.95, 0.68), "tip": (0.53, 0.76), "offset": (0.46, 0.83),
+                        "diameter": (0.49, 0.15), "angle": (0.66, 0.62), "size": (0.335, 0.565),
+                        "depth": (0.97, 0.68), "tip": (0.50, 0.76), "offset": (0.43, 0.83),
                     ]
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
@@ -418,13 +420,28 @@ struct SineBarCard: View {
 // MARK: Taper
 
 struct TaperCard: View {
+    private static let slope = ["angle", "perFoot"]
+    private static let givens = ["large", "small", "length", "angle", "perFoot"]
     private static let spots: [String: (Double, Double)] = [
-        "large": (0.123, 0.12), "small": (0.877, 0.20), "length": (0.5, 0.93), "angle": (0.5, 0.08), "perFoot": (0.877, 0.85),
+        "large": (0.14, 0.10), "small": (0.86, 0.50), "length": (0.42, 0.93), "angle": (0.50, 0.08), "perFoot": (0.86, 0.80),
     ]
     @State private var entry = DiagramEntry()
 
-    private var taper: ShopGeometry.Taper? {
-        ShopGeometry.taper(large: entry["large"], small: entry["small"], length: entry["length"])
+    /// Taper per unit from whichever of angle or taper per foot was typed (0 when neither).
+    private var perUnit: Double {
+        if entry.has("angle") { return ShopGeometry.taperPerUnit(includedAngle: entry["angle"]) ?? 0 }
+        if entry.has("perFoot") { return entry["perFoot"] / 12 }
+        return 0
+    }
+
+    private var taper: ShopGeometry.TaperSolution? {
+        ShopGeometry.taper(large: entry["large"], small: entry["small"], length: entry["length"], perUnit: perUnit)
+    }
+
+    private func box(_ key: String, _ value: Double?, kind: BoxKind = .length, caption: String, linked: Bool = false) -> some View {
+        DiagramBox(key: key, entry: $entry, result: value, kind: kind, caption: caption,
+                   group: linked ? Self.slope : [], keep: linked ? 1 : 0, outerGroup: Self.givens, outerKeep: 3)
+            .spot(Self.spots[key]!)
     }
 
     var body: some View {
@@ -432,42 +449,46 @@ struct TaperCard: View {
         Form {
             DrawingSection {
                 DrawingInput(height: 300) { pen in
-                    let shape: [(Double, Double)] = [(0.30, 0.24), (0.70, 0.37), (0.70, 0.63), (0.30, 0.76)]
+                    let shape: [(Double, Double)] = [(0.24, 0.24), (0.60, 0.37), (0.60, 0.63), (0.24, 0.76)]
                     pen.fill(shape, color: Theme.secondary.opacity(0.15))
                     pen.line(shape, closed: true)
-                    pen.line([(0.22, 0.5), (0.78, 0.5)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.30, 0.24), (0.19, 0.24)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.30, 0.76), (0.19, 0.76)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.22, 0.24, 0.22, 0.76)
-                    pen.line([(0.70, 0.37), (0.81, 0.37)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.70, 0.63), (0.81, 0.63)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.78, 0.37, 0.78, 0.63)
-                    pen.line([(0.30, 0.76), (0.30, 0.87)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.70, 0.63), (0.70, 0.87)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.30, 0.84, 0.70, 0.84)
-                    pen.line([(0.30, 0.24), (0.62, 0.24)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.16, 0.5), (0.68, 0.5)], width: 1, dashed: true, color: Theme.secondary)
+                    // Large diameter, left.
+                    pen.line([(0.24, 0.24), (0.13, 0.24)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.24, 0.76), (0.13, 0.76)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.16, 0.24, 0.16, 0.76)
+                    // Small diameter, right.
+                    pen.line([(0.60, 0.37), (0.71, 0.37)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.60, 0.63), (0.71, 0.63)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.68, 0.37, 0.68, 0.63)
+                    // Length, below.
+                    pen.line([(0.24, 0.76), (0.24, 0.83)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.60, 0.63), (0.60, 0.83)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.24, 0.80, 0.60, 0.80)
+                    // Included angle: one arc from the top taper line to the bottom one, centered where they meet.
                     let w = Double(pen.size.width), h = Double(pen.size.height)
-                    let side = degreesOf(0.13 * h, 0.40 * w)
-                    pen.arc(0.30, 0.24, radius: 0.28, from: -side, to: 0)
-                    let half = -side / 2 * .pi / 180
+                    let apex = (0.96, 0.5), r = 0.5
+                    let top = degreesOf((0.5 - 0.24) * h, (0.24 - 0.96) * w)
+                    pen.arc(apex.0, apex.1, radius: r, from: top, to: 360 - top)
+                    let lean = (top + 3) * .pi / 180
+                    let onArc = (apex.0 + r * h / w * cos(lean), apex.1 - r * sin(lean))
                     let targets: [String: (Double, Double)] = [
-                        "large": (0.22, 0.36), "small": (0.78, 0.45), "length": (0.5, 0.84),
-                        "angle": (0.30 + 0.28 * h / w * cos(half), 0.24 - 0.28 * sin(half)),
+                        "large": (0.16, 0.40), "small": (0.68, 0.47), "length": (0.42, 0.80), "angle": onArc,
                     ]
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
-                    DiagramBox(key: "large", entry: $entry, result: nil, caption: "large dia").spot(Self.spots["large"]!)
-                    DiagramBox(key: "small", entry: $entry, result: nil, caption: "small dia").spot(Self.spots["small"]!)
-                    DiagramBox(key: "length", entry: $entry, result: nil, caption: "length").spot(Self.spots["length"]!)
-                    DiagramBox(key: "angle", entry: $entry, result: t?.includedAngle, kind: .angle, caption: "included angle", readOnly: true).spot(Self.spots["angle"]!)
-                    DiagramBox(key: "perFoot", entry: $entry, result: t?.perFoot, caption: "taper per foot", readOnly: true).spot(Self.spots["perFoot"]!)
+                    box("large", t?.large, caption: "large dia")
+                    box("small", t?.small, caption: "small dia")
+                    box("length", t?.length, caption: "length")
+                    box("angle", t?.includedAngle, kind: .angle, caption: "included angle", linked: true)
+                    box("perFoot", t?.perFoot, caption: "taper per foot", linked: true)
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if let t {
-                        Text("Angle per side \(MathFormat.angle(t.halfAngle)). Taper per unit \(MathFormat.length(t.perUnit)).")
+                        Text("Angle per side \(MathFormat.angle(t.includedAngle / 2)). Taper per unit \(MathFormat.length(t.perUnit)).")
                     }
-                    Text("Type the large diameter, small diameter and length. Taper per foot is the change in diameter over 12 units, so it is per foot when you type inches.")
+                    Text("Type any three of large diameter, small diameter, length and the taper (included angle or taper per foot). The last three you typed are used and the rest are worked out. Taper per foot is the change in diameter over 12 units, so it is per foot when you type inches.")
                 }
             }
         }
@@ -481,8 +502,8 @@ struct ThreadWireCard: View {
     private static let pitchKeys = ["pitch", "tpi"]
     private static let sizeKeys = ["major", "pitchDia", "overWires"]
     private static let spots: [String: (Double, Double)] = [
-        "overWires": (0.89, 0.50), "major": (0.123, 0.08), "pitchDia": (0.20, 0.93),
-        "pitch": (0.5, 0.475), "tpi": (0.5, 0.595), "wire": (0.89, 0.78),
+        "overWires": (0.862, 0.50), "major": (0.138, 0.08), "pitchDia": (0.138, 0.93),
+        "pitch": (0.47, 0.475), "tpi": (0.47, 0.595), "wire": (0.862, 0.78),
     ]
     @State private var entry = DiagramEntry()
 
@@ -527,46 +548,46 @@ struct ThreadWireCard: View {
             DrawingSection {
                 DrawingInput(height: 380) { pen in
                     // Micrometer spindle and anvil.
-                    pen.fill([(0.32, 0.02), (0.68, 0.02), (0.68, 0.13), (0.32, 0.13)], color: Theme.secondary.opacity(0.35))
-                    pen.fill([(0.32, 0.87), (0.68, 0.87), (0.68, 0.98), (0.32, 0.98)], color: Theme.secondary.opacity(0.35))
-                    pen.caption("spindle", 0.5, 0.075)
-                    pen.caption("anvil", 0.5, 0.925)
+                    pen.fill([(0.29, 0.02), (0.65, 0.02), (0.65, 0.13), (0.29, 0.13)], color: Theme.secondary.opacity(0.35))
+                    pen.fill([(0.29, 0.87), (0.65, 0.87), (0.65, 0.98), (0.29, 0.98)], color: Theme.secondary.opacity(0.35))
+                    pen.caption("spindle", 0.47, 0.075)
+                    pen.caption("anvil", 0.47, 0.925)
                     // The thread, side on: crests and roots top and bottom, half a pitch apart.
                     var top: [(Double, Double)] = []
                     var bottom: [(Double, Double)] = []
                     for i in 0...4 {
-                        let x = 0.28 + Double(i) * 0.11
+                        let x = 0.25 + Double(i) * 0.11
                         top.append((x, i % 2 == 0 ? 0.22 : 0.34))
                         bottom.append((x, i % 2 == 0 ? 0.66 : 0.78))
                     }
                     pen.fill(top + bottom.reversed(), color: Theme.secondary.opacity(0.15))
                     pen.line(top)
                     pen.line(bottom)
-                    pen.line([(0.28, 0.28), (0.72, 0.28)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.28, 0.72), (0.72, 0.72)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.25, 0.28), (0.69, 0.28)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.25, 0.72), (0.69, 0.72)], width: 1, dashed: true, color: Theme.secondary)
                     // Three wires: two in the top grooves one pitch apart, one in the bottom groove between them.
                     let r = 0.07
-                    for (x, y) in [(0.39, 0.13 + r), (0.61, 0.13 + r), (0.50, 0.87 - r)] {
+                    for (x, y) in [(0.36, 0.13 + r), (0.58, 0.13 + r), (0.47, 0.87 - r)] {
                         pen.circle(x, y, radius: r, color: Theme.blue.opacity(0.25), filled: true)
                         pen.circle(x, y, radius: r, width: 1.5, color: Theme.blue)
                     }
                     // Over wires: spindle face to anvil face.
-                    pen.line([(0.68, 0.13), (0.755, 0.13)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.68, 0.87), (0.755, 0.87)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.75, 0.13, 0.75, 0.87)
+                    pen.line([(0.65, 0.13), (0.72, 0.13)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.65, 0.87), (0.72, 0.87)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.715, 0.13, 0.715, 0.87)
                     // Major diameter crest to crest, and pitch diameter on the dashed pitch lines.
-                    pen.line([(0.28, 0.22), (0.17, 0.22)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.28, 0.78), (0.17, 0.78)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.20, 0.22, 0.20, 0.78)
-                    pen.line([(0.28, 0.28), (0.09, 0.28)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.28, 0.72), (0.09, 0.72)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.12, 0.28, 0.12, 0.72)
+                    pen.line([(0.25, 0.22), (0.14, 0.22)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.25, 0.78), (0.14, 0.78)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.17, 0.22, 0.17, 0.78)
+                    pen.line([(0.25, 0.28), (0.06, 0.28)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.25, 0.72), (0.06, 0.72)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.09, 0.28, 0.09, 0.72)
                     // Pitch between the two top wires.
-                    pen.line([(0.39, 0.13 + r), (0.39, 0.39)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.line([(0.61, 0.13 + r), (0.61, 0.39)], width: 1, dashed: true, color: Theme.secondary)
-                    pen.dimension(0.39, 0.37, 0.61, 0.37)
+                    pen.line([(0.36, 0.13 + r), (0.36, 0.39)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.line([(0.58, 0.13 + r), (0.58, 0.39)], width: 1, dashed: true, color: Theme.secondary)
+                    pen.dimension(0.36, 0.37, 0.58, 0.37)
                     let targets: [String: (Double, Double)] = [
-                        "overWires": (0.75, 0.50), "major": (0.20, 0.40), "pitchDia": (0.12, 0.60), "pitch": (0.5, 0.37), "wire": (0.55, 0.80),
+                        "overWires": (0.715, 0.50), "major": (0.17, 0.40), "pitchDia": (0.09, 0.60), "pitch": (0.47, 0.37), "wire": (0.52, 0.80),
                     ]
                     for (key, target) in targets { pen.leader(from: Self.spots[key]!, to: target) }
                 } boxes: {
@@ -590,10 +611,10 @@ struct ThreadWireCard: View {
 struct ArcCard: View {
     private static let arcKeys = ["radius", "angle", "chord", "height", "length"]
     private static let arcSpots: [String: (Double, Double)] = [
-        "length": (0.17, 0.12), "height": (0.83, 0.12), "chord": (0.123, 0.82), "radius": (0.877, 0.82), "angle": (0.5, 0.75),
+        "length": (0.17, 0.12), "height": (0.83, 0.12), "chord": (0.138, 0.86), "radius": (0.862, 0.86), "angle": (0.5, 0.75),
     ]
     private static let pointSpots: [String: (Double, Double)] = [
-        "x1": (0.123, 0.07), "y1": (0.123, 0.20), "x2": (0.877, 0.07), "y2": (0.877, 0.20), "x3": (0.25, 0.94), "y3": (0.75, 0.94),
+        "x1": (0.138, 0.065), "y1": (0.138, 0.19), "x2": (0.862, 0.065), "y2": (0.862, 0.19), "x3": (0.25, 0.94), "y3": (0.75, 0.94),
         "cx": (0.5, 0.29), "cy": (0.5, 0.42), "diameter": (0.5, 0.64),
     ]
     @State private var arcEntry = DiagramEntry()
@@ -610,8 +631,8 @@ struct ArcCard: View {
         return ShopGeometry.circle(x1: points["x1"], y1: points["y1"], x2: points["x2"], y2: points["y2"], x3: points["x3"], y3: points["y3"])
     }
 
-    private func arcBox(_ key: String, _ value: Double?, kind: BoxKind = .length, caption: String) -> DiagramBox {
-        DiagramBox(key: key, entry: $arcEntry, result: value, kind: kind, caption: caption, group: Self.arcKeys, keep: 2)
+    private func arcBox(_ key: String, _ value: Double?, kind: BoxKind = .length, caption: String, width: CGFloat = 94) -> DiagramBox {
+        DiagramBox(key: key, entry: $arcEntry, result: value, kind: kind, caption: caption, group: Self.arcKeys, keep: 2, width: width)
     }
 
     private func pointBox(_ key: String) -> some View {
@@ -647,7 +668,7 @@ struct ArcCard: View {
                     arcBox("length", a?.arcLength, caption: "arc length").spot(Self.arcSpots["length"]!)
                     arcBox("height", a?.sagitta, caption: "height").spot(Self.arcSpots["height"]!)
                     arcBox("chord", a?.chord, caption: "chord").spot(Self.arcSpots["chord"]!)
-                    arcBox("angle", a?.angle, kind: .angle, caption: "angle").spot(Self.arcSpots["angle"]!)
+                    arcBox("angle", a?.angle, kind: .angle, caption: "angle", width: 82).spot(Self.arcSpots["angle"]!)
                     arcBox("radius", a?.radius, caption: "radius").spot(Self.arcSpots["radius"]!)
                 }
             } footer: {

@@ -238,6 +238,18 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(app.textFields["box-c"].value as? String, "5.0000")
         XCTAssertEqual(app.textFields["box-h"].value as? String, "2.4000")
         capture("08e-right-triangle", app: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Taper: taper per foot is typed too; with the large end and length it gives the small end.
+        let taperCard = app.buttons["math-taper"]
+        XCTAssertTrue(taperCard.waitForExistence(timeout: 5), "No Taper card on the Math screen")
+        if !taperCard.isHittable { app.swipeUp() }
+        taperCard.tap()
+        clearAndType(app.textFields["box-large"], "1", in: app)
+        clearAndType(app.textFields["box-length"], "4", in: app)
+        clearAndType(app.textFields["box-perFoot"], "0.75", in: app)
+        XCTAssertEqual(app.textFields["box-small"].value as? String, "0.7500")
+        capture("08f-taper", app: app)
         app.tabBars.buttons["Library"].tap()
 
         app.terminate()
