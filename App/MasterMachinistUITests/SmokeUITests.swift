@@ -148,6 +148,16 @@ final class SmokeUITests: XCTestCase {
 
         app.buttons["section-tapChart"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.waitForExistence(timeout: 5))
+        // The notes button hides and shows the description and calculation note.
+        let notesToggle = app.buttons["chart-notes-toggle"]
+        XCTAssertTrue(notesToggle.waitForExistence(timeout: 5), "No notes button on the tap chart")
+        let chartNote = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "checked against OSG USA")).firstMatch
+        XCTAssertTrue(chartNote.waitForExistence(timeout: 5), "The chart description should show at first")
+        notesToggle.tap()
+        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: chartNote)
+        XCTAssertEqual(XCTWaiter().wait(for: [hidden], timeout: 5), .completed, "Notes should hide")
+        notesToggle.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "checked against OSG USA")).firstMatch.waitForExistence(timeout: 5), "Notes should show again")
         // The chart is read-only reference: there is no way to add a row.
         XCTAssertFalse(app.buttons["Add thread"].exists, "The tap chart should not offer to add rows")
         app.buttons["Metric"].tap()

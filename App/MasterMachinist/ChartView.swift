@@ -23,6 +23,8 @@ struct ChartScreen: View {
     @State private var query = ""
     @State private var addedMessage: String?
     @State private var selected: TapChartRow?
+    /// The chart description and calculation note; the choice is remembered.
+    @AppStorage("tapChartNotesShown") private var notesShown = true
 
     private var visible: [TapChartRow] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -93,13 +95,34 @@ struct ChartScreen: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.label)
                         .accessibilityIdentifier("chart-safety-note")
-                    Text(footnote)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.secondary)
-                    DisclosureGroup("How the numbers are calculated") {
-                        Text(calculationNote)
+                    Button {
+                        withAnimation { notesShown.toggle() }
+                    } label: {
+                        HStack {
+                            Text(notesShown ? "Hide notes" : "Show notes")
+                                .font(.footnote.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.down")
+                                .font(.footnote.weight(.semibold))
+                                .rotationEffect(.degrees(notesShown ? 180 : 0))
+                        }
+                        .foregroundStyle(Theme.blue)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("chart-notes-toggle")
+                    if notesShown {
+                        Text(footnote)
                             .font(.footnote)
                             .foregroundStyle(Theme.secondary)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("How the numbers are calculated")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.label)
+                            Text(calculationNote)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.secondary)
+                        }
                     }
                 }
                 Section {
