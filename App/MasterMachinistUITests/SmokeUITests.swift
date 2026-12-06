@@ -47,7 +47,7 @@ final class SmokeUITests: XCTestCase {
         // From RPM: SFM and IPM follow.
         clearAndType(rpm, "5000", in: app)
         hideKeyboard(app)
-        XCTAssertEqual(sfm.value as? String, "800", "Typing RPM alone should not change SFM")
+        XCTAssertEqual(sfm.value as? String, "800.0", "Typing RPM alone should not change SFM")
         app.buttons["calc-RPM"].tap()
         XCTAssertEqual(sfm.value as? String, "654.5")
         XCTAssertEqual(ipm.value as? String, "40.00")
