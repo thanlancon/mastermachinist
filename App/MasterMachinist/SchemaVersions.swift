@@ -6,13 +6,15 @@ import MachinistCore
 //
 // V1 is the model builds 1.0 to 1.2 shipped with. V2 (1.3 and 1.4) adds a per-material tap drill.
 // Their classes below are frozen copies: never edit them, because installed stores are matched against them.
-// V3 (1.5) is the current model in Models.swift: one tap drill per tap (no form taps), thread size and
-// type, an optional per-material tap drill, and no chart edits (the charts are read-only reference data).
+// V3 (1.5 and 1.6): one tap drill per tap (no form taps), thread size and type, an optional per-material
+// tap drill, and no chart edits (the charts are read-only reference data).
+// V4 (1.7) is the current model in Models.swift: a tap saves a thread percent (its inch and metric drills are
+// worked out from it) and a tap type; DOC, WOC, and peck move from the tool to each material.
 //
 // To change a stored model later:
-// 1. Copy the current classes from Models.swift into a new frozen `MasterMachinistSchemaV3` body.
-// 2. Change Models.swift, add `MasterMachinistSchemaV4` pointing at it, and add a V3 -> V4 stage.
-// 3. Point `MasterMachinistSchema.Current` at V4.
+// 1. Copy the current classes from Models.swift into a new frozen `MasterMachinistSchemaV4` body.
+// 2. Change Models.swift, add `MasterMachinistSchemaV5` pointing at it, and add a V4 -> V5 stage.
+// 3. Point `MasterMachinistSchema.Current` at V5.
 
 enum MasterMachinistSchemaV1: VersionedSchema {
     static var versionIdentifier = Schema.Version(1, 0, 0)
@@ -341,15 +343,128 @@ enum MasterMachinistSchemaV3: VersionedSchema {
     static var models: [any PersistentModel.Type] {
         [SDTool.self, SDMaterial.self, SDCustomMaterial.self, SDPreference.self]
     }
+
+    @Model
+    final class SDTool {
+        var id: UUID
+        var kindRaw: String
+        var name: String
+        var toolNumber: String
+        var maker: String
+        var notes: String
+        var isFavorite: Bool
+        var unitOverrideRaw: String
+        var diameterInches: Double
+        var fluteCount: Int
+        var coating: String
+        var depthOfCutInches: Double
+        var widthOfCutInches: Double
+        var pointAngleDegrees: Double
+        var peckInches: Double
+        var threadSize: String = ""
+        var threadSeriesRaw: String = ""
+        var majorDiameterInches: Double
+        var pitchInches: Double
+        var tapDrillInches: Double? = nil
+        var tapDrillName: String = ""
+        var createdAt: Date
+        var updatedAt: Date
+
+        @Relationship(deleteRule: .cascade, inverse: \SDMaterial.tool)
+        var materials: [SDMaterial]
+
+        init() {
+            self.id = UUID()
+            self.kindRaw = ""
+            self.name = ""
+            self.toolNumber = ""
+            self.maker = ""
+            self.notes = ""
+            self.isFavorite = false
+            self.unitOverrideRaw = ""
+            self.diameterInches = 0
+            self.fluteCount = 0
+            self.coating = ""
+            self.depthOfCutInches = 0
+            self.widthOfCutInches = 0
+            self.pointAngleDegrees = 118
+            self.peckInches = 0
+            self.threadSize = ""
+            self.threadSeriesRaw = ""
+            self.majorDiameterInches = 0
+            self.pitchInches = 0
+            self.tapDrillInches = nil
+            self.tapDrillName = ""
+            self.createdAt = Date()
+            self.updatedAt = Date()
+            self.materials = []
+        }
+    }
+
+    @Model
+    final class SDMaterial {
+        var id: UUID
+        var name: String
+        var groupName: String
+        var surfaceFeetPerMinute: Double
+        var chipInches: Double
+        var notes: String
+        var sortIndex: Int
+        var tool: SDTool?
+        var tapDrillInches: Double? = nil
+        var tapDrillName: String = ""
+
+        init() {
+            self.id = UUID()
+            self.name = ""
+            self.groupName = ""
+            self.surfaceFeetPerMinute = 0
+            self.chipInches = 0
+            self.notes = ""
+            self.sortIndex = 0
+        }
+    }
+
+    @Model
+    final class SDCustomMaterial {
+        var id: UUID
+        var groupName: String
+        var name: String
+
+        init() {
+            self.id = UUID()
+            self.groupName = ""
+            self.name = ""
+        }
+    }
+
+    @Model
+    final class SDPreference {
+        var defaultUnitRaw: String
+        var dismissedBackupHint: Bool
+
+        init() {
+            self.defaultUnitRaw = ""
+            self.dismissedBackupHint = false
+        }
+    }
+}
+
+enum MasterMachinistSchemaV4: VersionedSchema {
+    static var versionIdentifier = Schema.Version(4, 0, 0)
+
+    static var models: [any PersistentModel.Type] {
+        [SDTool.self, SDMaterial.self, SDCustomMaterial.self, SDPreference.self]
+    }
 }
 
 enum MasterMachinistMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [MasterMachinistSchemaV1.self, MasterMachinistSchemaV2.self, MasterMachinistSchemaV3.self]
+        [MasterMachinistSchemaV1.self, MasterMachinistSchemaV2.self, MasterMachinistSchemaV3.self, MasterMachinistSchemaV4.self]
     }
 
     static var stages: [MigrationStage] {
-        [v1ToV2, v2ToV3]
+        [v1ToV2, v2ToV3, v3ToV4]
     }
 
     /// V2 only adds material drill fields with defaults, so a lightweight migration is enough.
@@ -399,7 +514,7 @@ enum MasterMachinistMigrationPlan: SchemaMigrationPlan {
             }
         },
         didMigrate: { context in
-            let tools = try context.fetch(FetchDescriptor<SDTool>())
+            let tools = try context.fetch(FetchDescriptor<MasterMachinistSchemaV3.SDTool>())
             for tool in tools {
                 guard let carry = MasterMachinistMigrationPlan.toolCarry[tool.id] else { continue }
                 tool.threadSize = carry.threadSize
@@ -407,7 +522,7 @@ enum MasterMachinistMigrationPlan: SchemaMigrationPlan {
                 tool.tapDrillInches = carry.tapDrillInches
                 tool.tapDrillName = carry.tapDrillName
             }
-            let materials = try context.fetch(FetchDescriptor<SDMaterial>())
+            let materials = try context.fetch(FetchDescriptor<MasterMachinistSchemaV3.SDMaterial>())
             for material in materials {
                 guard let carry = MasterMachinistMigrationPlan.materialCarry[material.id] else { continue }
                 material.tapDrillInches = carry.tapDrillInches
@@ -420,6 +535,71 @@ enum MasterMachinistMigrationPlan: SchemaMigrationPlan {
     )
 }
 
+extension MasterMachinistMigrationPlan {
+    /// What a V3 tool carries into V4, read before the store changes shape.
+    struct V4ToolCarry {
+        var kind: String
+        var depth: Double
+        var width: Double
+        var peck: Double
+        var threadPercent: Double
+    }
+
+    static var v4ToolCarry: [UUID: V4ToolCarry] = [:]
+    static var v4MaterialPercent: [UUID: Double] = [:]
+
+    /// V4 saves a thread percent instead of a tap drill, and keeps DOC, WOC, and peck on each material.
+    /// Before the change, each tap's drill becomes the percent it gives, and each tool's DOC, WOC, and peck are
+    /// read. After it, those values go to the tool and to every one of its materials. A tap with no drill gets 75%.
+    static let v3ToV4 = MigrationStage.custom(
+        fromVersion: MasterMachinistSchemaV3.self,
+        toVersion: MasterMachinistSchemaV4.self,
+        willMigrate: { context in
+            MasterMachinistMigrationPlan.v4ToolCarry = [:]
+            MasterMachinistMigrationPlan.v4MaterialPercent = [:]
+            let tools = try context.fetch(FetchDescriptor<MasterMachinistSchemaV3.SDTool>())
+            for tool in tools {
+                let percent = TapChart.percent(forDrill: tool.tapDrillInches, majorInches: tool.majorDiameterInches, pitchInches: tool.pitchInches)
+                MasterMachinistMigrationPlan.v4ToolCarry[tool.id] = MasterMachinistMigrationPlan.V4ToolCarry(
+                    kind: tool.kindRaw,
+                    depth: tool.depthOfCutInches,
+                    width: tool.widthOfCutInches,
+                    peck: tool.peckInches,
+                    threadPercent: percent ?? TapChart.cutTargetPercent
+                )
+                for material in tool.materials {
+                    if let own = TapChart.percent(forDrill: material.tapDrillInches, majorInches: tool.majorDiameterInches, pitchInches: tool.pitchInches) {
+                        MasterMachinistMigrationPlan.v4MaterialPercent[material.id] = own
+                    }
+                }
+            }
+        },
+        didMigrate: { context in
+            let tools = try context.fetch(FetchDescriptor<SDTool>())
+            for tool in tools {
+                guard let carry = MasterMachinistMigrationPlan.v4ToolCarry[tool.id] else { continue }
+                tool.threadPercent = carry.threadPercent
+                tool.tapTypeRaw = TapType.straight.rawValue
+                for material in tool.materials {
+                    switch carry.kind {
+                    case ToolKind.endMill.rawValue:
+                        material.depthOfCutInches = carry.depth
+                        material.widthOfCutInches = carry.width
+                    case ToolKind.drill.rawValue:
+                        material.depthOfCutInches = carry.depth
+                        material.peckInches = carry.peck
+                    default:
+                        material.threadPercent = MasterMachinistMigrationPlan.v4MaterialPercent[material.id]
+                    }
+                }
+            }
+            try context.save()
+            MasterMachinistMigrationPlan.v4ToolCarry = [:]
+            MasterMachinistMigrationPlan.v4MaterialPercent = [:]
+        }
+    )
+}
+
 enum MasterMachinistSchema {
-    typealias Current = MasterMachinistSchemaV3
+    typealias Current = MasterMachinistSchemaV4
 }

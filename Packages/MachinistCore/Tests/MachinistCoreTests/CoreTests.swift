@@ -419,7 +419,6 @@ final class CoreTests: XCTestCase {
         tool.diameterInches = 0.5
         tool.fluteCount = 4
         tool.coating = "TiAlN"
-        tool.depthOfCutInches = 0.25
         tool.notes = "line one\nline two"
         tool.materials = [MaterialSnapshot(
             id: materialID,
@@ -428,15 +427,17 @@ final class CoreTests: XCTestCase {
             surfaceFeetPerMinute: 800,
             chipInches: 0.004,
             notes: "ran fine",
-            sortIndex: 0
+            sortIndex: 0,
+            depthOfCutInches: 0.25,
+            widthOfCutInches: 0.1
         )]
         var tap = ToolSnapshot(id: UUID(uuidString: "BBBBBBBB-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!, kind: .tap, name: "Quarter tap")
         tap.threadSize = "1/4-20"
         tap.threadSeries = .unc
         tap.majorDiameterInches = 0.25
         tap.pitchInches = 0.05
-        tap.tapDrillInches = 0.201
-        tap.tapDrillName = "#7"
+        tap.threadPercent = 78.5
+        tap.tapType = .threadMill
         let original = LibrarySnapshot(
             exportedAt: "2026-12-04T00:00:00Z",
             defaultUnit: .inch,
@@ -456,12 +457,16 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fromCSV.tools[0].notes, "line one\nline two")
         XCTAssertEqual(fromCSV.tools[0].materials[0].surfaceFeetPerMinute, 800, accuracy: 1e-6)
         XCTAssertEqual(fromCSV.tools[0].materials[0].chipInches, 0.004, accuracy: 1e-9)
+        XCTAssertEqual(fromCSV.tools[0].materials[0].depthOfCutInches, 0.25, accuracy: 1e-12)
+        XCTAssertEqual(fromCSV.tools[0].materials[0].widthOfCutInches, 0.1, accuracy: 1e-12)
         XCTAssertEqual(fromCSV.tools[1], tap)
+        XCTAssertEqual(fromCSV.tools[1].tapType, .threadMill)
+        XCTAssertEqual(fromCSV.tools[1].threadPercent, 78.5, accuracy: 1e-12)
         XCTAssertEqual(fromCSV.customMaterials.first?.name, "MIC-6")
         XCTAssertEqual(fromCSV.defaultUnit, .inch)
     }
 
-    /// Backups from 1.0 to 1.4 (version 1) still import: the cut drill becomes the tap drill,
+    /// Backups from 1.0 to 1.4 (version 1) still import: the cut drill becomes the thread % it gives,
     /// "1/4-20 UNC" splits into size and type, and form tap and chart data are dropped.
     func testVersionOneBackupsStillImport() throws {
         let json = #"""
@@ -482,11 +487,11 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(tap.threadSize, "1/4-20")
         XCTAssertEqual(tap.threadSeries, .unc)
         XCTAssertEqual(tap.threadName, "1/4-20 UNC")
-        XCTAssertEqual(tap.tapDrillInches ?? 0, 0.201, accuracy: 1e-12)
-        XCTAssertEqual(tap.tapDrillName, "#7")
+        XCTAssertEqual(tap.threadPercent, 75.4, accuracy: 1e-9)
+        XCTAssertEqual(tap.tapDrills?.inch.drill.name, "#7")
+        XCTAssertEqual(tap.tapType, .straight)
         XCTAssertEqual(tap.threadsPerInch, 20, accuracy: 1e-9)
-        XCTAssertEqual(tap.materials[0].tapDrillInches ?? 0, 0.199, accuracy: 1e-12)
-        XCTAssertEqual(tap.materials[0].tapDrillName, "#8")
+        XCTAssertEqual(tap.materials[0].threadPercent ?? 0, 78.5, accuracy: 1e-9)
 
         let csv = """
         # MasterMachinist CSV version 1.
@@ -498,8 +503,9 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(fromCSV.tools.count, 1)
         XCTAssertEqual(fromCSV.tools[0].threadSize, "#10-32")
         XCTAssertEqual(fromCSV.tools[0].threadSeries, .unf)
-        XCTAssertEqual(fromCSV.tools[0].tapDrillName, "#21")
-        XCTAssertEqual(fromCSV.tools[0].materials[0].tapDrillName, "#20")
+        XCTAssertEqual(fromCSV.tools[0].threadPercent, 76.4, accuracy: 1e-9)
+        XCTAssertEqual(fromCSV.tools[0].tapDrills?.inch.drill.name, "#21")
+        XCTAssertEqual(fromCSV.tools[0].materials[0].threadPercent ?? 0, 71.4, accuracy: 1e-9)
     }
 
     func testExcelCSVKeepsUnitPrecisionAndLineEndings() throws {
@@ -570,22 +576,24 @@ final class CoreTests: XCTestCase {
         tool.threadSeries = .unc
         tool.majorDiameterInches = 0.25
         tool.pitchInches = 0.05
-        tool.tapDrillInches = 0.201
-        tool.tapDrillName = "#7"
         tool.materials = [MaterialSnapshot(id: UUID(), name: "4140 steel", notes: "watch the chips")]
+        let drills = try! XCTUnwrap(tool.tapDrills)
         XCTAssertTrue(LibraryText.matches(tool, query: "4140"))
         XCTAssertTrue(LibraryText.matches(tool, query: "1/4-20"))
         XCTAssertTrue(LibraryText.matches(tool, query: "1/4-20 unc"))
         XCTAssertTrue(LibraryText.matches(tool, query: "#7"))
+        XCTAssertTrue(LibraryText.matches(tool, query: drills.metric.drill.name))
+        XCTAssertTrue(LibraryText.matches(tool, query: "straight tap"))
         let metricThread = ToolSnapshot(id: UUID(), kind: .tap, name: "M12 × 1.75")
         XCTAssertTrue(LibraryText.matches(metricThread, query: "m12x1.75"))
         XCTAssertTrue(LibraryText.matches(metricThread, query: "m12*1.75"))
         XCTAssertFalse(LibraryText.matches(tool, query: "titanium"))
-        XCTAssertEqual(LibraryText.subtitle(for: tool, unit: .inch), "1/4-20 UNC · Drill #7 · 1 material")
+        XCTAssertEqual(LibraryText.subtitle(for: tool, unit: .inch), "Straight Tap · 1/4-20 UNC · Drill #7 or \(drills.metric.drill.name) · 1 material")
         var named = tool
         named.name = "1/4-20 UNC"
-        named.tapDrillInches = nil
-        XCTAssertEqual(LibraryText.subtitle(for: named, unit: .inch), "No tap drill · 1 material")
+        named.tapType = .threadMill
+        named.majorDiameterInches = 0
+        XCTAssertEqual(LibraryText.subtitle(for: named, unit: .inch), "Thread Milling Tap · No tap drill · 1 material")
         var mill = ToolSnapshot(id: UUID(), kind: .endMill, name: "Half")
         mill.diameterInches = 0.5
         mill.fluteCount = 4
@@ -770,31 +778,112 @@ final class CoreTests: XCTestCase {
         }
     }
 
-    func testMaterialDrillRoundTripsInJSONAndCSV() throws {
-        let material = MaterialSnapshot(id: UUID(), name: "304", surfaceFeetPerMinute: 20, tapDrillInches: 0.161, tapDrillName: "#20")
+    func testMaterialThreadPercentAndCutsRoundTripInJSONAndCSV() throws {
+        let material = MaterialSnapshot(id: UUID(), name: "304", surfaceFeetPerMinute: 20, threadPercent: 71.4)
         let plain = MaterialSnapshot(id: UUID(), name: "6061", surfaceFeetPerMinute: 50)
         var tool = ToolSnapshot(id: UUID(), kind: .tap, name: "10-32")
         tool.majorDiameterInches = 0.19
         tool.pitchInches = 1.0 / 32
         tool.materials = [material, plain]
-        let library = LibrarySnapshot(defaultUnit: .inch, customMaterials: [], tools: [tool])
+        var drill = ToolSnapshot(id: UUID(), kind: .drill, name: "#7 drill", diameterInches: 0.201)
+        drill.materials = [MaterialSnapshot(id: UUID(), name: "4140", depthOfCutInches: 0.75, peckInches: 0.1)]
+        let library = LibrarySnapshot(defaultUnit: .inch, customMaterials: [], tools: [tool, drill])
 
         let json = try BackupCodec.decodeJSON(BackupCodec.encodeJSON(library))
-        XCTAssertEqual(json.tools.first?.materials.first?.tapDrillName, "#20")
-        XCTAssertEqual(json.tools.first?.materials.first?.tapDrillInches ?? 0, 0.161, accuracy: 1e-9)
-        XCTAssertNil(json.tools.first?.materials.last?.tapDrillInches)
+        XCTAssertEqual(json, library)
+        XCTAssertEqual(json.tools.first?.materials.first?.threadPercent ?? 0, 71.4, accuracy: 1e-9)
+        XCTAssertNil(json.tools.first?.materials.last?.threadPercent)
+        XCTAssertEqual(json.tools[0].threadPercent(for: json.tools[0].materials[1]), 75)
+        let ownDrills = TapChart.tapDrills(majorInches: 0.19, pitchInches: 1.0 / 32, percent: json.tools[0].threadPercent(for: json.tools[0].materials[0]))
+        XCTAssertEqual(ownDrills?.inch.drill.name, "#20")
 
         let csv = try BackupCodec.decodeCSV(BackupCodec.encodeCSV(library))
         let byName = Dictionary(uniqueKeysWithValues: (csv.tools.first?.materials ?? []).map { ($0.name, $0) })
-        XCTAssertEqual(byName["304"]?.tapDrillName, "#20")
-        XCTAssertEqual(byName["304"]?.tapDrillInches ?? 0, 0.161, accuracy: 1e-9)
-        XCTAssertNil(byName["6061"]?.tapDrillInches)
+        XCTAssertEqual(byName["304"]?.threadPercent ?? 0, 71.4, accuracy: 1e-9)
+        XCTAssertNil(byName["6061"]?.threadPercent)
+        XCTAssertEqual(csv.tools[1].materials[0].depthOfCutInches, 0.75, accuracy: 1e-12)
+        XCTAssertEqual(csv.tools[1].materials[0].peckInches, 0.1, accuracy: 1e-12)
 
         // A backup written before 1.3 has no drill keys and still reads.
         let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"6061","group":"","surfaceFeetPerMinute":50,"chipInches":0,"notes":"","sortIndex":0}"#
         let decoded = try JSONDecoder().decode(MaterialSnapshot.self, from: Data(old.utf8))
-        XCTAssertNil(decoded.tapDrillInches)
-        XCTAssertEqual(decoded.tapDrillName, "")
+        XCTAssertNil(decoded.threadPercent)
+        XCTAssertEqual(decoded.depthOfCutInches, 0)
+    }
+
+    /// A 1.5 or 1.6 backup (version 2) keeps DOC, WOC, and peck on the tool and saves tap drills.
+    /// They move to each material, and each drill becomes the thread % it gives.
+    func testVersionTwoBackupMovesCutsToMaterialsAndDrillsToPercent() throws {
+        let json = #"""
+        {"format":"mastermachinist.library","version":2,"defaultUnit":"inch","customMaterials":[],
+         "tools":[
+          {"id":"6F9619FF-8B86-D011-B42D-00C04FC964F1","kind":"endMill","name":"Half","diameterInches":0.5,"fluteCount":4,
+           "depthOfCutInches":0.25,"widthOfCutInches":0.05,"pointAngleDegrees":118,"peckInches":0,"createdAt":"","updatedAt":"",
+           "materials":[
+             {"id":"6F9619FF-8B86-D011-B42D-00C04FC96401","name":"6061","surfaceFeetPerMinute":800,"chipInches":0.004,"sortIndex":0},
+             {"id":"6F9619FF-8B86-D011-B42D-00C04FC96402","name":"4140","surfaceFeetPerMinute":300,"chipInches":0.002,"sortIndex":1}]},
+          {"id":"6F9619FF-8B86-D011-B42D-00C04FC964F2","kind":"drill","name":"Q drill","diameterInches":0.332,
+           "depthOfCutInches":1,"widthOfCutInches":0,"pointAngleDegrees":135,"peckInches":0.1,
+           "materials":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC96403","name":"304","surfaceFeetPerMinute":40,"chipInches":0.003,"sortIndex":0}]},
+          {"id":"6F9619FF-8B86-D011-B42D-00C04FC964F3","kind":"tap","name":"Quarter","threadSize":"1/4-20","threadSeries":"unc",
+           "majorDiameterInches":0.25,"pitchInches":0.05,"tapDrillInches":0.201,"tapDrillName":"#7",
+           "materials":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC96404","name":"304","surfaceFeetPerMinute":20,"tapDrillInches":0.199,"tapDrillName":"#8"}]}
+         ]}
+        """#
+        let library = try BackupCodec.decode(data: Data(json.utf8))
+        let mill = library.tools[0]
+        XCTAssertEqual(mill.materials.map(\.depthOfCutInches), [0.25, 0.25])
+        XCTAssertEqual(mill.materials.map(\.widthOfCutInches), [0.05, 0.05])
+        let drill = library.tools[1]
+        XCTAssertEqual(drill.materials[0].depthOfCutInches, 1)
+        XCTAssertEqual(drill.materials[0].peckInches, 0.1)
+        XCTAssertEqual(drill.materials[0].widthOfCutInches, 0)
+        let tap = library.tools[2]
+        XCTAssertEqual(tap.threadPercent, 75.4, accuracy: 1e-9)
+        XCTAssertEqual(tap.materials[0].threadPercent ?? 0, 78.5, accuracy: 1e-9)
+        XCTAssertEqual(tap.materials[0].depthOfCutInches, 0)
+        // Exported again, nothing old is written.
+        let again = String(decoding: try BackupCodec.encodeJSON(library), as: UTF8.self)
+        XCTAssertFalse(again.contains("tapDrill"))
+        XCTAssertEqual(try BackupCodec.decode(data: Data(again.utf8)), library)
+    }
+
+    /// For any thread %, both the nearest inch drill and the nearest millimetre drill are found,
+    /// each with the percent it really gives.
+    func testTapDrillsGiveInchAndMetricWithOwnPercent() throws {
+        let drills = try XCTUnwrap(TapChart.tapDrills(majorInches: 0.25, pitchInches: 0.05, percent: 75))
+        XCTAssertEqual(drills.inch.drill.name, "#7")
+        XCTAssertEqual(drills.inch.family, .inch)
+        XCTAssertTrue(drills.metric.drill.name.hasSuffix(" mm"))
+        XCTAssertEqual(drills.metric.family, .metric)
+        XCTAssertEqual(drills.both.map(\.family), [.inch, .metric])
+        for choice in drills.both {
+            let percent = ShopMath.percentOfThread(major: 0.25, pitch: 0.05, drill: choice.drill.inches)
+            XCTAssertEqual(choice.percent, percent ?? -1, accuracy: 1e-9)
+        }
+        XCTAssertNil(TapChart.tapDrills(majorInches: 0.25, pitchInches: 0, percent: 75))
+        XCTAssertEqual(TapChart.percent(forDrill: 0.201, majorInches: 0.25, pitchInches: 0.05), 75.4)
+        XCTAssertNil(TapChart.percent(forDrill: nil, majorInches: 0.25, pitchInches: 0.05))
+        XCTAssertEqual(TapType.straight.title, "Straight Tap")
+        XCTAssertEqual(TapType.threadMill.title, "Thread Milling Tap")
+    }
+
+    /// Every chart row shows an inch drill and a metric drill. The one in the thread's own family is the
+    /// row's published drill; the other is the stock drill nearest the 75% hole.
+    func testEveryChartRowHasInchAndMetricDrills() {
+        for row in TapChart.rows {
+            let own = row.family == .inch ? row.drills.inch : row.drills.metric
+            let other = row.family == .inch ? row.drills.metric : row.drills.inch
+            XCTAssertEqual(own.drill, row.drill, row.id)
+            XCTAssertEqual(own.percent, row.actualPercent, accuracy: 1e-12, row.id)
+            XCTAssertNotEqual(other.family, row.family, row.id)
+            let nearest = DrillCatalog.nearest(toInches: row.calculatedHoleInches, family: other.family)
+            XCTAssertEqual(other.drill, nearest, row.id)
+            let percent = ShopMath.percentOfThread(major: row.majorInches, pitch: row.pitchInches, drill: other.drill.inches)
+            XCTAssertEqual(other.percent, percent ?? -1, accuracy: 1e-9, row.id)
+            XCTAssertTrue(row.drills.metric.drill.name.hasSuffix(" mm"), row.id)
+            XCTAssertFalse(row.drills.inch.drill.name.hasSuffix(" mm"), row.id)
+        }
     }
 
     func testCommonEndMillSizes() {

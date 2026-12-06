@@ -58,9 +58,25 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(rpm.value as? String, "6112")
         XCTAssertEqual(ipm.value as? String, "48.90")
         capture("04-end-mill-speed", app: app)
+        // The material form has its own Inch/Metric switch. It converts what is on screen.
+        let materialUnits = app.descendants(matching: .any)["material-units"]
+        XCTAssertTrue(materialUnits.waitForExistence(timeout: 5), "No Inch/Metric switch on the material form")
+        materialUnits.buttons["Metric"].tap()
+        XCTAssertEqual(app.textFields["field-SMM"].value as? String, "243.8")
+        XCTAssertEqual(app.textFields["field-RPM"].value as? String, "6112")
+        capture("04a-material-metric", app: app)
+        materialUnits.buttons["Inch"].tap()
+        XCTAssertEqual(app.textFields["field-SFM"].value as? String, "800.0")
+        // DOC and WOC belong to the material now.
+        let doc = app.textFields["field-DOC"]
+        XCTAssertTrue(scrollTo(doc, in: app), "No DOC on the end mill material form")
+        XCTAssertTrue(app.textFields["field-WOC"].exists, "No WOC on the end mill material form")
+        clearAndType(doc, "0.25", in: app)
+        hideKeyboard(app)
         app.buttons["save-material"].tap()
         XCTAssertTrue(app.staticTexts["6,112"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["48.90"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'DOC 0.2500 in'")).firstMatch.waitForExistence(timeout: 5), "The material DOC was not saved")
         capture("05-end-mill-saved", app: app)
 
         let units = app.descendants(matching: .any)["tool-units"]
@@ -69,6 +85,8 @@ final class SmokeUITests: XCTestCase {
         app.buttons["Edit"].tap()
         let saveEdited = app.buttons["save-tool"]
         XCTAssertTrue(saveEdited.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["field-DOC"].exists, "DOC should not be on the end mill form")
+        XCTAssertFalse(app.textFields["field-WOC"].exists, "WOC should not be on the end mill form")
         XCTAssertTrue(saveEdited.isEnabled, "Save stayed disabled while editing the metric tool.")
         saveEdited.tap()
         let editorClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: saveEdited)
@@ -100,40 +118,31 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(app.textFields["field-IPM"].value as? String, "38.20", "Rigid tapping feed should be pitch × RPM")
         capture("06-tap-rigid-feed", app: app)
 
-        // This material uses its own drill, picked from the list. #8 in 1/4-20 is a 78.5% thread.
-        let ownDrill = app.switches["material-own-drill"]
-        XCTAssertTrue(scrollTo(ownDrill, in: app), "No drill switch on the tap material")
-        let inner = ownDrill.switches.firstMatch
-        (inner.exists ? inner : ownDrill).tap()
-        XCTAssertTrue(app.buttons["material-choose-drill"].waitForExistence(timeout: 5), "The drill switch did not turn on")
-        let choose = app.buttons["material-choose-drill"]
-        XCTAssertTrue(scrollTo(choose, in: app))
-        choose.tap()
-        let pickSearch = app.textFields["drill-search"]
-        XCTAssertTrue(pickSearch.waitForExistence(timeout: 5))
-        pickSearch.tap()
-        pickSearch.typeText("#8")
+        // The tap drill comes only from Thread %: there is no drill picker. Both an inch and a metric drill show.
+        XCTAssertFalse(app.buttons["material-choose-drill"].exists, "The material form should not offer a drill list")
+        let ownPercent = app.switches["material-own-percent"]
+        XCTAssertTrue(scrollTo(ownPercent, in: app), "No thread % switch on the tap material")
+        let inner = ownPercent.switches.firstMatch
+        (inner.exists ? inner : ownPercent).tap()
+        let percentField = app.textFields["field-Thread %"]
+        XCTAssertTrue(percentField.waitForExistence(timeout: 5), "The thread % switch did not turn on")
+        replaceText(percentField, "78.5")
         hideKeyboard(app)
-        let eight = app.buttons["pick-drill-#8"]
-        XCTAssertTrue(eight.waitForExistence(timeout: 5))
-        eight.tap()
-        let pickerBar = app.navigationBars["Choose a drill"]
-        if !waitForGone(pickerBar, timeout: 3), eight.exists {
-            // The first tap can land while the list settles after the keyboard closes.
-            eight.tap()
-        }
-        XCTAssertTrue(waitForGone(pickerBar, timeout: 5), "The drill list did not close after picking #8")
-        let percent = app.staticTexts["material-drill-percent"]
-        XCTAssertTrue(scrollTo(percent, in: app), "Thread % for the material drill is missing")
-        XCTAssertTrue(percent.label.contains("78.5%"), percent.label)
+        // 78.5% in 1/4-20 is the #8 drill. The drills sit below the switch, so scroll this form (not the screen behind it).
+        ownPercent.swipeUp()
+        let eight = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '#8 · 0.1990 in'")).firstMatch
+        XCTAssertTrue(eight.waitForExistence(timeout: 5), "Thread % 78.5 did not give the #8 drill")
+        XCTAssertTrue(app.descendants(matching: .any)["material-drill-metric"].waitForExistence(timeout: 5), "No metric drill on the tap material")
         capture("06b-material-drill", app: app)
         app.buttons["save-material"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '38.20'")).firstMatch.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '78.5%'")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '78.5%'")).firstMatch.waitForExistence(timeout: 8))
         capture("07-tap-saved", app: app)
 
-        // The tap's own drill card shows Thread % above Drill size.
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '#7 · 0.2010 in'")).firstMatch.waitForExistence(timeout: 8), "The tap drill was not set from 75% thread")
+        // The tap's own drill card: 75% gives #7, plus the nearest metric drill. The tap type shows in the header.
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '#7 · 0.2010 in'")).firstMatch.waitForExistence(timeout: 8), "The tap drill was not worked out from 75% thread")
+        XCTAssertTrue(app.descendants(matching: .any)["detail-drill-metric"].exists, "The metric tap drill is missing from the tap details")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Straight Tap'")).firstMatch.exists, "The tap type is missing from the tap details")
 
         app.tabBars.buttons["Tap"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.waitForExistence(timeout: 5))
@@ -162,9 +171,10 @@ final class SmokeUITests: XCTestCase {
         // Tap a row for its read-only details.
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "#10-32")).firstMatch
         row.tap()
-        let detailDrill = app.descendants(matching: .any)["chart-drill-size"]
+        let detailDrill = app.descendants(matching: .any)["chart-drill-inch"]
         XCTAssertTrue(detailDrill.waitForExistence(timeout: 5), "The chart row did not open its details")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '#21 · 0.1590 in'")).firstMatch.exists, app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '#21 · 0.1590 in'")).firstMatch.exists, app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["chart-drill-metric"].exists, "The chart detail has no metric drill")
         capture("08a2-chart-detail", app: app)
         app.buttons["Done"].tap()
         XCTAssertTrue(waitForGone(detailDrill, timeout: 5))
@@ -206,6 +216,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Half inch EM"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Quarter twenty"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["#10-32 UNF"].waitForExistence(timeout: 5), "The tap added from the chart is not in the Library")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Straight Tap'")).firstMatch.exists, "The tap type is missing from the Library list")
         XCTAssertTrue(findText("#7 drill", in: app), "The drill added from the drill chart is not in the Library")
         XCTAssertFalse(app.staticTexts["Tap drill chart"].exists, "The Library should not link to the chart")
         capture("09-relaunch", app: app)

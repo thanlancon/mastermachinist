@@ -88,9 +88,9 @@ enum LibraryController {
         case alreadyInLibrary(name: String)
     }
 
-    /// Copies a tap chart row into a new Library tap: thread size and type, major, pitch, and drill.
+    /// Copies a tap chart row into a new Library straight tap: thread size and type, major, pitch, and 75% thread.
     /// The copy is independent: editing it never changes the chart, and the chart never changes it.
-    /// A tap with the same major, pitch, and drill already in the Library is not added twice.
+    /// A tap with the same major, pitch, and thread % already in the Library is not added twice.
     static func addTap(from row: TapChartRow, in context: ModelContext) -> AddFromChartResult {
         let name = row.designation
         let tools = (try? context.fetch(FetchDescriptor<SDTool>())) ?? []
@@ -98,7 +98,7 @@ enum LibraryController {
             tool.kind == .tap
                 && abs(tool.majorDiameterInches - row.majorInches) <= 1e-6
                 && abs(tool.pitchInches - row.pitchInches) <= 1e-6
-                && abs((tool.tapDrillInches ?? -1) - row.drill.inches) <= 1e-6
+                && abs(tool.threadPercent - TapChart.cutTargetPercent) <= 1e-6
         }
         if duplicate {
             return .alreadyInLibrary(name: name)
@@ -110,8 +110,7 @@ enum LibraryController {
         tool.threadSeries = row.series
         tool.majorDiameterInches = row.majorInches
         tool.pitchInches = row.pitchInches
-        tool.tapDrillInches = row.drill.inches
-        tool.tapDrillName = row.drill.name
+        tool.threadPercent = TapChart.cutTargetPercent
         context.insert(tool)
         context.saveOrReport()
         return .added(name: name)

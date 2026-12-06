@@ -31,7 +31,7 @@ struct ChartScreen: View {
             // A search on the UNC or UNF tab looks in both inch series, so 10-32 UNF
             // is found from the UNC tab. Each row's name says which series it is.
             if family == .metric ? !matchesFamily(row) : row.family != .inch { return false }
-            let blob = row.designation + " " + row.drill.name
+            let blob = row.designation + " " + row.drills.both.map(\.drill.name).joined(separator: " ")
             return LibraryText.normalize(blob).contains(LibraryText.normalize(needle))
         }
         .sorted { lhs, rhs in
@@ -169,7 +169,7 @@ struct ChartScreen: View {
         case .added(let name):
             addedMessage = "Added \(name) to the Library"
         case .alreadyInLibrary(let name):
-            addedMessage = "\(name) with this drill is already in the Library"
+            addedMessage = "\(name) at 75% thread is already in the Library"
         }
     }
 }
@@ -179,9 +179,8 @@ struct TapChartHeader: View {
     var body: some View {
         HStack {
             Text("Thread").frame(maxWidth: .infinity, alignment: .leading)
-            Text("Thread %").frame(width: 64, alignment: .trailing)
-            Text("Drill").frame(width: 64, alignment: .trailing)
-            Text("Size").frame(width: 72, alignment: .trailing)
+            Text("Inch drill").frame(width: 84, alignment: .trailing)
+            Text("Metric drill").frame(width: 84, alignment: .trailing)
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(Theme.secondary)
@@ -190,7 +189,7 @@ struct TapChartHeader: View {
     }
 }
 
-/// One tap chart row: thread, the percent its drill gives, the drill, and the drill's size.
+/// One tap chart row: thread, then the nearest inch drill and the nearest metric drill, each with its thread %.
 struct TapChartRowView: View {
     var row: TapChartRow
     var name: String
@@ -201,18 +200,58 @@ struct TapChartRowView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Theme.label)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(ShopFormat.percent(row.actualPercent, locale: .current))
-                .frame(width: 64, alignment: .trailing)
-            Text(row.drill.name)
-                .frame(width: 64, alignment: .trailing)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(ShopFormat.length(row.drill.inches, unit: row.unit, locale: .current))
-                .frame(width: 72, alignment: .trailing)
-                .monospacedDigit()
+            TapDrillCell(choice: row.drills.inch)
+            TapDrillCell(choice: row.drills.metric)
         }
         .font(.subheadline)
         .foregroundStyle(Theme.label)
+    }
+}
+
+/// A drill name over the thread % it gives.
+struct TapDrillCell: View {
+    var choice: TapDrillChoice
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            Text(choice.drill.name)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(ShopFormat.percent(choice.percent, locale: .current))
+                .font(.caption)
+                .foregroundStyle(Theme.secondary)
+                .monospacedDigit()
+        }
+        .frame(width: 84, alignment: .trailing)
+    }
+}
+
+/// Thread % and size for the inch drill and the metric drill. The same rows show on the tap chart,
+/// in tool details, and in the tap and material editors.
+struct TapDrillRows: View {
+    var drills: TapDrillPair?
+    var unit: UnitSystem
+    var idPrefix: String
+
+    var body: some View {
+        if let drills {
+            ForEach(drills.both, id: \.family) { choice in
+                let title = choice.family == .inch ? "Inch drill" : "Metric drill"
+                LabeledContent(title) {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(ShopFormat.drill(name: choice.drill.name, inches: choice.drill.inches, unit: unit, locale: .current))
+                        Text("\(ShopFormat.percent(choice.percent, locale: .current)) thread")
+                            .font(.caption)
+                            .foregroundStyle(Theme.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("\(idPrefix)-\(choice.family.rawValue)")
+            }
+        } else {
+            Text("Enter the major diameter and pitch to see tap drills.")
+                .foregroundStyle(Theme.secondary)
+        }
     }
 }
 
@@ -242,14 +281,13 @@ struct TapChartDetailView: View {
                     LabeledContent("Pitch", value: size(row.pitchInches))
                 }
                 Section {
-                    LabeledContent("Thread %", value: ShopFormat.percent(row.actualPercent, locale: .current))
-                    LabeledContent("Drill size", value: ShopFormat.drill(name: row.drill.name, inches: row.drill.inches, unit: unit, locale: .current))
-                        .accessibilityIdentifier("chart-drill-size")
+                    LabeledContent("Thread %", value: ShopFormat.percent(TapChart.cutTargetPercent, locale: .current))
                     LabeledContent("75% hole", value: size(row.calculatedHoleInches))
+                    TapDrillRows(drills: row.drills, unit: unit, idPrefix: "chart-drill")
                 } header: {
-                    Text("Tap drill")
+                    Text("Tap drills")
                 } footer: {
-                    Text("Standard reference, cut tap. Thread % is what this drill gives. These are hole sizes, not cutting speeds. \(ShopCopy.disclaimer)")
+                    Text("Standard reference, cut tap. Under each drill is the thread % it really gives. These are hole sizes, not cutting speeds. \(ShopCopy.disclaimer)")
                 }
                 Section {
                     Button {
@@ -257,7 +295,7 @@ struct TapChartDetailView: View {
                         case .added(let name):
                             libraryMessage = "Added \(name) to the Library"
                         case .alreadyInLibrary(let name):
-                            libraryMessage = "\(name) with this drill is already in the Library"
+                            libraryMessage = "\(name) at 75% thread is already in the Library"
                         }
                     } label: {
                         Label("Add to Library", systemImage: "plus.rectangle.on.folder")

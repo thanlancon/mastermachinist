@@ -74,9 +74,16 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var chipInches: Double
     public var notes: String
     public var sortIndex: Int
-    /// Tap only: a tap drill for this material. Nil uses the tool's tap drill.
-    public var tapDrillInches: Double?
-    public var tapDrillName: String
+    /// End mill and drill: depth of cut in this material.
+    public var depthOfCutInches: Double
+    /// End mill: width of cut in this material.
+    public var widthOfCutInches: Double
+    /// Drill: peck depth in this material.
+    public var peckInches: Double
+    /// Tap only: a thread percent for this material. Nil uses the tap's thread percent.
+    public var threadPercent: Double?
+    /// A tap drill read from a backup made before 1.7. The tool turns it into a thread percent. Never written.
+    var legacyTapDrillInches: Double?
 
     public init(
         id: UUID,
@@ -86,8 +93,10 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         chipInches: Double = 0,
         notes: String = "",
         sortIndex: Int = 0,
-        tapDrillInches: Double? = nil,
-        tapDrillName: String = ""
+        depthOfCutInches: Double = 0,
+        widthOfCutInches: Double = 0,
+        peckInches: Double = 0,
+        threadPercent: Double? = nil
     ) {
         self.id = id
         self.name = name
@@ -96,17 +105,21 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         self.chipInches = chipInches
         self.notes = notes
         self.sortIndex = sortIndex
-        self.tapDrillInches = tapDrillInches
-        self.tapDrillName = tapDrillName
+        self.depthOfCutInches = depthOfCutInches
+        self.widthOfCutInches = widthOfCutInches
+        self.peckInches = peckInches
+        self.threadPercent = threadPercent
+        self.legacyTapDrillInches = nil
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, name, group, surfaceFeetPerMinute, chipInches, notes, sortIndex, tapDrillInches, tapDrillName
+        case id, name, group, surfaceFeetPerMinute, chipInches, notes, sortIndex
+        case depthOfCutInches, widthOfCutInches, peckInches, threadPercent
     }
 
-    /// Names used by backups from 1.0 to 1.4.
+    /// Names used by backups from 1.0 to 1.6.
     private enum LegacyKeys: String, CodingKey {
-        case drillInches, drillName
+        case drillInches, tapDrillInches
     }
 
     public init(from decoder: Decoder) throws {
@@ -119,19 +132,37 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         chipInches = try values.decodeIfPresent(Double.self, forKey: .chipInches) ?? 0
         notes = try values.decodeIfPresent(String.self, forKey: .notes) ?? ""
         sortIndex = try values.decodeIfPresent(Int.self, forKey: .sortIndex) ?? 0
-        if let drill = try values.decodeIfPresent(Double.self, forKey: .tapDrillInches) {
-            tapDrillInches = drill
-            tapDrillName = try values.decodeIfPresent(String.self, forKey: .tapDrillName) ?? ""
+        depthOfCutInches = try values.decodeIfPresent(Double.self, forKey: .depthOfCutInches) ?? 0
+        widthOfCutInches = try values.decodeIfPresent(Double.self, forKey: .widthOfCutInches) ?? 0
+        peckInches = try values.decodeIfPresent(Double.self, forKey: .peckInches) ?? 0
+        threadPercent = try values.decodeIfPresent(Double.self, forKey: .threadPercent)
+        if threadPercent == nil {
+            let current = try legacy.decodeIfPresent(Double.self, forKey: .tapDrillInches)
+            let older = try legacy.decodeIfPresent(Double.self, forKey: .drillInches)
+            legacyTapDrillInches = current ?? older
         } else {
-            let drill = try legacy.decodeIfPresent(Double.self, forKey: .drillInches)
-            let drillName = try legacy.decodeIfPresent(String.self, forKey: .drillName) ?? ""
-            tapDrillInches = drill
-            tapDrillName = drill == nil ? "" : drillName
+            legacyTapDrillInches = nil
         }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(name, forKey: .name)
+        try values.encode(group, forKey: .group)
+        try values.encode(surfaceFeetPerMinute, forKey: .surfaceFeetPerMinute)
+        try values.encode(chipInches, forKey: .chipInches)
+        try values.encode(notes, forKey: .notes)
+        try values.encode(sortIndex, forKey: .sortIndex)
+        try values.encode(depthOfCutInches, forKey: .depthOfCutInches)
+        try values.encode(widthOfCutInches, forKey: .widthOfCutInches)
+        try values.encode(peckInches, forKey: .peckInches)
+        try values.encodeIfPresent(threadPercent, forKey: .threadPercent)
     }
 }
 
 /// A tool in the Library. Every value is the tool's own copy: nothing links back to a chart.
+/// Depth of cut, width of cut, and peck live on each material, not on the tool.
 public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var id: UUID
     public var kind: ToolKind
@@ -144,19 +175,17 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var diameterInches: Double
     public var fluteCount: Int
     public var coating: String
-    public var depthOfCutInches: Double
-    public var widthOfCutInches: Double
     public var pointAngleDegrees: Double
-    public var peckInches: Double
+    /// Tap only: straight tap or thread milling tap.
+    public var tapType: TapType
     /// Tap only: the size without the type, such as "1/4-20" or "M8 × 1.25".
     public var threadSize: String
     /// Tap only: UNC, UNF, metric coarse, or metric fine. Nil is any other thread.
     public var threadSeries: ThreadSeries?
     public var majorDiameterInches: Double
     public var pitchInches: Double
-    /// Tap only: the tap drill. Nil means no drill is set.
-    public var tapDrillInches: Double?
-    public var tapDrillName: String
+    /// Tap only: the thread percent. The tap drills are worked out from it.
+    public var threadPercent: Double
     public var createdAt: String
     public var updatedAt: String
     public var materials: [MaterialSnapshot]
@@ -173,16 +202,13 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         diameterInches: Double = 0,
         fluteCount: Int = 0,
         coating: String = "",
-        depthOfCutInches: Double = 0,
-        widthOfCutInches: Double = 0,
         pointAngleDegrees: Double = 118,
-        peckInches: Double = 0,
+        tapType: TapType = .straight,
         threadSize: String = "",
         threadSeries: ThreadSeries? = nil,
         majorDiameterInches: Double = 0,
         pitchInches: Double = 0,
-        tapDrillInches: Double? = nil,
-        tapDrillName: String = "",
+        threadPercent: Double = TapChart.cutTargetPercent,
         createdAt: String = "",
         updatedAt: String = "",
         materials: [MaterialSnapshot] = []
@@ -198,16 +224,13 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         self.diameterInches = diameterInches
         self.fluteCount = fluteCount
         self.coating = coating
-        self.depthOfCutInches = depthOfCutInches
-        self.widthOfCutInches = widthOfCutInches
         self.pointAngleDegrees = pointAngleDegrees
-        self.peckInches = peckInches
+        self.tapType = tapType
         self.threadSize = threadSize
         self.threadSeries = threadSeries
         self.majorDiameterInches = majorDiameterInches
         self.pitchInches = pitchInches
-        self.tapDrillInches = tapDrillInches
-        self.tapDrillName = tapDrillName
+        self.threadPercent = threadPercent
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.materials = materials
@@ -227,22 +250,29 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         ThreadName.display(size: threadSize, series: threadSeries)
     }
 
-    /// The thread percent the tap drill gives.
-    public var tapDrillPercent: Double? {
-        guard let drill = tapDrillInches else { return nil }
-        return ShopMath.percentOfThread(major: majorDiameterInches, pitch: pitchInches, drill: drill)
+    /// The nearest inch and millimetre tap drills for the tap's thread percent.
+    public var tapDrills: TapDrillPair? {
+        guard kind == .tap else { return nil }
+        return TapChart.tapDrills(majorInches: majorDiameterInches, pitchInches: pitchInches, percent: threadPercent)
+    }
+
+    /// The thread percent a material taps at: its own, or the tap's.
+    public func threadPercent(for material: MaterialSnapshot) -> Double {
+        material.threadPercent ?? threadPercent
     }
 
     enum CodingKeys: String, CodingKey {
         case id, kind, name, toolNumber, maker, notes, isFavorite, unitOverride
-        case diameterInches, fluteCount, coating, depthOfCutInches, widthOfCutInches, pointAngleDegrees, peckInches
-        case threadSize, threadSeries, majorDiameterInches, pitchInches, tapDrillInches, tapDrillName
+        case diameterInches, fluteCount, coating, pointAngleDegrees
+        case tapType, threadSize, threadSeries, majorDiameterInches, pitchInches, threadPercent
         case createdAt, updatedAt, materials
     }
 
-    /// Names used by backups from 1.0 to 1.4. Form tap fields in old backups are ignored.
+    /// Names used by older backups. 1.0 to 1.4: thread designation, TPI, cut drill.
+    /// 1.0 to 1.6: tool-level DOC, WOC, and peck, and a saved tap drill. Form tap fields are ignored.
     private enum LegacyKeys: String, CodingKey {
-        case threadDesignation, threadsPerInch, cutDrillInches, cutDrillName
+        case threadDesignation, threadsPerInch, cutDrillInches
+        case tapDrillInches, depthOfCutInches, widthOfCutInches, peckInches
     }
 
     public init(from decoder: Decoder) throws {
@@ -259,10 +289,8 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         diameterInches = try values.decodeIfPresent(Double.self, forKey: .diameterInches) ?? 0
         fluteCount = try values.decodeIfPresent(Int.self, forKey: .fluteCount) ?? 0
         coating = try values.decodeIfPresent(String.self, forKey: .coating) ?? ""
-        depthOfCutInches = try values.decodeIfPresent(Double.self, forKey: .depthOfCutInches) ?? 0
-        widthOfCutInches = try values.decodeIfPresent(Double.self, forKey: .widthOfCutInches) ?? 0
         pointAngleDegrees = try values.decodeIfPresent(Double.self, forKey: .pointAngleDegrees) ?? 118
-        peckInches = try values.decodeIfPresent(Double.self, forKey: .peckInches) ?? 0
+        tapType = try values.decodeIfPresent(TapType.self, forKey: .tapType) ?? .straight
         if let size = try values.decodeIfPresent(String.self, forKey: .threadSize) {
             threadSize = size
             threadSeries = try values.decodeIfPresent(ThreadSeries.self, forKey: .threadSeries)
@@ -279,25 +307,48 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
             let tpi = try legacy.decodeIfPresent(Double.self, forKey: .threadsPerInch) ?? 0
             pitchInches = tpi > 0 ? 1 / tpi : 0
         }
-        if let drill = try values.decodeIfPresent(Double.self, forKey: .tapDrillInches) {
-            tapDrillInches = drill
-            tapDrillName = try values.decodeIfPresent(String.self, forKey: .tapDrillName) ?? ""
+        if let percent = try values.decodeIfPresent(Double.self, forKey: .threadPercent) {
+            threadPercent = percent
         } else {
-            let drill = try legacy.decodeIfPresent(Double.self, forKey: .cutDrillInches)
-            let drillName = try legacy.decodeIfPresent(String.self, forKey: .cutDrillName) ?? ""
-            tapDrillInches = drill
-            tapDrillName = drill == nil ? "" : drillName
+            let current = try legacy.decodeIfPresent(Double.self, forKey: .tapDrillInches)
+            let older = try legacy.decodeIfPresent(Double.self, forKey: .cutDrillInches)
+            let drill = current ?? older
+            threadPercent = TapChart.percent(forDrill: drill, majorInches: majorDiameterInches, pitchInches: pitchInches)
+                ?? TapChart.cutTargetPercent
         }
         createdAt = try values.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
         updatedAt = try values.decodeIfPresent(String.self, forKey: .updatedAt) ?? ""
         materials = try values.decodeIfPresent([MaterialSnapshot].self, forKey: .materials) ?? []
+        let legacyDepth = try legacy.decodeIfPresent(Double.self, forKey: .depthOfCutInches) ?? 0
+        let legacyWidth = try legacy.decodeIfPresent(Double.self, forKey: .widthOfCutInches) ?? 0
+        let legacyPeck = try legacy.decodeIfPresent(Double.self, forKey: .peckInches) ?? 0
+        carryLegacy(depth: legacyDepth, width: legacyWidth, peck: legacyPeck)
+    }
+
+    /// Moves values from a pre-1.7 backup onto the materials: the tool's DOC, WOC, and peck go to
+    /// every material that has none of its own, and a material's saved tap drill becomes its thread percent.
+    mutating func carryLegacy(depth: Double, width: Double, peck: Double) {
+        for index in materials.indices {
+            if kind != .tap {
+                if materials[index].depthOfCutInches == 0 { materials[index].depthOfCutInches = depth }
+                if kind == .endMill, materials[index].widthOfCutInches == 0 { materials[index].widthOfCutInches = width }
+                if kind == .drill, materials[index].peckInches == 0 { materials[index].peckInches = peck }
+            }
+            if let drill = materials[index].legacyTapDrillInches {
+                if kind == .tap, materials[index].threadPercent == nil {
+                    materials[index].threadPercent = TapChart.percent(forDrill: drill, majorInches: majorDiameterInches, pitchInches: pitchInches)
+                }
+                materials[index].legacyTapDrillInches = nil
+            }
+        }
     }
 }
 
 public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public static let formatID = "mastermachinist.library"
-    /// 2 (1.5): tap drill and thread type, no form taps, no chart edits. Version 1 files still read.
-    public static let formatVersion = 2
+    /// 3 (1.7): thread percent instead of a saved tap drill, tap type, and DOC, WOC, and peck per material.
+    /// 2 (1.5): tap drill and thread type, no form taps, no chart edits. Versions 1 and 2 still read.
+    public static let formatVersion = 3
     public static let readableVersions = 1...formatVersion
 
     public var format: String
@@ -417,11 +468,11 @@ public enum LibraryText {
         case .drill:
             if tool.diameterInches > 0 { parts.append(size(tool.diameterInches)) }
         case .tap:
+            parts.append(tool.tapType.title)
             let thread = tool.threadName
             if !thread.isEmpty, thread != tool.name { parts.append(thread) }
-            if let drill = tool.tapDrillInches, drill > 0 {
-                let name = tool.tapDrillName.trimmingCharacters(in: .whitespaces)
-                parts.append("Drill " + (name.isEmpty ? size(drill) : name))
+            if let drills = tool.tapDrills {
+                parts.append("Drill \(drills.inch.drill.name) or \(drills.metric.drill.name)")
             } else {
                 parts.append("No tap drill")
             }
@@ -466,13 +517,16 @@ public enum LibraryText {
         if trimmed.isEmpty { return true }
         var parts = [
             tool.name, tool.toolNumber, tool.maker, tool.notes, tool.threadName,
-            tool.coating, tool.tapDrillName,
+            tool.coating,
         ]
+        if tool.kind == .tap {
+            parts.append(tool.tapType.title)
+            if let drills = tool.tapDrills { parts.append(contentsOf: drills.both.map(\.drill.name)) }
+        }
         for material in tool.materials {
             parts.append(material.name)
             parts.append(material.group)
             parts.append(material.notes)
-            parts.append(material.tapDrillName)
         }
         let blob = normalize(parts.joined(separator: "\n"))
         return blob.contains(normalize(trimmed))
@@ -521,6 +575,7 @@ public enum LibraryText {
             if tool.majorDiameterInches <= 0 || tool.pitchInches <= 0 {
                 issues.append("Enter the major diameter and pitch.")
             }
+            if tool.threadPercent <= 0 { issues.append("Enter a thread % greater than zero.") }
         }
         return issues
     }
@@ -532,6 +587,12 @@ public enum LibraryText {
         }
         if material.surfaceFeetPerMinute < 0 || material.chipInches < 0 {
             issues.append("Speeds and feeds can't be negative.")
+        }
+        if material.depthOfCutInches < 0 || material.widthOfCutInches < 0 || material.peckInches < 0 {
+            issues.append("DOC, WOC, and peck can't be negative.")
+        }
+        if let percent = material.threadPercent, percent <= 0 {
+            issues.append("Enter a thread % greater than zero.")
         }
         return issues
     }
@@ -580,7 +641,7 @@ public enum BackupCodec {
         return try decodeCSV(text)
     }
 
-    /// Reads version 2 and version 1 backups. Version 1 chart edits and form tap fields are ignored.
+    /// Reads version 3, 2, and 1 backups. Version 1 chart edits and form tap fields are ignored.
     public static func decodeJSON(_ data: Data) throws -> LibrarySnapshot {
         struct Header: Decodable {
             var format: String?
@@ -606,15 +667,16 @@ public enum BackupCodec {
 
     public static let csvHeaders = [
         "record_type", "id", "kind", "name", "tool_number", "maker", "favorite", "unit_override",
-        "diameter_in", "flutes", "coating", "doc_in", "woc_in", "point_angle_deg", "peck_in",
-        "thread_size", "thread_type", "major_in", "pitch_in", "tap_drill_in", "tap_drill_name", "tool_notes",
+        "diameter_in", "flutes", "coating", "point_angle_deg",
+        "tap_type", "thread_size", "thread_type", "major_in", "pitch_in", "thread_percent", "tool_notes",
         "material_id", "material", "material_group", "sfm", "chip_in",
-        "material_tap_drill_in", "material_tap_drill_name", "material_notes", "sort_index",
+        "material_doc_in", "material_woc_in", "material_peck_in", "material_thread_percent",
+        "material_notes", "sort_index",
         "created_at", "updated_at", "default_unit",
     ]
 
     public static func encodeCSV(_ snapshot: LibrarySnapshot) -> String {
-        var lines = ["# MasterMachinist CSV version 2. Lengths are inches. Surface speed is ft/min. Chip is inches per tooth, or inches per revolution for drills."]
+        var lines = ["# MasterMachinist CSV version 3. Lengths are inches. Surface speed is ft/min. Chip is inches per tooth, or inches per revolution for drills."]
         lines.append(csvHeaders.joined(separator: ","))
         var library = blankRow()
         library["record_type"] = "library"
@@ -640,10 +702,10 @@ public enum BackupCodec {
                     row["chip_in"] = number(material.chipInches)
                     row["material_notes"] = material.notes
                     row["sort_index"] = String(material.sortIndex)
-                    if let drill = material.tapDrillInches {
-                        row["material_tap_drill_in"] = number(drill)
-                        row["material_tap_drill_name"] = material.tapDrillName
-                    }
+                    row["material_doc_in"] = number(material.depthOfCutInches)
+                    row["material_woc_in"] = number(material.widthOfCutInches)
+                    row["material_peck_in"] = number(material.peckInches)
+                    row["material_thread_percent"] = material.threadPercent.map(number) ?? ""
                 }
                 lines.append(emit(row))
             }
@@ -651,7 +713,8 @@ public enum BackupCodec {
         return lines.joined(separator: "\n") + "\n"
     }
 
-    /// Reads version 2 and version 1 CSV files. Version 1 chart rows and form tap columns are ignored.
+    /// Reads version 3, 2, and 1 CSV files. Version 1 chart rows and form tap columns are ignored.
+    /// Older files keep DOC, WOC, and peck on the tool and save a tap drill: those carry over the same way as JSON.
     public static func decodeCSV(_ text: String) throws -> LibrarySnapshot {
         let table = try CSVTable.parse(strippingBOM(text))
         guard table.headers.contains("record_type"), table.headers.contains("id") else {
@@ -661,6 +724,7 @@ public enum BackupCodec {
         var tools: [UUID: ToolSnapshot] = [:]
         var toolOrder: [UUID] = []
         var defaultUnit: UnitSystem = .inch
+        var legacyCuts: [UUID: (depth: Double, width: Double, peck: Double)] = [:]
 
         /// The first non-empty column of `names`. Version 1 files use the older names.
         func field(_ row: [String: String], _ names: String...) -> String {
@@ -708,10 +772,9 @@ public enum BackupCodec {
                 tool.diameterInches = double(row["diameter_in", default: ""])
                 tool.fluteCount = Int(row["flutes", default: ""]) ?? 0
                 tool.coating = row["coating", default: ""]
-                tool.depthOfCutInches = double(row["doc_in", default: ""])
-                tool.widthOfCutInches = double(row["woc_in", default: ""])
+                legacyCuts[id] = (double(row["doc_in", default: ""]), double(row["woc_in", default: ""]), double(row["peck_in", default: ""]))
                 tool.pointAngleDegrees = double(row["point_angle_deg", default: ""])
-                tool.peckInches = double(row["peck_in", default: ""])
+                tool.tapType = TapType(rawValue: row["tap_type", default: ""]) ?? .straight
                 if table.headers.contains("thread_size") {
                     tool.threadSize = row["thread_size", default: ""]
                     tool.threadSeries = ThreadSeries(rawValue: row["thread_type", default: ""])
@@ -726,16 +789,20 @@ public enum BackupCodec {
                     let tpi = double(row["tpi", default: ""])
                     tool.pitchInches = tpi > 0 ? 1 / tpi : 0
                 }
-                tool.tapDrillInches = optionalDouble(field(row, "tap_drill_in", "cut_drill_in"))
-                tool.tapDrillName = tool.tapDrillInches == nil ? "" : field(row, "tap_drill_name", "cut_drill_name")
+                if let percent = optionalDouble(row["thread_percent", default: ""]) {
+                    tool.threadPercent = percent
+                } else {
+                    let drill = optionalDouble(field(row, "tap_drill_in", "cut_drill_in"))
+                    tool.threadPercent = TapChart.percent(forDrill: drill, majorInches: tool.majorDiameterInches, pitchInches: tool.pitchInches)
+                        ?? TapChart.cutTargetPercent
+                }
                 tool.createdAt = row["created_at", default: ""]
                 tool.updatedAt = row["updated_at", default: ""]
                 tools[id] = tool
                 toolOrder.append(id)
             }
             if let materialID = UUID(uuidString: row["material_id", default: ""]) {
-                let drill = optionalDouble(field(row, "material_tap_drill_in", "material_drill_in"))
-                let material = MaterialSnapshot(
+                var material = MaterialSnapshot(
                     id: materialID,
                     name: row["material", default: ""],
                     group: row["material_group", default: ""],
@@ -743,13 +810,23 @@ public enum BackupCodec {
                     chipInches: double(row["chip_in", default: ""]),
                     notes: row["material_notes", default: ""],
                     sortIndex: Int(row["sort_index", default: ""]) ?? 0,
-                    tapDrillInches: drill,
-                    tapDrillName: drill == nil ? "" : field(row, "material_tap_drill_name", "material_drill_name")
+                    depthOfCutInches: double(row["material_doc_in", default: ""]),
+                    widthOfCutInches: double(row["material_woc_in", default: ""]),
+                    peckInches: double(row["material_peck_in", default: ""]),
+                    threadPercent: optionalDouble(row["material_thread_percent", default: ""])
                 )
+                if material.threadPercent == nil {
+                    material.legacyTapDrillInches = optionalDouble(field(row, "material_tap_drill_in", "material_drill_in"))
+                }
                 tools[id]?.materials.append(material)
             }
         }
-        let ordered = toolOrder.compactMap { tools[$0] }
+        let ordered = toolOrder.compactMap { id -> ToolSnapshot? in
+            guard var tool = tools[id] else { return nil }
+            let cuts = legacyCuts[id] ?? (0, 0, 0)
+            tool.carryLegacy(depth: cuts.depth, width: cuts.width, peck: cuts.peck)
+            return tool
+        }
         return LibrarySnapshot(
             defaultUnit: defaultUnit,
             customMaterials: materials,
@@ -774,16 +851,13 @@ public enum BackupCodec {
         row["diameter_in"] = number(tool.diameterInches)
         row["flutes"] = String(tool.fluteCount)
         row["coating"] = tool.coating
-        row["doc_in"] = number(tool.depthOfCutInches)
-        row["woc_in"] = number(tool.widthOfCutInches)
         row["point_angle_deg"] = number(tool.pointAngleDegrees)
-        row["peck_in"] = number(tool.peckInches)
+        row["tap_type"] = tool.kind == .tap ? tool.tapType.rawValue : ""
         row["thread_size"] = tool.threadSize
         row["thread_type"] = tool.threadSeries?.rawValue ?? ""
         row["major_in"] = number(tool.majorDiameterInches)
         row["pitch_in"] = number(tool.pitchInches)
-        row["tap_drill_in"] = tool.tapDrillInches.map(number) ?? ""
-        row["tap_drill_name"] = tool.tapDrillName
+        row["thread_percent"] = number(tool.threadPercent)
         row["tool_notes"] = tool.notes
         row["created_at"] = tool.createdAt
         row["updated_at"] = tool.updatedAt
