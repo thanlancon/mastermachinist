@@ -102,6 +102,35 @@ struct LengthField: View {
     }
 }
 
+/// A speed or feed field with a calculate button beside it, like NX's Feeds and Speeds dialog.
+/// Typing changes only this field. The button works out the other values from it.
+struct CalcField: View {
+    var title: String
+    var unit: String
+    @Binding var value: Double
+    var digits: Int
+    var fixed = false
+    var pending = false
+    var onEdit: () -> Void
+    var onCalculate: () -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            NumberField(title: title, unit: unit, value: $value, digits: digits, fixed: fixed, onEdit: onEdit)
+            Button(action: onCalculate) {
+                Image(systemName: "function")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(pending ? Color.white : Theme.blue)
+                    .frame(width: 34, height: 30)
+                    .background(pending ? Theme.blue : Theme.searchFill, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Calculate from \(title)")
+            .accessibilityIdentifier("calc-\(title)")
+        }
+    }
+}
+
 struct MetricColumn: View {
     var title: String
     var value: String

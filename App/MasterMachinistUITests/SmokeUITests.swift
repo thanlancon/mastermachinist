@@ -31,14 +31,32 @@ final class SmokeUITests: XCTestCase {
         let materialName = app.textFields["material-name"]
         XCTAssertTrue(materialName.waitForExistence(timeout: 5))
         clearAndType(materialName, "6061", in: app)
+        // NX style: type a value, then tap the calculator beside it.
         clearAndType(app.textFields["field-SFM"], "800", in: app)
-        clearAndType(app.textFields["field-Chip load"], "0.004", in: app)
         hideKeyboard(app)
+        app.buttons["calc-SFM"].tap()
+        clearAndType(app.textFields["field-FPT"], "0.004", in: app)
+        hideKeyboard(app)
+        app.buttons["calc-FPT"].tap()
         let rpm = app.textFields["field-RPM"]
         let ipm = app.textFields["field-IPM"]
+        let sfm = app.textFields["field-SFM"]
         XCTAssertTrue(rpm.waitForExistence(timeout: 5))
         XCTAssertEqual(rpm.value as? String, "6112")
-        XCTAssertEqual(ipm.value as? String, "48.9")
+        XCTAssertEqual(ipm.value as? String, "48.90")
+        // From RPM: SFM and IPM follow.
+        clearAndType(rpm, "5000", in: app)
+        hideKeyboard(app)
+        XCTAssertEqual(sfm.value as? String, "800", "Typing RPM alone should not change SFM")
+        app.buttons["calc-RPM"].tap()
+        XCTAssertEqual(sfm.value as? String, "654.5")
+        XCTAssertEqual(ipm.value as? String, "40.00")
+        // Back to 800 SFM from the SFM calculator.
+        clearAndType(sfm, "800", in: app)
+        hideKeyboard(app)
+        app.buttons["calc-SFM"].tap()
+        XCTAssertEqual(rpm.value as? String, "6112")
+        XCTAssertEqual(ipm.value as? String, "48.90")
         capture("04-end-mill-speed", app: app)
         app.buttons["save-material"].tap()
         XCTAssertTrue(app.staticTexts["6,112"].waitForExistence(timeout: 5))
@@ -78,8 +96,8 @@ final class SmokeUITests: XCTestCase {
         clearAndType(tapMaterial, "4140", in: app)
         clearAndType(app.textFields["field-SFM"], "50", in: app)
         hideKeyboard(app)
-        let rigid = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '38.20'")).firstMatch
-        XCTAssertTrue(rigid.waitForExistence(timeout: 8))
+        app.buttons["calc-SFM"].tap()
+        XCTAssertEqual(app.textFields["field-IPM"].value as? String, "38.20", "Rigid tapping feed should be pitch × RPM")
         capture("06-tap-rigid-feed", app: app)
 
         // This material uses its own drill, picked from the list. #8 in 1/4-20 is a 78.5% thread.

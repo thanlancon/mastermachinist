@@ -321,6 +321,7 @@ struct ToolEditorView: View {
             if model.customAngle {
                 NumberField(title: "Angle", unit: "°", value: $model.pointAngle, digits: 1)
             }
+            LengthField(title: "DOC", unit: model.unit, value: $model.doc)
             LengthField(title: "Peck", unit: model.unit, value: $model.peck)
         }
     }
@@ -483,27 +484,41 @@ final class MaterialEditorModel: ObservableObject {
         tapDrillName = found.drill.name
     }
 
-    func editedSurface() {
-        inputs = CuttingMath.apply(.surfaceSpeed(surface, unit), kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, current: inputs)
-        refresh(keeping: .surface)
+    /// The four linked values, in NX order.
+    enum Field: Hashable { case surface, chip, rpm, feed }
+
+    /// Fields typed since their last calculation. Their calculate button is highlighted.
+    @Published var pending: Set<Field> = []
+
+    /// A field was typed in. Nothing else changes until its calculate button is tapped.
+    func edited(_ field: Field) {
+        pending.insert(field)
     }
 
-    func editedRPM() {
-        inputs = CuttingMath.apply(.rpm(rpm), kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, current: inputs)
-        refresh(keeping: .rpm)
+    /// Like NX: the tapped field is the source, and the others are worked out from it.
+    /// Surface speed or RPM: the other speed updates, and the feed rate follows at the same chip load.
+    /// Chip load: the feed rate updates. Feed rate: the chip load updates (for a tap, the speed).
+    func calculate(from field: Field) {
+        let edit: CuttingEdit
+        switch field {
+        case .surface: edit = .surfaceSpeed(surface, unit)
+        case .rpm: edit = .rpm(rpm)
+        case .chip: edit = .chip(chip, unit)
+        case .feed: edit = .feed(feed, unit)
+        }
+        inputs = CuttingMath.apply(edit, kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, current: inputs)
+        pending = []
+        refresh(keeping: nil)
     }
 
-    func editedChip() {
-        inputs = CuttingMath.apply(.chip(chip, unit), kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, current: inputs)
-        refresh(keeping: .chip)
+    /// Save calculates from the last typed field, so a typed value is never silently dropped.
+    func calculatePending() {
+        guard !pending.isEmpty else { return }
+        for field in [Field.surface, .rpm, .chip, .feed] where pending.contains(field) {
+            calculate(from: field)
+            return
+        }
     }
-
-    func editedFeed() {
-        inputs = CuttingMath.apply(.feed(feed, unit), kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, current: inputs)
-        refresh(keeping: .feed)
-    }
-
-    private enum Field { case surface, rpm, chip, feed }
 
     private func refresh(keeping: Field?) {
         let derived = CuttingMath.derive(kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, inputs: inputs)
@@ -568,36 +583,56 @@ struct MaterialEditorView: View {
                         Text(model.group).font(.footnote).foregroundStyle(Theme.secondary)
                     }
                 }
-                Section(tool.kind == .tap ? "Speed" : "Speed and feed") {
-                    NumberField(title: model.unit == .inch ? "SFM" : "SMM", unit: model.unit.surfaceUnit, value: $model.surface, digits: 1) {
-                        model.editedSurface()
-                    }
-                    NumberField(title: "RPM", unit: "rev/min", value: $model.rpm, digits: 0) {
-                        model.editedRPM()
-                    }
-                    if tool.kind == .endMill {
-                        NumberField(title: "Chip load", unit: model.unit.chipUnit, value: $model.chip, digits: ShopFormat.lengthDigits(model.unit), fixed: true) {
-                            model.editedChip()
+                Section {
+                    CalcField(
+                        title: model.unit == .inch ? "SFM" : "SMM",
+                        unit: model.unit.surfaceUnit,
+                        value: $model.surface,
+                        digits: 1,
+                        pending: model.pending.contains(.surface),
+                        onEdit: { model.edited(.surface) },
+                        onCalculate: { model.calculate(from: .surface) }
+                    )
+                    if tool.kind == .tap {
+                        LabeledContent("Pitch") {
+                            Text("\(ShopFormat.length(model.pitchInches, unit: model.unit, locale: .current)) \(model.unit.revolutionUnit)")
                         }
-                        NumberField(title: model.unit == .inch ? "IPM" : "Feed", unit: model.unit.feedUnit, value: $model.feed, digits: 2) {
-                            model.editedFeed()
-                        }
-                    } else if tool.kind == .drill {
-                        NumberField(title: model.unit == .inch ? "IPR" : "mm/rev", unit: model.unit.revolutionUnit, value: $model.chip, digits: ShopFormat.lengthDigits(model.unit), fixed: true) {
-                            model.editedChip()
-                        }
-                        NumberField(title: model.unit == .inch ? "IPM" : "Feed", unit: model.unit.feedUnit, value: $model.feed, digits: 2) {
-                            model.editedFeed()
-                        }
+                        .accessibilityIdentifier("material-pitch")
                     } else {
-                        LabeledContent("Rigid feed") {
-                            Text("\(ShopFormat.fixed(model.feed, fractionDigits: 2, locale: .current)) \(model.unit.feedUnit)")
-                        }
-                        .accessibilityIdentifier("rigid-feed")
-                        Text("Rigid feed is pitch × RPM. It is not a suggested cutting feed.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondary)
+                        CalcField(
+                            title: chipTitle,
+                            unit: tool.kind == .drill ? model.unit.revolutionUnit : model.unit.chipUnit,
+                            value: $model.chip,
+                            digits: ShopFormat.lengthDigits(model.unit),
+                            fixed: true,
+                            pending: model.pending.contains(.chip),
+                            onEdit: { model.edited(.chip) },
+                            onCalculate: { model.calculate(from: .chip) }
+                        )
                     }
+                    CalcField(
+                        title: "RPM",
+                        unit: "rev/min",
+                        value: $model.rpm,
+                        digits: 0,
+                        pending: model.pending.contains(.rpm),
+                        onEdit: { model.edited(.rpm) },
+                        onCalculate: { model.calculate(from: .rpm) }
+                    )
+                    CalcField(
+                        title: model.unit == .inch ? "IPM" : "MMPM",
+                        unit: model.unit.feedUnit,
+                        value: $model.feed,
+                        digits: 2,
+                        fixed: true,
+                        pending: model.pending.contains(.feed),
+                        onEdit: { model.edited(.feed) },
+                        onCalculate: { model.calculate(from: .feed) }
+                    )
+                } header: {
+                    Text("Speeds and feeds")
+                } footer: {
+                    Text(speedFooter)
                 }
                 if tool.kind == .tap {
                     Section {
@@ -694,7 +729,22 @@ struct MaterialEditorView: View {
         showMaterials = false
     }
 
+    private var chipTitle: String {
+        if tool.kind == .drill { return model.unit == .inch ? "IPR" : "MMPR" }
+        return "FPT"
+    }
+
+    private var speedFooter: String {
+        let base = "Type a value, then tap the calculator beside it to work out the others from it. A highlighted calculator means that value has not been calculated yet; Save calculates it."
+        switch tool.kind {
+        case .endMill: return base + " IPM = RPM × flutes × FPT."
+        case .drill: return base + " IPM = RPM × IPR."
+        case .tap: return base + " For a tap, IPM is the rigid tapping feed, pitch × RPM. It is not a suggested cutting feed."
+        }
+    }
+
     private func save() {
+        model.calculatePending()
         let index = existing?.sortIndex ?? ((tool.materials.map(\.sortIndex).max() ?? -1) + 1)
         let snapshot = model.makeSnapshot(sortIndex: index)
         if let existing {
