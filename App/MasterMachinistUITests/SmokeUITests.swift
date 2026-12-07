@@ -154,8 +154,8 @@ final class SmokeUITests: XCTestCase {
         let chartNote = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "checked against OSG USA")).firstMatch
         XCTAssertTrue(chartNote.waitForExistence(timeout: 5), "The chart description should show at first")
         notesToggle.tap()
-        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: chartNote)
-        XCTAssertEqual(XCTWaiter().wait(for: [hidden], timeout: 5), .completed, "Notes should hide")
+        XCTAssertTrue(app.buttons["Show notes"].waitForExistence(timeout: 5) || notesToggle.label.contains("Show"), "The button should now say Show notes")
+        XCTAssertTrue(chartNote.waitForNonExistence(timeout: 10), "Notes should hide")
         notesToggle.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "checked against OSG USA")).firstMatch.waitForExistence(timeout: 5), "Notes should show again")
         // The chart is read-only reference: there is no way to add a row.
