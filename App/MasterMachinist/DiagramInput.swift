@@ -303,3 +303,126 @@ struct DrawingSection<Content: View, Footer: View>: View {
         }
     }
 }
+
+// MARK: Point boxes
+
+/// One coordinate in a point box: "X" or "Y" and its value. A coordinate of 0 is a real value, and the keyboard
+/// has a minus sign, because readout positions can be negative.
+struct PointField: View {
+    var axis: String
+    var key: String
+    @Binding var entry: DiagramEntry
+    var result: Double?
+    var readOnly = false
+    var spokenName: String
+
+    @FocusState private var focused: Bool
+    @State private var text = ""
+    @State private var programmatic: String?
+
+    private var state: BoxState { entry.state(key, result: result) }
+    private var rendered: String {
+        if let typed = entry.value(key) { return BoxKind.length.text(typed) }
+        if let result, result.isFinite { return BoxKind.length.text(result) }
+        return ""
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text(axis)
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(Theme.secondary)
+                .frame(width: 10)
+            Image(systemName: state.icon)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(state.color)
+                .frame(width: 11)
+            TextField(rendered.isEmpty ? "–" : rendered, text: $text)
+                .keyboardType(.numbersAndPunctuation)
+                .font(.footnote.weight(state == .input ? .semibold : .regular).monospacedDigit())
+                .foregroundStyle(state == .calculated ? Color.green : Theme.label)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .focused($focused)
+                .disabled(readOnly)
+                .accessibilityIdentifier("box-\(key)")
+                .accessibilityLabel("\(spokenName) \(axis)")
+                .accessibilityHint(state.spoken)
+        }
+        .padding(.vertical, 2)
+        .background(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .stroke(focused ? Theme.blue : .clear, lineWidth: 1.5)
+        )
+        .onAppear { show(rendered) }
+        .onChange(of: rendered) { _, next in
+            if !focused { show(next) }
+        }
+        .onChange(of: focused) { _, isFocused in
+            show(isFocused ? "" : rendered)
+        }
+        .onChange(of: text) { _, newValue in
+            if programmatic == newValue {
+                programmatic = nil
+                return
+            }
+            guard focused else { return }
+            if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
+                entry.set(key, nil)
+            } else if let parsed = ShopFormat.parseDecimal(newValue, locale: .current) {
+                entry.set(key, parsed)
+            }
+        }
+    }
+
+    private func show(_ next: String) {
+        if text != next { programmatic = next }
+        text = next
+    }
+}
+
+/// A point on a drawing: one box with its X and Y. Keys are `<name>x` and `<name>y`.
+struct PointBox: View {
+    var name: String
+    var caption: String
+    @Binding var entry: DiagramEntry
+    var resultX: Double? = nil
+    var resultY: Double? = nil
+    var readOnly = false
+    var width: CGFloat = 104
+
+    private var state: BoxState {
+        let x = entry.state(name + "x", result: resultX), y = entry.state(name + "y", result: resultY)
+        if x == .input && y == .input { return .input }
+        if x == .needed || y == .needed { return .needed }
+        return .calculated
+    }
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Text(caption)
+                .font(.caption2)
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            PointField(axis: "X", key: name + "x", entry: $entry, result: resultX, readOnly: readOnly, spokenName: caption)
+            PointField(axis: "Y", key: name + "y", entry: $entry, result: resultY, readOnly: readOnly, spokenName: caption)
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 4)
+        .frame(width: width)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(state.color.opacity(0.7), lineWidth: 1)
+        )
+    }
+}
+
+extension DiagramEntry {
+    /// The point typed in the point box `name`, once both its X and Y are typed.
+    func point(_ name: String) -> ComparatorGeometry.Point? {
+        guard has(name + "x"), has(name + "y") else { return nil }
+        return ComparatorGeometry.Point(self[name + "x"], self[name + "y"])
+    }
+}

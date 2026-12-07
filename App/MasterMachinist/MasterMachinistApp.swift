@@ -142,8 +142,11 @@ struct RootView: View {
             MathScreen()
                 .tag(1)
                 .tabItem { Label("Math", systemImage: "function") }
-            SettingsView()
+            ComparatorScreen()
                 .tag(2)
+                .tabItem { Label("Comparator", systemImage: "scope") }
+            SettingsView()
+                .tag(3)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
         }
         .alert("Not saved", isPresented: Binding(
