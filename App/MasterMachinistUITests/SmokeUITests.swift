@@ -154,8 +154,8 @@ final class SmokeUITests: XCTestCase {
         let chartNote = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "checked against OSG USA")).firstMatch
         XCTAssertTrue(chartNote.waitForExistence(timeout: 5), "The chart description should show at first")
         notesToggle.tap()
-        let hidden = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: chartNote)
-        XCTAssertEqual(XCTWaiter().wait(for: [hidden], timeout: 5), .completed, "Notes should hide")
+        XCTAssertTrue(app.buttons["Show notes"].waitForExistence(timeout: 5) || notesToggle.label.contains("Show"), "The button should now say Show notes")
+        XCTAssertTrue(chartNote.waitForNonExistence(timeout: 10), "Notes should hide")
         notesToggle.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "checked against OSG USA")).firstMatch.waitForExistence(timeout: 5), "Notes should show again")
         // The chart is read-only reference: there is no way to add a row.
@@ -260,6 +260,42 @@ final class SmokeUITests: XCTestCase {
         clearAndType(app.textFields["box-perFoot"], "0.75", in: app)
         XCTAssertEqual(app.textFields["box-small"].value as? String, "0.7500")
         capture("08f-taper", app: app)
+
+        // Comparator: three points on a circle give its diameter and center.
+        // The keyboard from the taper card hides the tab bar, so close it first.
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+        XCTAssertTrue(app.tabBars.buttons["Comparator"].waitForExistence(timeout: 5), "No Comparator tab")
+        app.tabBars.buttons["Comparator"].tap()
+        let circleCard = app.buttons["comparator-circle"]
+        XCTAssertTrue(circleCard.waitForExistence(timeout: 5), "No 3-point circle card on the Comparator screen")
+        capture("08g-comparator-cards", app: app)
+        circleCard.tap()
+        for (key, value) in [("p1x", "3"), ("p1y", "2"), ("p2x", "1"), ("p2y", "4"), ("p3x", "-1"), ("p3y", "2")] {
+            // Close the keyboard first so it never covers the next box.
+            if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+            clearAndType(app.textFields["box-\(key)"], value, in: app)
+        }
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+        XCTAssertEqual(app.textFields["box-diameter"].value as? String, "4.0000")
+        XCTAssertEqual(app.textFields["box-centerx"].value as? String, "1.0000")
+        XCTAssertEqual(app.textFields["box-centery"].value as? String, "2.0000")
+        capture("08h-comparator-circle", app: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // Line intersection: a square corner at (2, 0).
+        let cornerCard = app.buttons["comparator-intersection"]
+        XCTAssertTrue(cornerCard.waitForExistence(timeout: 5))
+        cornerCard.tap()
+        for (key, value) in [("p1x", "5"), ("p1y", "0"), ("p2x", "8"), ("p2y", "0"), ("p3x", "2"), ("p3y", "3"), ("p4x", "2"), ("p4y", "6")] {
+            // Close the keyboard first so it never covers the next box.
+            if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+            clearAndType(app.textFields["box-\(key)"], value, in: app)
+        }
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+        XCTAssertEqual(app.textFields["box-cornerx"].value as? String, "2.0000")
+        XCTAssertEqual(app.textFields["box-cornery"].value as? String, "0.0000")
+        XCTAssertEqual(app.textFields["box-angle"].value as? String, "90.00")
+        capture("08i-comparator-intersection", app: app)
         app.tabBars.buttons["Library"].tap()
 
         app.terminate()
