@@ -262,6 +262,9 @@ final class SmokeUITests: XCTestCase {
         capture("08f-taper", app: app)
 
         // Comparator: three points on a circle give its diameter and center.
+        // The keyboard from the taper card hides the tab bar, so close it first.
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+        XCTAssertTrue(app.tabBars.buttons["Comparator"].waitForExistence(timeout: 5), "No Comparator tab")
         app.tabBars.buttons["Comparator"].tap()
         let circleCard = app.buttons["comparator-circle"]
         XCTAssertTrue(circleCard.waitForExistence(timeout: 5), "No 3-point circle card on the Comparator screen")
