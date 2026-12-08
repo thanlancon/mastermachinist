@@ -469,5 +469,5 @@ public enum ShopCopy {
     public static let chartMetricFootnote = "Cut taps. Each row shows OSG's millimetre drill and the nearest inch drill, each with its own thread %. Tap a row for details, or swipe it to add it to the Library."
     public static let tapDrillFooter = "Type a thread %. The nearest inch drill and the nearest metric drill are worked out from it, each with the thread % it actually gives. Drill sizes can't be typed or picked."
     public static let backupHint = "These numbers stay on this iPhone. Export a backup from Settings."
-    public static let noRecommendedSpeeds = "MasterMachinist does not ship recommended cutting speeds."
+    public static let noRecommendedSpeeds = "Library speeds are your own; the app does not fill them in. For starting values, use the Feeds tab."
 }

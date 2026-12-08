@@ -322,6 +322,48 @@ final class SmokeUITests: XCTestCase {
         capture("10-sorted-by-size", app: app)
     }
 
+    func testFeedsCalculatorEditAndRestore() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        let feedsTab = app.tabBars.buttons["Feeds"]
+        XCTAssertTrue(feedsTab.waitForExistence(timeout: 5), "No Feeds tab")
+        feedsTab.tap()
+
+        // Default: 6061 aluminum, 1/2 in 3-flute carbide end mill at 1000 SFM.
+        let rpm = app.staticTexts["feeds-rpm"]
+        XCTAssertTrue(rpm.waitForExistence(timeout: 5), "No RPM on the Feeds screen")
+        XCTAssertEqual(rpm.label, "7,639")
+        capture("12-feeds", app: app)
+
+        // Edit the material's carbide milling speed: RPM follows.
+        let edit = app.buttons["feeds-edit-material"]
+        XCTAssertTrue(scrollTo(edit, in: app), "No edit material link")
+        edit.tap()
+        let speed = app.textFields.matching(identifier: "field-Carbide speed").firstMatch
+        XCTAssertTrue(speed.waitForExistence(timeout: 5), "No carbide speed field")
+        clearAndType(speed, "1200", in: app)
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+        capture("13-feeds-material-edited", app: app)
+        let restore = app.buttons["material-restore"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(rpm.waitForExistence(timeout: 5))
+        XCTAssertEqual(rpm.label, "9,167")
+
+        // Restore defaults puts the material back.
+        XCTAssertTrue(scrollTo(edit, in: app))
+        edit.tap()
+        XCTAssertTrue(scrollTo(restore, in: app), "No Restore defaults button")
+        restore.tap()
+        let confirm = app.buttons["material-restore-confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(rpm.waitForExistence(timeout: 5))
+        XCTAssertEqual(rpm.label, "7,639")
+    }
+
     func testGermanDecimalField() throws {
         let app = XCUIApplication()
         app.launchArguments = [

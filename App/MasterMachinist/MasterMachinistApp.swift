@@ -139,14 +139,17 @@ struct RootView: View {
             mainScreen
                 .tag(0)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2.fill") }
-            MathScreen()
+            FeedsScreen()
                 .tag(1)
+                .tabItem { Label("Feeds", systemImage: "gauge.with.dots.needle.67percent") }
+            MathScreen()
+                .tag(2)
                 .tabItem { Label("Math", systemImage: "function") }
             ComparatorScreen()
-                .tag(2)
+                .tag(3)
                 .tabItem { Label("Comparator", systemImage: "scope") }
             SettingsView()
-                .tag(3)
+                .tag(4)
                 .tabItem { Label("Settings", systemImage: "gearshape") }
         }
         .alert("Not saved", isPresented: Binding(
