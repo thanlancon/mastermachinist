@@ -444,6 +444,8 @@ struct MaterialPickerView: View {
     @ObservedObject private var store = FeedsStore.shared
     @Environment(\.dismiss) private var dismiss
     var unit: UnitSystem
+    /// True when shown from the Library tab: tapping a material opens its values instead of picking it for the calculator.
+    var browsing = false
     @State private var query = ""
     @State private var confirmRestoreAll = false
     @State private var openedEditor: String?
@@ -470,8 +472,12 @@ struct MaterialPickerView: View {
                     ForEach(items) { material in
                         HStack {
                             Button {
-                                store.bench.current.materialID = material.id
-                                dismiss()
+                                if browsing {
+                                    openedEditor = material.id
+                                } else {
+                                    store.bench.current.materialID = material.id
+                                    dismiss()
+                                }
                             } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
@@ -485,7 +491,11 @@ struct MaterialPickerView: View {
                                             .foregroundStyle(Theme.secondary)
                                     }
                                     Spacer()
-                                    if material.id == store.bench.current.materialID {
+                                    if browsing {
+                                        Image(systemName: "chevron.right")
+                                            .font(.footnote.weight(.semibold))
+                                            .foregroundStyle(Theme.secondary)
+                                    } else if material.id == store.bench.current.materialID {
                                         Image(systemName: "checkmark")
                                             .foregroundStyle(Theme.blue)
                                     }
@@ -493,16 +503,18 @@ struct MaterialPickerView: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            Button {
-                                openedEditor = material.id
-                            } label: {
-                                Image(systemName: "slider.horizontal.3")
-                                    .foregroundStyle(Theme.blue)
-                                    .frame(width: 36, height: 32)
+                            if !browsing {
+                                Button {
+                                    openedEditor = material.id
+                                } label: {
+                                    Image(systemName: "slider.horizontal.3")
+                                        .foregroundStyle(Theme.blue)
+                                        .frame(width: 36, height: 32)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Edit \(material.values.name)")
+                                .accessibilityIdentifier("edit-material-\(material.id)")
                             }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Edit \(material.values.name)")
-                            .accessibilityIdentifier("edit-material-\(material.id)")
                         }
                         .accessibilityIdentifier("material-\(material.id)")
                     }
@@ -521,7 +533,9 @@ struct MaterialPickerView: View {
                 }
                 .disabled(!store.book.materials.contains { $0.isModified })
             } footer: {
-                Text("Tap a material to use it, or the sliders to edit its values. A new material starts as a copy of the current one.")
+                Text(browsing
+                     ? "Tap a material to see or edit its values. These are the same materials the Feeds calculator uses, so a change here shows there too. A new material starts as a copy of the one picked in Feeds."
+                     : "Tap a material to use it, or the sliders to edit its values. A new material starts as a copy of the current one.")
             }
         }
         .searchable(text: $query, prompt: "Search materials")
@@ -536,6 +550,28 @@ struct MaterialPickerView: View {
         } message: {
             Text("Every edited value goes back to its default. Your own materials stay, back as they were made.")
         }
+    }
+}
+
+// MARK: - Library materials
+
+/// The Library tab's Materials sub menu: the Feeds material list on its own, to look over and edit.
+struct LibraryMaterialsScreen: View {
+    @AppStorage("feedsUnit") private var unitRaw = UnitSystem.inch.rawValue
+
+    var body: some View {
+        MaterialPickerView(unit: UnitSystem(rawValue: unitRaw) ?? .inch, browsing: true)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Picker("Units", selection: $unitRaw) {
+                        Text("in").tag(UnitSystem.inch.rawValue)
+                        Text("mm").tag(UnitSystem.metric.rawValue)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 100)
+                    .accessibilityIdentifier("materials-unit")
+                }
+            }
     }
 }
 

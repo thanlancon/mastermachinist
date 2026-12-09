@@ -365,6 +365,33 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(rpm.label, "7,639")
     }
 
+    func testLibraryMaterialsEditShowsInFeeds() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        let materials = app.buttons["section-materials"]
+        XCTAssertTrue(materials.waitForExistence(timeout: 5), "No Materials sub menu")
+        materials.tap()
+
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Aluminum 6061-T6'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "No 6061 in the Materials list")
+        capture("14-library-materials", app: app)
+        row.tap()
+
+        // Same editor and same data as the Feeds calculator.
+        let speed = app.textFields.matching(identifier: "field-Carbide speed").firstMatch
+        XCTAssertTrue(speed.waitForExistence(timeout: 5), "No carbide speed field")
+        replaceText(speed, "1200")
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["Feeds"].tap()
+        let rpm = app.staticTexts["feeds-rpm"]
+        XCTAssertTrue(rpm.waitForExistence(timeout: 5), "No RPM on the Feeds screen")
+        XCTAssertEqual(rpm.label, "9,167")
+    }
+
     func testGermanDecimalField() throws {
         let app = XCUIApplication()
         app.launchArguments = [

@@ -89,9 +89,9 @@ enum StoreRecovery {
     static var didRecover = false
 }
 
-/// The Library tab's sub menus: My Tool (your own tools), the Tap chart, and the Drill chart.
+/// The Library tab's sub menus: My Tool (your own tools), the Tap chart, the Drill chart, and Materials.
 enum MainSection: String, CaseIterable, Identifiable {
-    case library, tapChart, drillChart
+    case library, tapChart, drillChart, materials
 
     var id: String { rawValue }
 
@@ -101,6 +101,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .library: return "My Tool"
         case .tapChart: return "Tap"
         case .drillChart: return "Drill"
+        case .materials: return "Materials"
         }
     }
 
@@ -109,6 +110,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .library: return nil
         case .tapChart: return "tablecells"
         case .drillChart: return "ruler"
+        case .materials: return nil
         }
     }
 
@@ -118,6 +120,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .library: return "My Tool"
         case .tapChart: return "Tap Chart"
         case .drillChart: return "Drill Chart"
+        case .materials: return "Materials"
         }
     }
 }
@@ -162,7 +165,7 @@ struct RootView: View {
         }
     }
 
-    /// The Library tab: My Tool, the Tap chart, and the Drill chart, picked from the sub menu just above the tab bar.
+    /// The Library tab: My Tool, the Tap chart, the Drill chart, and Materials, picked from the sub menu just above the tab bar.
     private var mainScreen: some View {
         VStack(spacing: 0) {
             Group {
@@ -173,6 +176,8 @@ struct RootView: View {
                     NavigationStack { ChartScreen() }
                 case .drillChart:
                     NavigationStack { DrillChartScreen() }
+                case .materials:
+                    NavigationStack { LibraryMaterialsScreen() }
                 }
             }
             .frame(maxHeight: .infinity)
@@ -189,6 +194,8 @@ struct RootView: View {
                             }
                         }
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                         .foregroundStyle(section == item ? Color.white : Theme.blue)
