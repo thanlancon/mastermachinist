@@ -357,7 +357,7 @@ final class SmokeUITests: XCTestCase {
         edit.tap()
         XCTAssertTrue(scrollTo(restore, in: app), "No Restore defaults button")
         restore.tap()
-        let confirm = app.buttons["material-restore-confirm"]
+        let confirm = app.buttons.matching(identifier: "material-restore-confirm").firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
