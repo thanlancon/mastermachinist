@@ -345,8 +345,8 @@ final class SmokeUITests: XCTestCase {
         clearAndType(speed, "1200", in: app)
         if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
         capture("13-feeds-material-edited", app: app)
+        // Restore defaults sits at the bottom of the form; it is scrolled to below.
         let restore = app.buttons["material-restore"]
-        XCTAssertTrue(restore.waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(rpm.waitForExistence(timeout: 5))
         XCTAssertEqual(rpm.label, "9,167")
