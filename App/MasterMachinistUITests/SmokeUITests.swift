@@ -342,7 +342,8 @@ final class SmokeUITests: XCTestCase {
         edit.tap()
         let speed = app.textFields.matching(identifier: "field-Carbide speed").firstMatch
         XCTAssertTrue(speed.waitForExistence(timeout: 5), "No carbide speed field")
-        clearAndType(speed, "1200", in: app)
+        // The field already shows 1,000.0: delete it from the end, then type.
+        replaceText(speed, "1200")
         if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
         capture("13-feeds-material-edited", app: app)
         // Restore defaults sits at the bottom of the form; it is scrolled to below.
