@@ -97,7 +97,8 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '12.700 mm'")).firstMatch.waitForExistence(timeout: 5))
         capture("05b-metric-kept", app: app)
 
-        app.navigationBars.buttons["MasterMachinist"].tap()
+        // The CI simulator is slow: a back tap made while the screen is still busy can be dropped, so tap until the list shows.
+        XCTAssertTrue(tap(app.navigationBars.buttons["MasterMachinist"], until: app.descendants(matching: .any)["library-filter"]), "Back to the library did not happen")
         app.descendants(matching: .any)["library-filter"].buttons["Tap"].tap()
         app.buttons["add-tool"].tap()
         let tapName = app.textFields["tool-name"]
@@ -136,8 +137,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(eight.waitForExistence(timeout: 5), "Thread % 78.5 did not give the #8 drill")
         XCTAssertTrue(app.descendants(matching: .any)["material-drill-metric"].waitForExistence(timeout: 5), "No metric drill on the tap material")
         capture("06b-material-drill", app: app)
-        app.buttons["save-material"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '38.20'")).firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(tap(app.buttons["save-material"], until: app.staticTexts.matching(NSPredicate(format: "label CONTAINS '38.20'")).firstMatch), "The tap material was not saved")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '78.5%'")).firstMatch.waitForExistence(timeout: 8))
         capture("07-tap-saved", app: app)
 
@@ -365,6 +365,33 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(rpm.label, "7,639")
     }
 
+    func testLibraryMaterialsEditShowsInFeeds() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        let materials = app.buttons["section-materials"]
+        XCTAssertTrue(materials.waitForExistence(timeout: 5), "No Materials sub menu")
+        materials.tap()
+
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Aluminum 6061-T6'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "No 6061 in the Materials list")
+        capture("14-library-materials", app: app)
+        row.tap()
+
+        // Same editor and same data as the Feeds calculator.
+        let speed = app.textFields.matching(identifier: "field-Carbide speed").firstMatch
+        XCTAssertTrue(speed.waitForExistence(timeout: 5), "No carbide speed field")
+        replaceText(speed, "1200")
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+
+        app.tabBars.buttons["Feeds"].tap()
+        let rpm = app.staticTexts["feeds-rpm"]
+        XCTAssertTrue(rpm.waitForExistence(timeout: 5), "No RPM on the Feeds screen")
+        XCTAssertEqual(rpm.label, "9,167")
+    }
+
     func testGermanDecimalField() throws {
         let app = XCUIApplication()
         app.launchArguments = [
@@ -398,6 +425,17 @@ final class SmokeUITests: XCTestCase {
     }
 
     /// Scrolls the current form or list until the element exists and is hittable.
+    /// Taps a button, then waits for the next screen's element. On the slow CI simulator a tap can be dropped,
+    /// so it taps again (up to three times) while the button is still there.
+    @discardableResult
+    private func tap(_ button: XCUIElement, until target: XCUIElement) -> Bool {
+        for _ in 0..<3 {
+            if button.exists && button.isHittable { button.tap() }
+            if target.waitForExistence(timeout: 10) { return true }
+        }
+        return target.exists
+    }
+
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         if element.waitForExistence(timeout: 2) { return true }
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
