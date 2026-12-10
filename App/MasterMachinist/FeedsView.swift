@@ -137,7 +137,7 @@ struct FeedsScreen: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
             }
-            NavigationLink("Machines") { MachinesView() }
+            NavigationLink("Machines") { MachinesListView() }
                 .accessibilityIdentifier("feeds-machines")
         }
     }
@@ -863,59 +863,6 @@ struct CutMaterialEditor: View {
                 .font(.caption)
         }
         .buttonStyle(.borderless)
-    }
-}
-
-// MARK: - Machines
-
-struct MachinesView: View {
-    @ObservedObject private var store = FeedsStore.shared
-
-    var body: some View {
-        List {
-            ForEach($store.bench.machines) { $machine in
-                Section {
-                    TextField("Name", text: $machine.name)
-                        .font(.headline)
-                    NumberField(title: "Max RPM", unit: "RPM", value: $machine.limits.maxRPM, digits: 0)
-                    NumberField(title: "Max power", unit: "hp", value: $machine.limits.maxHorsepower, digits: 1)
-                    Button(store.bench.selectedMachineID == machine.id ? "In use" : "Use this machine") {
-                        store.bench.selectedMachineID = machine.id
-                    }
-                    .disabled(store.bench.selectedMachineID == machine.id)
-                    Button("Delete machine", role: .destructive) {
-                        let id = machine.id
-                        DispatchQueue.main.async {
-                            store.bench.machines.removeAll { $0.id == id }
-                            if store.bench.selectedMachineID == id { store.bench.selectedMachineID = nil }
-                            for index in store.bench.setups.indices where store.bench.setups[index].machineID == id {
-                                store.bench.setups[index].machineID = nil
-                            }
-                        }
-                    }
-                }
-            }
-            Section {
-                Button {
-                    let machine = MachineProfile(name: "Machine \(store.bench.machines.count + 1)")
-                    store.bench.machines.append(machine)
-                    if store.bench.selectedMachineID == nil { store.bench.selectedMachineID = machine.id }
-                } label: {
-                    Label("Add machine", systemImage: "plus")
-                }
-                .accessibilityIdentifier("feeds-add-machine")
-            } footer: {
-                Text("RPM above the machine's maximum is held at the maximum, and the feed is scaled to keep the chip load. 0 means no limit. Power is checked against the cutter estimate.")
-            }
-        }
-        .navigationTitle("Machines")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { FeedsScreen.endEditing() }
-            }
-        }
     }
 }
 

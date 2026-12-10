@@ -37,11 +37,21 @@ struct SettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.secondary)
                 }
+                Section {
+                    NavigationLink("Manufacturers") { ManufacturersView() }
+                        .accessibilityIdentifier("settings-manufacturers")
+                    NavigationLink("Machines") { MachinesListView() }
+                        .accessibilityIdentifier("settings-machines")
+                } header: {
+                    Text("Shop lists")
+                } footer: {
+                    Text("Manufacturers fill the tool's Manufacturer picker. Machines are the same list as Library > Machines.")
+                }
                 Section("Backup") {
                     Button("Export JSON") { exportJSON() }
                     Button("Export CSV") { exportCSV() }
                     Button("Import") { importer = true }
-                    Text("JSON is a full backup: tools, materials, notes, and favorites. Backups from older versions still import. CSV is the same library as a spreadsheet. Nothing is uploaded.")
+                    Text("JSON is a full backup: tools, materials, notes, favorites, machines, and manufacturers. Backups from older versions still import. CSV is the same library as a spreadsheet. Nothing is uploaded.")
                         .font(.footnote)
                         .foregroundStyle(Theme.secondary)
                 }

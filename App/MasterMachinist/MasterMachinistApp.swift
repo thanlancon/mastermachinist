@@ -8,6 +8,8 @@ struct MasterMachinistApp: App {
 
     init() {
         container = Self.makeContainer()
+        // Load the Feeds data now, so a UI-test reset clears it before any screen reads it.
+        _ = FeedsStore.shared
         _showRecovery = State(initialValue: StoreRecovery.didRecover)
     }
 
@@ -89,9 +91,9 @@ enum StoreRecovery {
     static var didRecover = false
 }
 
-/// The Library tab's sub menus: My Tool (your own tools), the Tap chart, the Drill chart, and Materials.
+/// The Library tab's sub menus: My Tool (your own tools), the Tap chart, the Drill chart, Materials, and Machines.
 enum MainSection: String, CaseIterable, Identifiable {
-    case library, tapChart, drillChart, materials
+    case library, tapChart, drillChart, materials, machines
 
     var id: String { rawValue }
 
@@ -102,6 +104,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .tapChart: return "Tap"
         case .drillChart: return "Drill"
         case .materials: return "Materials"
+        case .machines: return "Machines"
         }
     }
 
@@ -111,6 +114,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .tapChart: return "tablecells"
         case .drillChart: return "ruler"
         case .materials: return nil
+        case .machines: return nil
         }
     }
 
@@ -121,6 +125,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .tapChart: return "Tap Chart"
         case .drillChart: return "Drill Chart"
         case .materials: return "Materials"
+        case .machines: return "Machines"
         }
     }
 }
@@ -142,7 +147,7 @@ struct RootView: View {
             mainScreen
                 .tag(0)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2.fill") }
-            FeedsScreen()
+            FeedsTab()
                 .tag(1)
                 .tabItem { Label("Feeds", systemImage: "gauge.with.dots.needle.67percent") }
             MathScreen()
@@ -178,11 +183,13 @@ struct RootView: View {
                     NavigationStack { DrillChartScreen() }
                 case .materials:
                     NavigationStack { LibraryMaterialsScreen() }
+                case .machines:
+                    NavigationStack { LibraryMachinesScreen() }
                 }
             }
             .frame(maxHeight: .infinity)
             Divider()
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 ForEach(MainSection.allCases) { item in
                     Button {
                         section = item
@@ -195,7 +202,7 @@ struct RootView: View {
                         }
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
                         .foregroundStyle(section == item ? Color.white : Theme.blue)
@@ -210,7 +217,7 @@ struct RootView: View {
                     .accessibilityIdentifier("section-\(item.rawValue)")
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(Theme.background)
         }

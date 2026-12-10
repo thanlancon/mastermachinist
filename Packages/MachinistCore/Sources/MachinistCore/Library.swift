@@ -368,6 +368,10 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var defaultUnit: UnitSystem
     public var customMaterials: [CustomMaterialSnapshot]
     public var tools: [ToolSnapshot]
+    /// Machines library (1.20). Nil in older backups, which then leave the machines alone.
+    public var machines: [MachineProfile]?
+    /// Manufacturers list (1.20). Nil in older backups.
+    public var manufacturers: [String]?
 
     public init(
         format: String = LibrarySnapshot.formatID,
@@ -375,7 +379,9 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         exportedAt: String? = nil,
         defaultUnit: UnitSystem = .inch,
         customMaterials: [CustomMaterialSnapshot] = [],
-        tools: [ToolSnapshot] = []
+        tools: [ToolSnapshot] = [],
+        machines: [MachineProfile]? = nil,
+        manufacturers: [String]? = nil
     ) {
         self.format = format
         self.version = version
@@ -383,6 +389,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.defaultUnit = defaultUnit
         self.customMaterials = customMaterials
         self.tools = tools
+        self.machines = machines
+        self.manufacturers = manufacturers
     }
 
     public static let empty = LibrarySnapshot()
@@ -411,8 +419,26 @@ public enum LibraryMerge {
             merged.version = LibrarySnapshot.formatVersion
             merged.customMaterials = mergeMaterials(existing.customMaterials, incoming.customMaterials)
             merged.tools = mergeTools(existing.tools, incoming.tools)
+            if let machines = incoming.machines {
+                merged.machines = mergeMachines(existing.machines ?? [], machines)
+            }
+            if let names = incoming.manufacturers {
+                merged.manufacturers = ManufacturerList.normalized((existing.manufacturers ?? []) + names)
+            }
             return merged
         }
+    }
+
+    /// Adds machines not already here (same id, or same name ignoring case).
+    static func mergeMachines(_ existing: [MachineProfile], _ incoming: [MachineProfile]) -> [MachineProfile] {
+        var result = existing
+        for machine in incoming {
+            if result.contains(where: { $0.id == machine.id }) { continue }
+            let key = machine.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if !key.isEmpty, result.contains(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == key }) { continue }
+            result.append(machine)
+        }
+        return result
     }
 
     static func mergeMaterials(

@@ -454,6 +454,92 @@ final class SmokeUITests: XCTestCase {
         capture("17-feeds-picked-tool", app: app)
     }
 
+    func testMachineAndFeedFitsMachine() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+
+        // A 1/2 in carbide end mill with 6061 from the Materials list: 7,639 RPM free.
+        app.buttons["End Mill"].tap()
+        app.buttons["add-tool"].tap()
+        let name = app.textFields["tool-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        clearAndType(name, "Half carbide", in: app)
+        clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
+        hideKeyboard(app)
+        let manufacturer = app.buttons["tool-manufacturer"]
+        XCTAssertTrue(manufacturer.waitForExistence(timeout: 5), "No Manufacturer picker on the tool")
+        manufacturer.tap()
+        let newMaker = app.textFields["new-manufacturer"]
+        XCTAssertTrue(newMaker.waitForExistence(timeout: 5))
+        newMaker.tap()
+        newMaker.typeText("OSG")
+        app.buttons["add-manufacturer"].tap()
+        XCTAssertTrue(manufacturer.waitForExistence(timeout: 5))
+        let picked = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'OSG'")).firstMatch
+        XCTAssertTrue(picked.waitForExistence(timeout: 5), "The new manufacturer was not picked")
+        let addMaterial = app.buttons["add-material"]
+        XCTAssertTrue(tap(app.buttons["save-tool"], until: addMaterial), "The tool was not saved")
+        addMaterial.tap()
+        let choose = app.buttons["material-choose"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        let aluminum = app.buttons["pick-material-al-6061"]
+        XCTAssertTrue(aluminum.waitForExistence(timeout: 5))
+        aluminum.tap()
+        XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The material was not saved")
+
+        // A machine that tops out at 6000 RPM.
+        let machines = app.buttons["section-machines"]
+        XCTAssertTrue(machines.waitForExistence(timeout: 5), "No Machines sub menu")
+        machines.tap()
+        let addMachine = app.buttons["add-machine"]
+        XCTAssertTrue(addMachine.waitForExistence(timeout: 5))
+        addMachine.tap()
+        let maxRPM = app.textFields["field-Max RPM"]
+        XCTAssertTrue(maxRPM.waitForExistence(timeout: 5), "No machine editor")
+        clearAndType(maxRPM, "6000", in: app)
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
+        capture("18-machine-editor", app: app)
+        let use = app.buttons["Use on Machine & Feed"]
+        XCTAssertTrue(scrollTo(use, in: app), "No Use on Machine & Feed button")
+        use.tap()
+
+        // Machine & Feed: pick the tool; its only material is picked for it.
+        app.tabBars.buttons["Feeds"].tap()
+        let section = app.buttons["feeds-section-machineFeed"]
+        XCTAssertTrue(section.waitForExistence(timeout: 5), "No Machine & Feed sub menu")
+        section.tap()
+        var toolPicker = app.buttons["mf-tool"]
+        if !toolPicker.waitForExistence(timeout: 3) {
+            toolPicker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tool'")).firstMatch
+        }
+        XCTAssertTrue(toolPicker.waitForExistence(timeout: 5), "No tool picker")
+        toolPicker.tap()
+        let half = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Half carbide'")).firstMatch
+        XCTAssertTrue(half.waitForExistence(timeout: 5), "The tool is not in the picker")
+        half.tap()
+
+        let rpm = app.textFields["field-RPM"]
+        XCTAssertTrue(scrollTo(rpm, in: app), "No RPM field")
+        XCTAssertEqual(rpm.value as? String, "6000")
+        XCTAssertTrue(app.descendants(matching: .any)["mf-limited"].exists, "No Limited by machine tag")
+        XCTAssertEqual(app.staticTexts["ref-rpm"].label, "Material: 7,639 RPM")
+        capture("19-machine-feed", app: app)
+
+        // Type an RPM, then reset everything to calculated.
+        replaceText(rpm, "5000")
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["recalc-rpm"].isEnabled, "The recalc button should light up after typing")
+        let reset = app.buttons["mf-reset"]
+        XCTAssertTrue(scrollTo(reset, in: app), "No Reset all button")
+        reset.tap()
+        for _ in 0..<4 where !(rpm.exists && rpm.isHittable) {
+            app.collectionViews.firstMatch.swipeDown()
+        }
+        XCTAssertEqual(rpm.value as? String, "6000")
+    }
+
     func testGermanDecimalField() throws {
         let app = XCUIApplication()
         app.launchArguments = [
