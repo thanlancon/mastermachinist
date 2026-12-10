@@ -187,7 +187,7 @@ struct FeedsScreen: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.pickedToolName ?? "Pick from My Tools")
                         .font(.headline)
-                    Text(store.pickedToolName == nil ? "Or set the tool below" : "From My Tools. Change anything below for this calculation.")
+                    Text(store.pickedToolName == nil ? "Or just type the tool below. No need to save it." : "From My Tools. Change anything below for this calculation.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondary)
                 }
