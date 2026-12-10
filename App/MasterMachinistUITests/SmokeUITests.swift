@@ -464,10 +464,8 @@ final class SmokeUITests: XCTestCase {
         app.buttons["add-tool"].tap()
         let name = app.textFields["tool-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        clearAndType(name, "Half carbide", in: app)
-        clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
-        hideKeyboard(app)
-        let manufacturer = app.buttons["tool-manufacturer"]
+        // The Manufacturer row sits just under the name, at the top of the form.
+        let manufacturer = app.descendants(matching: .any)["tool-manufacturer"].firstMatch
         XCTAssertTrue(manufacturer.waitForExistence(timeout: 5), "No Manufacturer picker on the tool")
         manufacturer.tap()
         let newMaker = app.textFields["new-manufacturer"]
@@ -475,9 +473,12 @@ final class SmokeUITests: XCTestCase {
         newMaker.tap()
         newMaker.typeText("OSG")
         app.buttons["add-manufacturer"].tap()
-        XCTAssertTrue(manufacturer.waitForExistence(timeout: 5))
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
         let picked = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'OSG'")).firstMatch
         XCTAssertTrue(picked.waitForExistence(timeout: 5), "The new manufacturer was not picked")
+        clearAndType(name, "Half carbide", in: app)
+        clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
+        hideKeyboard(app)
         let addMaterial = app.buttons["add-material"]
         XCTAssertTrue(tap(app.buttons["save-tool"], until: addMaterial), "The tool was not saved")
         addMaterial.tap()
@@ -587,8 +588,11 @@ final class SmokeUITests: XCTestCase {
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         if element.waitForExistence(timeout: 2) { return true }
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
-        for _ in 0..<6 {
-            list.swipeUp()
+        // Short drags, so a row near the top is not scrolled past (rows off screen are not loaded).
+        for _ in 0..<12 {
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end)
             if element.exists { return true }
         }
         print("scrollTo could not reach \(element). Screen:\n\(app.debugDescription)")
