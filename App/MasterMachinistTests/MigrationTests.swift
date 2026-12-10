@@ -283,4 +283,37 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(mill.materials.first?.widthOfCutInches, 0.05)
         XCTAssertEqual(mill.materials.first?.peckInches, 0)
     }
+
+    /// A 1.7 to 1.18 (V4) store opens with V5: tools become carbide, materials have no source.
+    func testV4StoreOpensWithV5AsCarbide() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("library.store")
+        let toolID = UUID()
+
+        do {
+            let schema = Schema(versionedSchema: MasterMachinistSchemaV4.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let mill = MasterMachinistSchemaV4.SDTool(id: toolID, kind: .endMill, name: "Half")
+            mill.diameterInches = 0.5
+            mill.fluteCount = 3
+            context.insert(mill)
+            let material = MasterMachinistSchemaV4.SDMaterial(name: "6061", surfaceFeetPerMinute: 800, chipInches: 0.004)
+            material.depthOfCutInches = 0.25
+            material.tool = mill
+            context.insert(material)
+            try context.save()
+        }
+
+        let context = try openCurrent(url)
+        let tools = try context.fetch(FetchDescriptor<SDTool>())
+        let mill = try XCTUnwrap(tools.first { $0.id == toolID })
+        XCTAssertEqual(mill.toolMaterial, .carbide)
+        XCTAssertEqual(mill.fluteCount, 3)
+        let material = try XCTUnwrap(mill.materials.first)
+        XCTAssertEqual(material.surfaceFeetPerMinute, 800)
+        XCTAssertEqual(material.depthOfCutInches, 0.25)
+        XCTAssertEqual(material.sourceMaterialID, "")
+    }
 }

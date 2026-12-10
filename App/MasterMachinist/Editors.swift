@@ -15,6 +15,8 @@ final class ToolEditorModel: ObservableObject {
     @Published var flutes: Int
     @Published var coating: String
     @Published var customCoating: String
+    /// HSS or carbide. Picks which speeds the Materials list fills in.
+    @Published var toolMaterial: CutToolMaterial
     @Published var pointAngle: Double
     @Published var customAngle: Bool
     /// Tap: straight tap or thread milling tap.
@@ -44,6 +46,7 @@ final class ToolEditorModel: ObservableObject {
         kind = snapshot.kind
         isFavorite = snapshot.isFavorite
         diameter = Self.length(snapshot.diameterInches, unit: unit)
+        toolMaterial = snapshot.toolMaterial
         flutes = max(snapshot.fluteCount, snapshot.kind == .endMill ? 2 : 0)
         if MaterialCatalog.coatings.contains(snapshot.coating) || snapshot.coating.isEmpty {
             coating = snapshot.coating.isEmpty ? "Uncoated" : snapshot.coating
@@ -141,6 +144,7 @@ final class ToolEditorModel: ObservableObject {
         copy.unitOverride = unit == preferredUnit ? nil : unit
         copy.diameterInches = Self.inches(diameter, unit: unit)
         copy.fluteCount = flutes
+        copy.toolMaterial = toolMaterial
         copy.coating = coating == "Custom" ? customCoating : (coating == "Uncoated" ? "Uncoated" : coating)
         copy.pointAngleDegrees = pointAngle
         let isTap = kind == .tap
@@ -191,7 +195,12 @@ struct ToolEditorView: View {
                             model.flutes = 4
                         }
                     }
-                    Toggle("Favorite", isOn: $model.isFavorite)
+                    Picker("Tool material", selection: $model.toolMaterial) {
+                        Text("HSS").tag(CutToolMaterial.hss)
+                        Text("Carbide").tag(CutToolMaterial.carbide)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("tool-material")
                     Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
                         Text("Inch").tag(UnitSystem.inch)
                         Text("Metric").tag(UnitSystem.metric)
@@ -327,6 +336,11 @@ struct ToolEditorView: View {
 final class MaterialEditorModel: ObservableObject {
     let materialID: UUID
     var group: String
+    /// The Materials list entry the speeds came from. Empty when none.
+    @Published var sourceID: String
+    /// True while the speeds are the Materials list defaults, untouched.
+    @Published var showingDefaults = false
+    let toolMaterial: CutToolMaterial
     @Published var name: String
     @Published var notes: String
     /// Inch or metric for this form. Switching converts what is on screen; values are saved in inches.
@@ -362,6 +376,8 @@ final class MaterialEditorModel: ObservableObject {
         threadPercent = existing?.threadPercent ?? tool.threadPercent
         materialID = existing?.id ?? UUID()
         group = existing?.groupName ?? ""
+        sourceID = existing?.sourceMaterialID ?? ""
+        toolMaterial = tool.toolMaterial
         name = existing?.name ?? ""
         notes = existing?.notes ?? ""
         self.unit = unit
@@ -409,6 +425,34 @@ final class MaterialEditorModel: ObservableObject {
     func pick(_ option: MaterialOption) {
         name = option.name
         group = option.group
+        sourceID = ""
+        showingDefaults = false
+    }
+
+    /// Picks a material from the Materials list and fills its default speeds and feeds for this tool.
+    func pick(_ material: CutMaterial) {
+        name = material.values.name
+        group = material.values.group
+        sourceID = material.id
+        applyDefaults(material.values)
+    }
+
+    /// The Materials list values for this tool's size and tool material, or nil when the tool has no size yet.
+    func defaults(for values: CutMaterialValues) -> ToolSpeedDefaults? {
+        ToolSpeedDefaultsMath.defaults(kind: kind, diameterInches: diameterInches, flutes: flutes,
+                                       pitchInches: pitchInches, toolMaterial: toolMaterial, material: values)
+    }
+
+    /// Puts back the default speed, feed, DOC, WOC, and peck. Name, notes, and thread % stay.
+    func applyDefaults(_ values: CutMaterialValues) {
+        guard let start = defaults(for: values) else { return }
+        inputs = CuttingInputs(surfaceFeetPerMinute: start.surfaceFeetPerMinute, chipInches: start.chipInches)
+        if let depth = start.depthOfCutInches { doc = Self.length(depth, unit: unit) }
+        if let width = start.widthOfCutInches { woc = Self.length(width, unit: unit) }
+        if let peckDepth = start.peckInches { peck = Self.length(peckDepth, unit: unit) }
+        pending = []
+        refresh(keeping: nil)
+        showingDefaults = true
     }
 
     /// The thread percent this material taps at: its own, or the tap's.
@@ -428,6 +472,7 @@ final class MaterialEditorModel: ObservableObject {
     /// A field was typed in. Nothing else changes until its calculate button is tapped.
     func edited(_ field: Field) {
         pending.insert(field)
+        showingDefaults = false
     }
 
     /// Like NX: the tapped field is the source, and the others are worked out from it.
@@ -488,7 +533,8 @@ final class MaterialEditorModel: ObservableObject {
             depthOfCutInches: kind == .tap ? 0 : Self.inches(doc, unit: unit),
             widthOfCutInches: kind == .endMill ? Self.inches(woc, unit: unit) : 0,
             peckInches: kind == .drill ? Self.inches(peck, unit: unit) : 0,
-            threadPercent: kind == .tap && useOwnPercent ? threadPercent : nil
+            threadPercent: kind == .tap && useOwnPercent ? threadPercent : nil,
+            sourceID: sourceID
         )
     }
 }
@@ -500,8 +546,10 @@ struct MaterialEditorView: View {
     var tool: SDTool
     var existing: SDMaterial?
     @Query private var customs: [SDCustomMaterial]
+    @ObservedObject private var feeds = FeedsStore.shared
     @State private var showMaterials = false
     @State private var customName = ""
+    @State private var materialQuery = ""
 
     init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem) {
         self.tool = tool
@@ -515,7 +563,8 @@ struct MaterialEditorView: View {
                 Section("Material") {
                     TextField("Name", text: $model.name)
                         .accessibilityIdentifier("material-name")
-                    Button("Choose from the list") { showMaterials = true }
+                    Button("Choose from the Materials list") { showMaterials = true }
+                        .accessibilityIdentifier("material-choose")
                     if !model.group.isEmpty {
                         Text(model.group).font(.footnote).foregroundStyle(Theme.secondary)
                     }
@@ -572,6 +621,15 @@ struct MaterialEditorView: View {
                         onEdit: { model.edited(.feed) },
                         onCalculate: { model.calculate(from: .feed) }
                     )
+                    if let source {
+                        Button {
+                            model.applyDefaults(source.values)
+                        } label: {
+                            Label("Reset to default speeds", systemImage: "arrow.counterclockwise")
+                        }
+                        .disabled(model.defaults(for: source.values) == nil)
+                        .accessibilityIdentifier("material-reset-defaults")
+                    }
                 } header: {
                     Text("Speeds and feeds")
                 } footer: {
@@ -629,22 +687,69 @@ struct MaterialEditorView: View {
         }
     }
 
+    /// The Materials list entry this material's defaults come from: the one picked, or one with the same name.
+    private var source: CutMaterial? {
+        ToolSpeedDefaultsMath.source(id: model.sourceID, name: model.name, in: feeds.book)
+    }
+
+    /// The Materials list, grouped like the Library's Materials screen, filtered by the search.
+    private var materialGroups: [(String, [CutMaterial])] {
+        let needle = LibraryText.normalize(materialQuery.trimmingCharacters(in: .whitespacesAndNewlines))
+        let all = feeds.book.materials.filter { material in
+            needle.isEmpty || LibraryText.normalize(material.values.name + " " + material.values.group).contains(needle)
+        }
+        var order = CutMaterialLibrary.groups
+        for material in all where !order.contains(material.values.group) {
+            order.append(material.values.group)
+        }
+        return order.compactMap { group in
+            let items = all.filter { $0.values.group == group }
+            return items.isEmpty ? nil : (group, items)
+        }
+    }
+
+    private func startLine(_ material: CutMaterial) -> String {
+        guard let start = model.defaults(for: material.values), start.surfaceFeetPerMinute > 0 else {
+            return "No \(model.toolMaterial.title) speed for this tool"
+        }
+        return "\(ShopFormat.surface(start.surfaceFeetPerMinute, unit: model.unit, locale: .current)) \(model.unit.surfaceUnit) \(model.toolMaterial.title)"
+    }
+
     private var materialPicker: some View {
         NavigationStack {
             List {
-                ForEach(MaterialCatalog.groupOrder, id: \.self) { group in
-                    let options = MaterialCatalog.options(custom: customs.map {
-                        CustomMaterialSnapshot(id: $0.id, group: $0.groupName, name: $0.name)
-                    }).filter { $0.group == group }
-                    if !options.isEmpty {
-                        Section(group) {
-                            ForEach(options) { option in
-                                Button(option.name) {
-                                    model.pick(option)
-                                    showMaterials = false
+                ForEach(materialGroups, id: \.0) { group, items in
+                    Section(group) {
+                        ForEach(items) { material in
+                            Button {
+                                model.pick(material)
+                                showMaterials = false
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(material.values.name)
+                                        .foregroundStyle(Theme.label)
+                                    Text(startLine(material))
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.secondary)
                                 }
                             }
+                            .accessibilityIdentifier("pick-material-\(material.id)")
                         }
+                    }
+                }
+                let names = customs.filter { materialQuery.isEmpty || LibraryText.normalize($0.name).contains(LibraryText.normalize(materialQuery)) }
+                if !names.isEmpty {
+                    Section {
+                        ForEach(names) { custom in
+                            Button(custom.name) {
+                                model.pick(MaterialOption(group: custom.groupName, name: custom.name))
+                                showMaterials = false
+                            }
+                        }
+                    } header: {
+                        Text("Your names")
+                    } footer: {
+                        Text("A name only: type the speeds yourself.")
                     }
                 }
                 Section("Add your own") {
@@ -653,6 +758,7 @@ struct MaterialEditorView: View {
                         .disabled(customName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
+            .searchable(text: $materialQuery, prompt: "Search materials")
             .navigationTitle("Materials")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -678,7 +784,12 @@ struct MaterialEditorView: View {
     }
 
     private var speedFooter: String {
-        let base = "Type a value, then tap the calculator beside it to work out the others from it. A highlighted calculator means that value has not been calculated yet; Save calculates it."
+        var base = "Type a value, then tap the calculator beside it to work out the others from it. A highlighted calculator means that value has not been calculated yet; Save calculates it."
+        if model.showingDefaults {
+            base = "Starting values from the Materials list for this tool's size and \(model.toolMaterial.title) tool material. Change any of them to what you run. " + base
+        } else if source != nil {
+            base += " Reset to default speeds puts back the Materials list values for this tool."
+        }
         switch tool.kind {
         case .endMill: return base + " IPM = RPM × flutes × FPT."
         case .drill: return base + " IPM = RPM × IPR."

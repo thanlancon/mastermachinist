@@ -30,17 +30,7 @@ struct ToolDetailView: View {
         .toolbar {
             if let tool {
                 ToolbarItem(placement: .topBarTrailing) {
-                    HStack(spacing: 16) {
-                        Button {
-                            tool.isFavorite.toggle()
-                            context.saveOrReport()
-                        } label: {
-                            Image(systemName: tool.isFavorite ? "star.fill" : "star")
-                                .foregroundStyle(tool.isFavorite ? Theme.star : Theme.secondary)
-                        }
-                        .accessibilityLabel(tool.isFavorite ? "Unfavorite" : "Favorite")
-                        Button("Edit") { editing = true }
-                    }
+                    Button("Edit") { editing = true }
                 }
             }
         }
@@ -85,7 +75,7 @@ struct ToolDetailView: View {
                 }
                 let materials = tool.materials.sorted { $0.sortIndex < $1.sortIndex }
                 if materials.isEmpty {
-                    ContentUnavailableView("No speeds yet", systemImage: "gauge.with.dots.needle.67percent", description: Text("Add a material and enter the speed you already run. \(ShopCopy.noRecommendedSpeeds)"))
+                    ContentUnavailableView("No speeds yet", systemImage: "gauge.with.dots.needle.67percent", description: Text("Add a material. \(ShopCopy.noRecommendedSpeeds)"))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                 } else {
@@ -139,8 +129,24 @@ struct ToolDetailView: View {
                         .font(.subheadline)
                         .foregroundStyle(Theme.secondary)
                 }
-                Text(tool.name.isEmpty ? "Untitled" : tool.name)
-                    .font(.title.weight(.bold))
+                HStack(alignment: .top, spacing: 12) {
+                    Text(tool.name.isEmpty ? "Untitled" : tool.name)
+                        .font(.title.weight(.bold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        tool.isFavorite.toggle()
+                        context.saveOrReport()
+                    } label: {
+                        Image(systemName: tool.isFavorite ? "star.fill" : "star")
+                            .font(.title2)
+                            .foregroundStyle(tool.isFavorite ? Theme.star : Theme.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(tool.isFavorite ? "Unfavorite" : "Favorite")
+                    .accessibilityIdentifier("tool-favorite")
+                }
                 Text(geometryLine(tool, unit: unit))
                     .font(.subheadline)
                     .foregroundStyle(Theme.secondary)
@@ -175,14 +181,15 @@ struct ToolDetailView: View {
         case .endMill:
             var parts = ["End mill", size(tool.diameterInches, unit: unit)]
             if tool.fluteCount > 0 { parts.append(tool.fluteCount == 1 ? "1 flute" : "\(tool.fluteCount) flutes") }
+            parts.append(tool.toolMaterial.title)
             if !tool.coating.isEmpty { parts.append(tool.coating) }
             return parts.joined(separator: " · ")
         case .drill:
-            var parts = ["Drill", size(tool.diameterInches, unit: unit)]
+            var parts = ["Drill", size(tool.diameterInches, unit: unit), tool.toolMaterial.title]
             if tool.pointAngleDegrees > 0 { parts.append("\(ShopFormat.trimmed(tool.pointAngleDegrees, maxDigits: 1, minDigits: 0, locale: .current))°") }
             return parts.joined(separator: " · ")
         case .tap:
-            var parts: [String] = [tool.tapType.title]
+            var parts: [String] = [tool.tapType.title, tool.toolMaterial.title]
             let thread = ThreadName.display(size: tool.threadSize, series: tool.threadSeries)
             if !thread.isEmpty { parts.append(thread) }
             parts.append("Major Ø \(size(tool.majorDiameterInches, unit: unit))")

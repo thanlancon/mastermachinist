@@ -229,7 +229,7 @@ struct LibraryView: View {
                         Label(model.emptyTitle, systemImage: "tray")
                     } description: {
                         Text(model.query.isEmpty && !model.favoritesOnly
-                             ? "Add a tool, then record the speeds you have already proven. \(ShopCopy.noRecommendedSpeeds)"
+                             ? "Add a tool, then add the materials you cut with it. Speeds and feeds fill in from the Materials list."
                              : "Try another name, size, or material.")
                     }
                 } else {

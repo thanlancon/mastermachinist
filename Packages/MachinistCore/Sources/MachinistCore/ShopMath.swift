@@ -462,12 +462,12 @@ public enum ShopFormat {
 }
 
 public enum ShopCopy {
-    public static let disclaimer = "Speeds, feeds, and tap drill sizes are entered by you or calculated from what you entered. They are not recommendations. Always check them against the tool maker's data before cutting."
+    public static let disclaimer = "Speeds, feeds, and tap drill sizes are general starting points from the Materials list, or values you entered. They are not the tool maker's recommendations. Always check them against the tool maker's data before cutting."
     public static let chartNote = "Cut taps at 75% thread. Each row shows two drills: the US number, letter, or fraction drill nearest the 75% hole, from the OSG and Tapmatic charts, and the nearest millimetre drill. Hole = major − (% × pitch / 76.98). No stock drill gives exactly 75%, so each drill shows the thread % it really gives. Where the charts disagree, the inch drill uses OSG. These are hole sizes, not cutting speeds. The chart is a standard reference and cannot be edited."
     public static let chartFootnote = "Cut taps, 75% thread. Each row shows the inch drill nearest the 75% hole, checked against OSG USA and Tapmatic, and the nearest metric drill, each with its own thread %. Tap a row for details, or swipe it to add it to the Library."
     public static let chartMetricNote = "Each row shows two drills. The millimetre drill is the one OSG prints, checked against Tapmatic. The inch drill is the US number, letter, or fraction drill nearest the 75% hole. Thread % is computed for each drill: hole = major − (% × pitch / 76.98). These are hole sizes, not cutting speeds. The chart is a standard reference and cannot be edited."
     public static let chartMetricFootnote = "Cut taps. Each row shows OSG's millimetre drill and the nearest inch drill, each with its own thread %. Tap a row for details, or swipe it to add it to the Library."
     public static let tapDrillFooter = "Type a thread %. The nearest inch drill and the nearest metric drill are worked out from it, each with the thread % it actually gives. Drill sizes can't be typed or picked."
     public static let backupHint = "These numbers stay on this iPhone. Export a backup from Settings."
-    public static let noRecommendedSpeeds = "Library speeds are your own; the app does not fill them in. For starting values, use the Feeds tab."
+    public static let noRecommendedSpeeds = "Pick a material from the Materials list to fill in starting speeds and feeds for this tool, then change them to what you run."
 }

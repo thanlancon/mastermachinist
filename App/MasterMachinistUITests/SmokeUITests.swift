@@ -392,6 +392,68 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(rpm.label, "9,167")
     }
 
+    func testMaterialDefaultsFromMaterialsListAndReset() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        app.buttons["End Mill"].tap()
+        app.buttons["add-tool"].tap()
+        let name = app.textFields["tool-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        clearAndType(name, "Half carbide", in: app)
+        clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
+        hideKeyboard(app)
+        let toolMaterial = app.descendants(matching: .any)["tool-material"]
+        XCTAssertTrue(toolMaterial.waitForExistence(timeout: 5), "No HSS/Carbide choice on the tool")
+        XCTAssertTrue(toolMaterial.buttons["Carbide"].isSelected, "A new tool should start as carbide")
+        let addMaterial = app.buttons["add-material"]
+        XCTAssertTrue(tap(app.buttons["save-tool"], until: addMaterial), "The tool was not saved")
+        XCTAssertTrue(app.buttons["tool-favorite"].waitForExistence(timeout: 5), "No star at the top of the tool")
+
+        addMaterial.tap()
+        let choose = app.buttons["material-choose"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        let aluminum = app.buttons["pick-material-al-6061"]
+        XCTAssertTrue(aluminum.waitForExistence(timeout: 5), "No 6061 in the material picker")
+        capture("15-pick-material-defaults", app: app)
+        aluminum.tap()
+
+        // 1/2 in carbide end mill in 6061: 1000 SFM, the same RPM as the Feeds tab.
+        let sfm = app.textFields["field-SFM"]
+        let rpm = app.textFields["field-RPM"]
+        XCTAssertTrue(sfm.waitForExistence(timeout: 5))
+        XCTAssertEqual(sfm.value as? String, "1000.0")
+        XCTAssertEqual(rpm.value as? String, "7639")
+        capture("16-material-defaults", app: app)
+
+        // Change the speed, then reset it to the default.
+        replaceText(sfm, "800")
+        hideKeyboard(app)
+        app.buttons["calc-SFM"].tap()
+        XCTAssertEqual(rpm.value as? String, "6112")
+        let reset = app.buttons["material-reset-defaults"]
+        if !reset.waitForExistence(timeout: 3) { rpm.swipeUp() }
+        XCTAssertTrue(reset.waitForExistence(timeout: 5), "No Reset to default speeds button")
+        reset.tap()
+        XCTAssertEqual(sfm.value as? String, "1000.0")
+        XCTAssertEqual(rpm.value as? String, "7639")
+        XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The material was not saved")
+
+        // Feeds: pick the same tool from My Tools. 6061 is the Feeds default material.
+        app.tabBars.buttons["Feeds"].tap()
+        let pickTool = app.buttons["feeds-pick-tool"]
+        XCTAssertTrue(pickTool.waitForExistence(timeout: 5), "No Pick from My Tools on the Feeds tab")
+        pickTool.tap()
+        let half = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Half carbide'")).firstMatch
+        XCTAssertTrue(half.waitForExistence(timeout: 5), "The tool is not in the My Tools picker")
+        half.tap()
+        let feedsRPM = app.staticTexts["feeds-rpm"]
+        XCTAssertTrue(feedsRPM.waitForExistence(timeout: 5))
+        XCTAssertEqual(feedsRPM.label, "7,639")
+        capture("17-feeds-picked-tool", app: app)
+    }
+
     func testGermanDecimalField() throws {
         let app = XCUIApplication()
         app.launchArguments = [

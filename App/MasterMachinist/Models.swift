@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import MachinistCore
 
-/// A tool in the Library. Schema V4 (1.7). Every value is the tool's own copy; nothing links to a chart.
+/// A tool in the Library. Schema V5 (1.19). Every value is the tool's own copy; nothing links to a chart.
 /// DOC, WOC, and peck live on each material. A tap saves a thread percent, and its drills are worked out from it.
 @Model
 final class SDTool {
@@ -26,6 +26,8 @@ final class SDTool {
     var majorDiameterInches: Double
     var pitchInches: Double
     var threadPercent: Double = 75
+    /// HSS or carbide (V5). Picks which speeds the Materials list fills in.
+    var toolMaterialRaw: String = "carbide"
     var createdAt: Date
     var updatedAt: Date
 
@@ -51,6 +53,7 @@ final class SDTool {
         self.majorDiameterInches = 0
         self.pitchInches = 0
         self.threadPercent = TapChart.cutTargetPercent
+        self.toolMaterialRaw = CutToolMaterial.carbide.rawValue
         self.createdAt = Date()
         self.updatedAt = Date()
         self.materials = []
@@ -64,6 +67,11 @@ final class SDTool {
     var tapType: TapType {
         get { TapType(rawValue: tapTypeRaw) ?? .straight }
         set { tapTypeRaw = newValue.rawValue }
+    }
+
+    var toolMaterial: CutToolMaterial {
+        get { CutToolMaterial(rawValue: toolMaterialRaw) ?? .carbide }
+        set { toolMaterialRaw = newValue.rawValue }
     }
 
     /// The nearest inch and millimetre tap drills for the thread percent.
@@ -103,6 +111,7 @@ final class SDTool {
             diameterInches: diameterInches,
             fluteCount: fluteCount,
             coating: coating,
+            toolMaterial: toolMaterial,
             pointAngleDegrees: pointAngleDegrees,
             tapType: tapType,
             threadSize: threadSize,
@@ -128,6 +137,7 @@ final class SDTool {
         diameterInches = snapshot.diameterInches
         fluteCount = snapshot.fluteCount
         coating = snapshot.coating
+        toolMaterial = snapshot.toolMaterial
         pointAngleDegrees = snapshot.pointAngleDegrees
         tapType = snapshot.tapType
         threadSize = snapshot.threadSize
@@ -158,6 +168,8 @@ final class SDMaterial {
     var peckInches: Double = 0
     /// Tap only: a thread percent for this material. Nil uses the tap's thread percent.
     var threadPercent: Double? = nil
+    /// The Materials list entry its default speeds come from (V5). Empty when none.
+    var sourceMaterialID: String = ""
 
     init(
         id: UUID = UUID(),
@@ -189,7 +201,8 @@ final class SDMaterial {
             depthOfCutInches: depthOfCutInches,
             widthOfCutInches: widthOfCutInches,
             peckInches: peckInches,
-            threadPercent: threadPercent
+            threadPercent: threadPercent,
+            sourceID: sourceMaterialID
         )
     }
 
@@ -205,6 +218,7 @@ final class SDMaterial {
         widthOfCutInches = snapshot.widthOfCutInches
         peckInches = snapshot.peckInches
         threadPercent = snapshot.threadPercent
+        sourceMaterialID = snapshot.sourceID
     }
 }
 
