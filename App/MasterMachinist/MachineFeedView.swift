@@ -281,12 +281,14 @@ struct MachineFeedScreen: View {
                     }
                     .accessibilityIdentifier("mf-material")
                 }
-                Button {
-                    addingMaterial = tool
-                } label: {
-                    Label(list.isEmpty ? "Add a material" : "Add another material", systemImage: "plus")
+                if list.isEmpty {
+                    Button {
+                        addingMaterial = tool
+                    } label: {
+                        Label("Add a material", systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("mf-add-material")
                 }
-                .accessibilityIdentifier("mf-add-material")
             } header: {
                 Text("3. Material")
             } footer: {
