@@ -633,12 +633,66 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(LibrarySort.allCases.map(\.title), ["Name", "Size", "Newest", "Recently edited"])
     }
 
-    func testCopyDoesNotRecommendSpeeds() {
-        XCTAssertTrue(ShopCopy.disclaimer.contains("not recommendations"))
+    func testCopySaysSpeedsAreStartingPoints() {
+        XCTAssertTrue(ShopCopy.disclaimer.contains("starting points"))
         XCTAssertTrue(ShopCopy.disclaimer.contains("tool maker's data"))
         XCTAssertTrue(ShopCopy.chartNote.contains("not cutting speeds"))
-        XCTAssertTrue(ShopCopy.noRecommendedSpeeds.contains("Feeds tab"))
+        XCTAssertTrue(ShopCopy.noRecommendedSpeeds.contains("Materials list"))
         XCTAssertFalse(MaterialCatalog.presets.contains { $0.name.contains("SFM") })
+    }
+
+    func testToolDefaultsComeFromTheMaterialsList() throws {
+        let aluminum = try XCTUnwrap(CutMaterialLibrary.preset(id: "al-6061"))
+        // 1/2 in 3-flute carbide end mill: the Feeds Profile cut (WOC 0.4 D, DOC 1 D).
+        let mill = try XCTUnwrap(ToolSpeedDefaultsMath.defaults(kind: .endMill, diameterInches: 0.5, flutes: 3, pitchInches: 0, toolMaterial: .carbide, material: aluminum))
+        XCTAssertEqual(mill.surfaceFeetPerMinute, 1000)
+        let thinning = 0.5 / (2 * (0.2 * 0.5 - 0.2 * 0.2).squareRoot())
+        XCTAssertEqual(mill.chipInches, 0.004 * thinning, accuracy: 1e-9)
+        XCTAssertEqual(mill.widthOfCutInches ?? 0, 0.2, accuracy: 1e-12)
+        XCTAssertEqual(mill.depthOfCutInches ?? 0, 0.5, accuracy: 1e-12)
+        XCTAssertEqual(CuttingMath.derive(kind: .endMill, diameterInches: 0.5, flutes: 3, pitchInches: 0,
+                                          inputs: CuttingInputs(surfaceFeetPerMinute: mill.surfaceFeetPerMinute, chipInches: mill.chipInches)).rpm, 7639)
+        // HSS uses the HSS speed.
+        let hssMill = try XCTUnwrap(ToolSpeedDefaultsMath.defaults(kind: .endMill, diameterInches: 0.5, flutes: 3, pitchInches: 0, toolMaterial: .hss, material: aluminum))
+        XCTAssertEqual(hssMill.surfaceFeetPerMinute, 400)
+
+        // 1/4 in HSS drill: half the 1/2 in feed, peck 1 D.
+        let drill = try XCTUnwrap(ToolSpeedDefaultsMath.defaults(kind: .drill, diameterInches: 0.25, flutes: 0, pitchInches: 0, toolMaterial: .hss, material: aluminum))
+        XCTAssertEqual(drill.surfaceFeetPerMinute, 250)
+        XCTAssertEqual(drill.chipInches, 0.004, accuracy: 1e-12)
+        XCTAssertEqual(drill.peckInches, 0.25)
+        XCTAssertNil(drill.widthOfCutInches)
+
+        // Taps use the tapping speed; carbide runs twice it.
+        let tap = try XCTUnwrap(ToolSpeedDefaultsMath.defaults(kind: .tap, diameterInches: 0.25, flutes: 0, pitchInches: 0.05, toolMaterial: .hss, material: aluminum))
+        XCTAssertEqual(tap.surfaceFeetPerMinute, 60)
+        XCTAssertEqual(tap.chipInches, 0)
+        XCTAssertEqual(ToolSpeedDefaultsMath.defaults(kind: .tap, diameterInches: 0.25, flutes: 0, pitchInches: 0.05, toolMaterial: .carbide, material: aluminum)?.surfaceFeetPerMinute, 120)
+
+        // No size yet: nothing to fill.
+        XCTAssertNil(ToolSpeedDefaultsMath.defaults(kind: .endMill, diameterInches: 0, flutes: 3, pitchInches: 0, toolMaterial: .carbide, material: aluminum))
+
+        // A saved material finds its source by id, or by the same name.
+        let book = CutMaterialBook()
+        XCTAssertEqual(ToolSpeedDefaultsMath.source(id: "al-6061", name: "", in: book)?.id, "al-6061")
+        XCTAssertEqual(ToolSpeedDefaultsMath.source(id: "", name: "aluminum 6061-t6", in: book)?.id, "al-6061")
+        XCTAssertNil(ToolSpeedDefaultsMath.source(id: "", name: "Unobtainium", in: book))
+    }
+
+    func testToolMaterialAndSourceRoundTripInJSONAndCSV() throws {
+        var tool = ToolSnapshot(id: UUID(), kind: .endMill, name: "Half", diameterInches: 0.5, fluteCount: 3, toolMaterial: .hss)
+        tool.materials = [MaterialSnapshot(id: UUID(), name: "Aluminum 6061-T6", surfaceFeetPerMinute: 400, chipInches: 0.004, sourceID: "al-6061")]
+        let library = LibrarySnapshot(defaultUnit: .inch, customMaterials: [], tools: [tool])
+        let json = try JSONDecoder().decode(LibrarySnapshot.self, from: JSONEncoder().encode(library))
+        XCTAssertEqual(json.tools.first?.toolMaterial, .hss)
+        XCTAssertEqual(json.tools.first?.materials.first?.sourceID, "al-6061")
+        let csv = try LibrarySnapshot.decodeCSV(LibrarySnapshot.encodeCSV(library))
+        XCTAssertEqual(csv.tools.first?.toolMaterial, .hss)
+        XCTAssertEqual(csv.tools.first?.materials.first?.sourceID, "al-6061")
+        // Older backups have neither: carbide and no source.
+        let old = try JSONDecoder().decode(ToolSnapshot.self, from: Data(#"{"id":"0B6F3C2E-6D0A-4C47-9E4B-1F2A3B4C5D6E","kind":"drill","materials":[{"id":"7A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D","name":"4140"}]}"#.utf8))
+        XCTAssertEqual(old.toolMaterial, .carbide)
+        XCTAssertEqual(old.materials.first?.sourceID, "")
     }
 
     func testParseDecimals() {
