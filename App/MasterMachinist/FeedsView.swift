@@ -542,24 +542,29 @@ struct MaterialPickerView: View {
                 }
             }
             Section {
-                Button {
-                    let base = store.currentMaterial.values
-                    openedEditor = store.book.addCustom(from: base, name: "My \(base.name)")
-                } label: {
-                    Label("New material from \(store.currentMaterial.values.name)", systemImage: "plus")
-                }
-                .accessibilityIdentifier("feeds-new-material")
                 Button("Restore every material", role: .destructive) {
                     confirmRestoreAll = true
                 }
                 .disabled(!store.book.materials.contains { $0.isModified })
             } footer: {
                 Text(browsing
-                     ? "Tap a material to see or edit its values. These are the same materials the Feeds calculator uses, so a change here shows there too. A new material starts as a copy of the one picked in Feeds."
-                     : "Tap a material to use it, or the sliders to edit its values. A new material starts as a copy of the current one.")
+                     ? "Tap a material to see or edit its values. These are the same materials the Feeds calculator uses, so a change here shows there too. Tap + for a new material; it starts as a copy of the one picked in Feeds."
+                     : "Tap a material to use it, or the sliders to edit its values. Tap + for a new material; it starts as a copy of the current one.")
             }
         }
         .searchable(text: $query, prompt: "Search materials")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    let base = store.currentMaterial.values
+                    openedEditor = store.book.addCustom(from: base, name: "My \(base.name)")
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("New material")
+                .accessibilityIdentifier("feeds-new-material")
+            }
+        }
         .navigationTitle("Materials")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openedEditor) { id in
