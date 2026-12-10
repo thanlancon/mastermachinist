@@ -754,17 +754,18 @@ public struct MachineProfile: Codable, Equatable, Sendable, Identifiable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id)
         try c.encode(name, forKey: .name)
-        try c.encode(limits, forKey: .limits)
+        // Only what was entered: limits left at 0 and blank text are left out (they read back as 0 and blank).
+        if limits != MachineLimits() { try c.encode(limits, forKey: .limits) }
         try c.encode(type.rawValue, forKey: .type)
-        try c.encode(minRPM, forKey: .minRPM)
-        try c.encode(maxIPM, forKey: .maxIPM)
-        try c.encode(peakTorque, forKey: .peakTorque)
-        try c.encode(peakTorqueRPM, forKey: .peakTorqueRPM)
-        try c.encode(spindleTaper, forKey: .spindleTaper)
-        try c.encode(travelX, forKey: .travelX)
-        try c.encode(travelY, forKey: .travelY)
-        try c.encode(travelZ, forKey: .travelZ)
-        try c.encode(notes, forKey: .notes)
+        if minRPM != 0 { try c.encode(minRPM, forKey: .minRPM) }
+        if maxIPM != 0 { try c.encode(maxIPM, forKey: .maxIPM) }
+        if peakTorque != 0 { try c.encode(peakTorque, forKey: .peakTorque) }
+        if peakTorqueRPM != 0 { try c.encode(peakTorqueRPM, forKey: .peakTorqueRPM) }
+        if !spindleTaper.isEmpty { try c.encode(spindleTaper, forKey: .spindleTaper) }
+        if travelX != 0 { try c.encode(travelX, forKey: .travelX) }
+        if travelY != 0 { try c.encode(travelY, forKey: .travelY) }
+        if travelZ != 0 { try c.encode(travelZ, forKey: .travelZ) }
+        if !notes.isEmpty { try c.encode(notes, forKey: .notes) }
     }
 }
 
