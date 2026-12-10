@@ -568,8 +568,6 @@ struct MaterialEditorView: View {
                     if !model.group.isEmpty {
                         Text(model.group).font(.footnote).foregroundStyle(Theme.secondary)
                     }
-                    LabeledContent("Tool material", value: model.toolMaterial.title)
-                        .accessibilityIdentifier("material-tool-material")
                     Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
                         Text("Inch").tag(UnitSystem.inch)
                         Text("Metric").tag(UnitSystem.metric)
