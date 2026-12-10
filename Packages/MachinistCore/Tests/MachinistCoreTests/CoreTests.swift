@@ -686,7 +686,7 @@ final class CoreTests: XCTestCase {
         let json = try JSONDecoder().decode(LibrarySnapshot.self, from: JSONEncoder().encode(library))
         XCTAssertEqual(json.tools.first?.toolMaterial, .hss)
         XCTAssertEqual(json.tools.first?.materials.first?.sourceID, "al-6061")
-        let csv = try LibrarySnapshot.decodeCSV(LibrarySnapshot.encodeCSV(library))
+        let csv = try BackupCodec.decodeCSV(BackupCodec.encodeCSV(library))
         XCTAssertEqual(csv.tools.first?.toolMaterial, .hss)
         XCTAssertEqual(csv.tools.first?.materials.first?.sourceID, "al-6061")
         // Older backups have neither: carbide and no source.
