@@ -18,15 +18,51 @@ final class FeedsStore: ObservableObject {
         didSet { UserDefaults.standard.set(bench.encoded(), forKey: Self.benchKey) }
     }
 
+    /// The My Tools tool last picked into the calculator. Cleared when the tool type is changed by hand.
+    @Published var pickedToolName: String? {
+        didSet { UserDefaults.standard.set(pickedToolName, forKey: Self.pickedToolKey) }
+    }
+
+    private static let pickedToolKey = "feedsPickedTool.v1"
+
+    /// What the calculator takes from a Library tool.
+    struct ToolPick {
+        var name: String
+        var kind: ToolKind
+        var diameterInches: Double
+        var flutes: Int
+        var pitchInches: Double
+        var toolMaterial: CutToolMaterial
+    }
+
+    /// Copies a Library tool into the current setup. An end mill starts on the Profile cut.
+    func use(tool: ToolPick) {
+        var setup = bench.current
+        switch tool.kind {
+        case .endMill: setup.toolType = .endMill
+        case .drill: setup.toolType = .drill
+        case .tap: setup.toolType = .tap
+        }
+        setup.toolMaterial = tool.toolMaterial
+        if tool.diameterInches > 0 { setup.diameter = tool.diameterInches }
+        if tool.flutes > 0 { setup.flutes = tool.flutes }
+        if tool.kind == .tap { setup.pitch = tool.pitchInches }
+        bench.current = setup
+        if tool.kind == .endMill { choose(operation: .profiling) }
+        pickedToolName = tool.name
+    }
+
     private init() {
         let defaults = UserDefaults.standard
         if ProcessInfo.processInfo.arguments.contains("-uiTestResetStore") {
             defaults.removeObject(forKey: Self.bookKey)
             defaults.removeObject(forKey: Self.benchKey)
             defaults.removeObject(forKey: "feedsUnit")
+            defaults.removeObject(forKey: Self.pickedToolKey)
         }
         book = CutMaterialBook.decode(defaults.data(forKey: Self.bookKey))
         bench = FeedsWorkbench.decode(defaults.data(forKey: Self.benchKey))
+        pickedToolName = defaults.string(forKey: Self.pickedToolKey)
     }
 
     var currentMaterial: CutMaterial {

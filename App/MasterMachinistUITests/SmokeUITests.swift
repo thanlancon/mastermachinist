@@ -439,6 +439,19 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(sfm.value as? String, "1000.0")
         XCTAssertEqual(rpm.value as? String, "7639")
         XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The material was not saved")
+
+        // Feeds: pick the same tool from My Tools. 6061 is the Feeds default material.
+        app.tabBars.buttons["Feeds"].tap()
+        let pickTool = app.buttons["feeds-pick-tool"]
+        XCTAssertTrue(pickTool.waitForExistence(timeout: 5), "No Pick from My Tools on the Feeds tab")
+        pickTool.tap()
+        let half = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Half carbide'")).firstMatch
+        XCTAssertTrue(half.waitForExistence(timeout: 5), "The tool is not in the My Tools picker")
+        half.tap()
+        let feedsRPM = app.staticTexts["feeds-rpm"]
+        XCTAssertTrue(feedsRPM.waitForExistence(timeout: 5))
+        XCTAssertEqual(feedsRPM.label, "7,639")
+        capture("17-feeds-picked-tool", app: app)
     }
 
     func testGermanDecimalField() throws {

@@ -1,8 +1,10 @@
 import SwiftUI
+import SwiftData
 import UIKit
 import MachinistCore
 
-/// The Feeds tab: a speeds and feeds calculator over an editable material library.
+/// The Feeds tab: a speeds and feeds calculator. Pick a tool from My Tools (or describe one) and a material
+/// from the Materials list.
 struct FeedsScreen: View {
     @ObservedObject private var store = FeedsStore.shared
     @AppStorage("feedsUnit") private var unitRaw = UnitSystem.inch.rawValue
@@ -22,9 +24,8 @@ struct FeedsScreen: View {
                     .padding(.bottom, 4)
                 Form {
                     unitSection
-                    machineSection
-                    materialSection
                     toolSection
+                    materialSection
                     if setup.toolType.isMilling {
                         cutSection
                     } else if setup.toolType == .turning {
@@ -45,6 +46,7 @@ struct FeedsScreen: View {
                             Text("Conservative runs 80% of the material's speed and chip load, Aggressive 120%.")
                         }
                     }
+                    machineSection
                     detailSection
                     tipsSection
                     Section {
@@ -148,7 +150,7 @@ struct FeedsScreen: View {
 
     private var materialSection: some View {
         let material = store.currentMaterial
-        return Section("Material") {
+        return Section {
             NavigationLink {
                 MaterialPickerView(unit: unit)
             } label: {
@@ -170,11 +172,27 @@ struct FeedsScreen: View {
                 CutMaterialEditor(materialID: material.id)
             }
             .accessibilityIdentifier("feeds-edit-material")
+        } header: {
+            Text("2. Material")
+        } footer: {
+            Text("Tap the material to pick another from the Materials list.")
         }
     }
 
     private var toolSection: some View {
-        Section("Tool") {
+        Section {
+            NavigationLink {
+                LibraryToolPickerView()
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(store.pickedToolName ?? "Pick from My Tools")
+                        .font(.headline)
+                    Text(store.pickedToolName == nil ? "Or set the tool below" : "From My Tools. Change anything below for this calculation.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondary)
+                }
+            }
+            .accessibilityIdentifier("feeds-pick-tool")
             Picker("Tool", selection: Binding(
                 get: { setup.toolType },
                 set: { newType in
@@ -182,6 +200,7 @@ struct FeedsScreen: View {
                     next.toolType = newType
                     if newType == .faceMill, next.flutes < 4 { next.flutes = 5 }
                     store.bench.current = next
+                    store.pickedToolName = nil
                 }
             )) {
                 ForEach(CutToolType.allCases) { Text($0.title).tag($0) }
@@ -209,6 +228,8 @@ struct FeedsScreen: View {
                     }
                 }
             }
+        } header: {
+            Text("1. Tool")
         }
     }
 
@@ -550,6 +571,74 @@ struct MaterialPickerView: View {
         } message: {
             Text("Every edited value goes back to its default. Your own materials stay, back as they were made.")
         }
+    }
+}
+
+// MARK: - Tool from My Tools
+
+/// Lists the Library's tools. Picking one copies its type, size, flutes, pitch, and tool material into the calculator.
+struct LibraryToolPickerView: View {
+    @ObservedObject private var store = FeedsStore.shared
+    @Environment(\.dismiss) private var dismiss
+    @Query(sort: \SDTool.name) private var tools: [SDTool]
+    @AppStorage("feedsUnit") private var unitRaw = UnitSystem.inch.rawValue
+    @State private var query = ""
+
+    private var unit: UnitSystem { UnitSystem(rawValue: unitRaw) ?? .inch }
+
+    private var shown: [SDTool] {
+        let needle = LibraryText.normalize(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        return tools.filter { tool in
+            needle.isEmpty || LibraryText.normalize("\(tool.name) \(tool.kind.title) \(tool.toolNumber)").contains(needle)
+        }
+    }
+
+    var body: some View {
+        List {
+            if tools.isEmpty {
+                ContentUnavailableView("No tools yet", systemImage: "wrench.and.screwdriver", description: Text("Add tools in Library > My Tool, then pick them here."))
+            }
+            ForEach([ToolKind.endMill, .drill, .tap], id: \.self) { kind in
+                let items = shown.filter { $0.kind == kind }
+                if !items.isEmpty {
+                    Section(kind.title) {
+                        ForEach(items) { tool in
+                            Button {
+                                store.use(tool: FeedsStore.ToolPick(
+                                    name: tool.name.isEmpty ? tool.kind.title : tool.name,
+                                    kind: tool.kind,
+                                    diameterInches: tool.cuttingDiameterInches,
+                                    flutes: tool.fluteCount,
+                                    pitchInches: tool.pitchInches,
+                                    toolMaterial: tool.toolMaterial
+                                ))
+                                dismiss()
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(tool.name.isEmpty ? tool.kind.title : tool.name)
+                                        .foregroundStyle(Theme.label)
+                                    Text(summary(tool))
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.secondary)
+                                }
+                            }
+                            .accessibilityIdentifier("pick-tool-\(tool.id.uuidString)")
+                        }
+                    }
+                }
+            }
+        }
+        .searchable(text: $query, prompt: "Search tools")
+        .navigationTitle("My Tools")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func summary(_ tool: SDTool) -> String {
+        let size = "\(ShopFormat.length(tool.cuttingDiameterInches, unit: unit, locale: .current)) \(unit.lengthUnit)"
+        var parts = [size, tool.toolMaterial.title]
+        if tool.kind == .endMill, tool.fluteCount > 0 { parts.insert(tool.fluteCount == 1 ? "1 flute" : "\(tool.fluteCount) flutes", at: 1) }
+        if tool.kind == .tap, !tool.threadSize.isEmpty { parts.insert(ThreadName.display(size: tool.threadSize, series: tool.threadSeries), at: 0) }
+        return parts.joined(separator: " · ")
     }
 }
 
