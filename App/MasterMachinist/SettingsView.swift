@@ -37,16 +37,6 @@ struct SettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.secondary)
                 }
-                Section {
-                    NavigationLink("Manufacturers") { ManufacturersView() }
-                        .accessibilityIdentifier("settings-manufacturers")
-                    NavigationLink("Machines") { MachinesListView() }
-                        .accessibilityIdentifier("settings-machines")
-                } header: {
-                    Text("Shop lists")
-                } footer: {
-                    Text("Manufacturers fill the tool's Manufacturer picker. Machines are the same list as Library > Machines.")
-                }
                 Section("Backup") {
                     Button("Export JSON") { exportJSON() }
                     Button("Export CSV") { exportCSV() }

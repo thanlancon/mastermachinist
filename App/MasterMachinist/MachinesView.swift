@@ -4,7 +4,7 @@ import MachinistCore
 
 // MARK: - Machines library
 
-/// The Machines list: in the Library sub menu, in Settings, and from the Feeds calculator. One list everywhere.
+/// The Machines list: in the Library sub menu and from the Feeds calculator. One list everywhere.
 struct MachinesListView: View {
     @ObservedObject private var store = FeedsStore.shared
     @AppStorage("feedsUnit") private var unitRaw = UnitSystem.inch.rawValue
@@ -252,7 +252,7 @@ enum MachineText {
 
 // MARK: - Manufacturers
 
-/// Settings > Manufacturers: the list the tool Manufacturer picker shows. Renaming updates every tool with that name.
+/// Manage manufacturers (from the tool's Manufacturer picker): the list the tool Manufacturer picker shows. Renaming updates every tool with that name.
 struct ManufacturersView: View {
     @Environment(\.modelContext) private var context
     @ObservedObject private var store = FeedsStore.shared
@@ -405,8 +405,12 @@ struct ManufacturerChooser: View {
                 ForEach(store.manufacturers, id: \.self) { name in
                     row(name, value: name)
                 }
+            }
+            Section {
+                NavigationLink("Manage manufacturers") { ManufacturersView() }
+                    .accessibilityIdentifier("manage-manufacturers")
             } footer: {
-                Text("Manage this list in Settings > Manufacturers.")
+                Text("Rename or delete names. A rename changes it on every tool.")
             }
         }
         .navigationTitle("Manufacturer")
