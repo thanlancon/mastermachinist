@@ -24,6 +24,49 @@ final class FeedsStore: ObservableObject {
     }
 
     private static let pickedToolKey = "feedsPickedTool.v1"
+    private static let manufacturersKey = "manufacturers.v1"
+    private static let machineFeedKey = "machineFeed.v1"
+
+    /// The Manufacturers list (Settings > Manufacturers), A to Z.
+    @Published var manufacturers: [String] {
+        didSet { UserDefaults.standard.set(manufacturers, forKey: Self.manufacturersKey) }
+    }
+
+    /// What Machine & Feed last had picked, and the values typed there.
+    @Published var machineFeed: MachineFeedState {
+        didSet {
+            if let data = try? JSONEncoder().encode(machineFeed) {
+                UserDefaults.standard.set(data, forKey: Self.machineFeedKey)
+            }
+        }
+    }
+
+    /// Adds a name to the Manufacturers list if it is not there yet.
+    func addManufacturer(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !ManufacturerList.contains(manufacturers, trimmed) else { return }
+        manufacturers = ManufacturerList.normalized(manufacturers + [trimmed])
+    }
+
+    /// Adds every maker already typed on a tool, so older tools fill the list.
+    func absorbManufacturers(_ names: [String]) {
+        let merged = ManufacturerList.normalized(manufacturers + names)
+        if merged != manufacturers { manufacturers = merged }
+    }
+
+    func machine(id: String?) -> MachineProfile? {
+        guard let id else { return nil }
+        return bench.machines.first { $0.id == id }
+    }
+
+    func deleteMachine(id: String) {
+        bench.machines.removeAll { $0.id == id }
+        if bench.selectedMachineID == id { bench.selectedMachineID = nil }
+        for index in bench.setups.indices where bench.setups[index].machineID == id {
+            bench.setups[index].machineID = nil
+        }
+        if machineFeed.machineID == id { machineFeed.machineID = nil }
+    }
 
     /// What the calculator takes from a Library tool.
     struct ToolPick {
@@ -59,10 +102,16 @@ final class FeedsStore: ObservableObject {
             defaults.removeObject(forKey: Self.benchKey)
             defaults.removeObject(forKey: "feedsUnit")
             defaults.removeObject(forKey: Self.pickedToolKey)
+            defaults.removeObject(forKey: Self.manufacturersKey)
+            defaults.removeObject(forKey: Self.machineFeedKey)
+            defaults.removeObject(forKey: "feedsSubmenu")
         }
         book = CutMaterialBook.decode(defaults.data(forKey: Self.bookKey))
         bench = FeedsWorkbench.decode(defaults.data(forKey: Self.benchKey))
         pickedToolName = defaults.string(forKey: Self.pickedToolKey)
+        manufacturers = ManufacturerList.normalized(defaults.stringArray(forKey: Self.manufacturersKey) ?? [])
+        machineFeed = defaults.data(forKey: Self.machineFeedKey)
+            .flatMap { try? JSONDecoder().decode(MachineFeedState.self, from: $0) } ?? MachineFeedState()
     }
 
     var currentMaterial: CutMaterial {
@@ -97,6 +146,16 @@ final class FeedsStore: ObservableObject {
         setup.depthOfCut = setup.diameter * operation.depthFraction
         bench.current = setup
     }
+}
+
+/// Machine & Feed's picks (remembered between launches) and the values typed there for the current pick.
+struct MachineFeedState: Codable, Equatable {
+    var machineID: String?
+    /// Empty shows every manufacturer.
+    var manufacturer: String = ""
+    var toolID: UUID?
+    var materialID: UUID?
+    var manual = MachineCutManual()
 }
 
 /// Unit helpers for the Feeds screens. Values are stored in inch units and shown in the picked unit.

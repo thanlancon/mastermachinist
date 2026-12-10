@@ -26,7 +26,9 @@ enum LibraryController {
             customMaterials: customMaterials.map {
                 CustomMaterialSnapshot(id: $0.id, group: $0.groupName, name: $0.name)
             },
-            tools: tools.map { $0.snapshot() }
+            tools: tools.map { $0.snapshot() },
+            machines: FeedsStore.shared.bench.machines,
+            manufacturers: FeedsStore.shared.manufacturers
         )
     }
 
@@ -53,6 +55,18 @@ enum LibraryController {
             insert(tool, in: context)
         }
         try context.save()
+        // Machines and manufacturers live with the Feeds data. An older backup has none and leaves them alone.
+        let feeds = FeedsStore.shared
+        if let machines = result.machines {
+            feeds.bench.machines = machines
+            if let selected = feeds.bench.selectedMachineID, !machines.contains(where: { $0.id == selected }) {
+                feeds.bench.selectedMachineID = nil
+            }
+        }
+        if let names = result.manufacturers {
+            feeds.manufacturers = ManufacturerList.normalized(names)
+        }
+        feeds.absorbManufacturers(result.tools.map(\.maker))
     }
 
     static func insert(_ snapshot: ToolSnapshot, in context: ModelContext) {

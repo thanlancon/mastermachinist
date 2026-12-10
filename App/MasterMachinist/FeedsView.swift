@@ -137,7 +137,7 @@ struct FeedsScreen: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
             }
-            NavigationLink("Machines") { MachinesView() }
+            NavigationLink("Machines") { MachinesListView() }
                 .accessibilityIdentifier("feeds-machines")
         }
     }
@@ -542,24 +542,29 @@ struct MaterialPickerView: View {
                 }
             }
             Section {
-                Button {
-                    let base = store.currentMaterial.values
-                    openedEditor = store.book.addCustom(from: base, name: "My \(base.name)")
-                } label: {
-                    Label("New material from \(store.currentMaterial.values.name)", systemImage: "plus")
-                }
-                .accessibilityIdentifier("feeds-new-material")
                 Button("Restore every material", role: .destructive) {
                     confirmRestoreAll = true
                 }
                 .disabled(!store.book.materials.contains { $0.isModified })
             } footer: {
                 Text(browsing
-                     ? "Tap a material to see or edit its values. These are the same materials the Feeds calculator uses, so a change here shows there too. A new material starts as a copy of the one picked in Feeds."
-                     : "Tap a material to use it, or the sliders to edit its values. A new material starts as a copy of the current one.")
+                     ? "Tap a material to see or edit its values. These are the same materials the Feeds calculator uses, so a change here shows there too. Tap + for a new material; it starts as a copy of the one picked in Feeds."
+                     : "Tap a material to use it, or the sliders to edit its values. Tap + for a new material; it starts as a copy of the current one.")
             }
         }
         .searchable(text: $query, prompt: "Search materials")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    let base = store.currentMaterial.values
+                    openedEditor = store.book.addCustom(from: base, name: "My \(base.name)")
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("New material")
+                .accessibilityIdentifier("feeds-new-material")
+            }
+        }
         .navigationTitle("Materials")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openedEditor) { id in
@@ -863,59 +868,6 @@ struct CutMaterialEditor: View {
                 .font(.caption)
         }
         .buttonStyle(.borderless)
-    }
-}
-
-// MARK: - Machines
-
-struct MachinesView: View {
-    @ObservedObject private var store = FeedsStore.shared
-
-    var body: some View {
-        List {
-            ForEach($store.bench.machines) { $machine in
-                Section {
-                    TextField("Name", text: $machine.name)
-                        .font(.headline)
-                    NumberField(title: "Max RPM", unit: "RPM", value: $machine.limits.maxRPM, digits: 0)
-                    NumberField(title: "Max power", unit: "hp", value: $machine.limits.maxHorsepower, digits: 1)
-                    Button(store.bench.selectedMachineID == machine.id ? "In use" : "Use this machine") {
-                        store.bench.selectedMachineID = machine.id
-                    }
-                    .disabled(store.bench.selectedMachineID == machine.id)
-                    Button("Delete machine", role: .destructive) {
-                        let id = machine.id
-                        DispatchQueue.main.async {
-                            store.bench.machines.removeAll { $0.id == id }
-                            if store.bench.selectedMachineID == id { store.bench.selectedMachineID = nil }
-                            for index in store.bench.setups.indices where store.bench.setups[index].machineID == id {
-                                store.bench.setups[index].machineID = nil
-                            }
-                        }
-                    }
-                }
-            }
-            Section {
-                Button {
-                    let machine = MachineProfile(name: "Machine \(store.bench.machines.count + 1)")
-                    store.bench.machines.append(machine)
-                    if store.bench.selectedMachineID == nil { store.bench.selectedMachineID = machine.id }
-                } label: {
-                    Label("Add machine", systemImage: "plus")
-                }
-                .accessibilityIdentifier("feeds-add-machine")
-            } footer: {
-                Text("RPM above the machine's maximum is held at the maximum, and the feed is scaled to keep the chip load. 0 means no limit. Power is checked against the cutter estimate.")
-            }
-        }
-        .navigationTitle("Machines")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Done") { FeedsScreen.endEditing() }
-            }
-        }
     }
 }
 

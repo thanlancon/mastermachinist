@@ -144,6 +144,7 @@ struct LibraryView: View {
             }
             .task {
                 _ = LibraryController.preference(in: context)
+                FeedsStore.shared.absorbManufacturers(tools.map(\.maker))
             }
         }
     }

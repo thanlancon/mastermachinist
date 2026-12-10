@@ -185,7 +185,7 @@ struct ToolEditorView: View {
                     TextField("Name", text: $model.name)
                         .accessibilityIdentifier("tool-name")
                     TextField("Tool number", text: $model.toolNumber)
-                    TextField("Maker", text: $model.maker)
+                    ManufacturerPickerRow(maker: $model.maker)
                     Picker("Type", selection: $model.kind) {
                         ForEach(ToolKind.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
@@ -328,6 +328,7 @@ struct ToolEditorView: View {
             LibraryController.insert(snapshot, in: context)
             context.saveOrReport()
         }
+        FeedsStore.shared.addManufacturer(snapshot.maker)
         onSaved(snapshot.id)
         dismiss()
     }

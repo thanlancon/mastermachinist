@@ -678,15 +678,93 @@ public enum FeedsSpeedsMath {
 
 // MARK: - Machines and saved setups
 
+/// A machine in the Machines library. Max RPM and horsepower live in `limits` (what the Feeds calculator checks).
+/// Every other field was added in 1.20 and reads as 0 or empty from older data. 0 means not set (no limit).
 public struct MachineProfile: Codable, Equatable, Sendable, Identifiable {
     public var id: String
     public var name: String
     public var limits: MachineLimits
+    public var type: MachineType
+    public var minRPM: Double
+    /// Max feed rate, inches per minute.
+    public var maxIPM: Double
+    /// Peak spindle torque, ft-lb.
+    public var peakTorque: Double
+    /// The RPM where the peak torque ends (base speed). Above it the spindle holds constant power.
+    public var peakTorqueRPM: Double
+    public var spindleTaper: String
+    /// Travels, inches.
+    public var travelX: Double
+    public var travelY: Double
+    public var travelZ: Double
+    public var notes: String
 
-    public init(id: String = UUID().uuidString, name: String, limits: MachineLimits = MachineLimits()) {
+    public init(
+        id: String = UUID().uuidString,
+        name: String,
+        limits: MachineLimits = MachineLimits(),
+        type: MachineType = .vmc,
+        minRPM: Double = 0,
+        maxIPM: Double = 0,
+        peakTorque: Double = 0,
+        peakTorqueRPM: Double = 0,
+        spindleTaper: String = "",
+        travelX: Double = 0,
+        travelY: Double = 0,
+        travelZ: Double = 0,
+        notes: String = ""
+    ) {
         self.id = id
         self.name = name
         self.limits = limits
+        self.type = type
+        self.minRPM = minRPM
+        self.maxIPM = maxIPM
+        self.peakTorque = peakTorque
+        self.peakTorqueRPM = peakTorqueRPM
+        self.spindleTaper = spindleTaper
+        self.travelX = travelX
+        self.travelY = travelY
+        self.travelZ = travelZ
+        self.notes = notes
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, limits, type, minRPM, maxIPM, peakTorque, peakTorqueRPM, spindleTaper, travelX, travelY, travelZ, notes
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        limits = try c.decodeIfPresent(MachineLimits.self, forKey: .limits) ?? MachineLimits()
+        type = MachineType(rawValue: (try? c.decodeIfPresent(String.self, forKey: .type)) ?? "") ?? .vmc
+        minRPM = try c.decodeIfPresent(Double.self, forKey: .minRPM) ?? 0
+        maxIPM = try c.decodeIfPresent(Double.self, forKey: .maxIPM) ?? 0
+        peakTorque = try c.decodeIfPresent(Double.self, forKey: .peakTorque) ?? 0
+        peakTorqueRPM = try c.decodeIfPresent(Double.self, forKey: .peakTorqueRPM) ?? 0
+        spindleTaper = try c.decodeIfPresent(String.self, forKey: .spindleTaper) ?? ""
+        travelX = try c.decodeIfPresent(Double.self, forKey: .travelX) ?? 0
+        travelY = try c.decodeIfPresent(Double.self, forKey: .travelY) ?? 0
+        travelZ = try c.decodeIfPresent(Double.self, forKey: .travelZ) ?? 0
+        notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(name, forKey: .name)
+        try c.encode(limits, forKey: .limits)
+        try c.encode(type.rawValue, forKey: .type)
+        try c.encode(minRPM, forKey: .minRPM)
+        try c.encode(maxIPM, forKey: .maxIPM)
+        try c.encode(peakTorque, forKey: .peakTorque)
+        try c.encode(peakTorqueRPM, forKey: .peakTorqueRPM)
+        try c.encode(spindleTaper, forKey: .spindleTaper)
+        try c.encode(travelX, forKey: .travelX)
+        try c.encode(travelY, forKey: .travelY)
+        try c.encode(travelZ, forKey: .travelZ)
+        try c.encode(notes, forKey: .notes)
     }
 }
 
