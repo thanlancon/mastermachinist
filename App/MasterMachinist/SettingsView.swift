@@ -37,6 +37,12 @@ struct SettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.secondary)
                 }
+                Section {
+                    NavigationLink("Manufacturers") { ManufacturersView() }
+                        .accessibilityIdentifier("settings-manufacturers")
+                } footer: {
+                    Text("The names the tool's Manufacturer picker shows.")
+                }
                 Section("Backup") {
                     Button("Export JSON") { exportJSON() }
                     Button("Export CSV") { exportCSV() }
