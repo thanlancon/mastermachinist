@@ -202,15 +202,12 @@ struct MachineFeedScreen: View {
                 }
             }
             .accessibilityIdentifier("mf-machine")
-            if let machine {
-                Text(MachineText.summary(machine, unit: unit))
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondary)
-            }
-            NavigationLink(store.bench.machines.isEmpty ? "Add a machine" : "Machines") { MachinesListView() }
-                .accessibilityIdentifier("mf-machines")
         } header: {
             Text("1. Machine")
+        } footer: {
+            if store.bench.machines.isEmpty {
+                Text("Add machines in Library > Machines.")
+            }
         }
     }
 
