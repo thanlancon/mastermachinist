@@ -151,17 +151,18 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
     }
 
     public func encode(to encoder: Encoder) throws {
+        // Only what was entered: blank text and zero values are left out (they read back as blank and zero).
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(id, forKey: .id)
         try values.encode(name, forKey: .name)
-        try values.encode(group, forKey: .group)
-        try values.encode(surfaceFeetPerMinute, forKey: .surfaceFeetPerMinute)
-        try values.encode(chipInches, forKey: .chipInches)
-        try values.encode(notes, forKey: .notes)
-        try values.encode(sortIndex, forKey: .sortIndex)
-        try values.encode(depthOfCutInches, forKey: .depthOfCutInches)
-        try values.encode(widthOfCutInches, forKey: .widthOfCutInches)
-        try values.encode(peckInches, forKey: .peckInches)
+        if !group.isEmpty { try values.encode(group, forKey: .group) }
+        if surfaceFeetPerMinute != 0 { try values.encode(surfaceFeetPerMinute, forKey: .surfaceFeetPerMinute) }
+        if chipInches != 0 { try values.encode(chipInches, forKey: .chipInches) }
+        if !notes.isEmpty { try values.encode(notes, forKey: .notes) }
+        if sortIndex != 0 { try values.encode(sortIndex, forKey: .sortIndex) }
+        if depthOfCutInches != 0 { try values.encode(depthOfCutInches, forKey: .depthOfCutInches) }
+        if widthOfCutInches != 0 { try values.encode(widthOfCutInches, forKey: .widthOfCutInches) }
+        if peckInches != 0 { try values.encode(peckInches, forKey: .peckInches) }
         try values.encodeIfPresent(threadPercent, forKey: .threadPercent)
         if !sourceID.isEmpty { try values.encode(sourceID, forKey: .sourceID) }
     }
@@ -334,6 +335,37 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         let legacyWidth = try legacy.decodeIfPresent(Double.self, forKey: .widthOfCutInches) ?? 0
         let legacyPeck = try legacy.decodeIfPresent(Double.self, forKey: .peckInches) ?? 0
         carryLegacy(depth: legacyDepth, width: legacyWidth, peck: legacyPeck)
+    }
+
+    /// Writes only what was entered. A value left blank, at zero, or at its starting value
+    /// (carbide, 118° point, straight tap, 75% thread) is left out and reads back the same.
+    /// Point angle is always written for a drill, and thread percent for a tap.
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(kind, forKey: .kind)
+        try values.encode(name, forKey: .name)
+        if !toolNumber.isEmpty { try values.encode(toolNumber, forKey: .toolNumber) }
+        if !maker.isEmpty { try values.encode(maker, forKey: .maker) }
+        if !notes.isEmpty { try values.encode(notes, forKey: .notes) }
+        if isFavorite { try values.encode(true, forKey: .isFavorite) }
+        try values.encodeIfPresent(unitOverride, forKey: .unitOverride)
+        if diameterInches != 0 { try values.encode(diameterInches, forKey: .diameterInches) }
+        if fluteCount != 0 { try values.encode(fluteCount, forKey: .fluteCount) }
+        if !coating.isEmpty { try values.encode(coating, forKey: .coating) }
+        if toolMaterial != .carbide { try values.encode(toolMaterial, forKey: .toolMaterial) }
+        if kind == .drill || pointAngleDegrees != 118 { try values.encode(pointAngleDegrees, forKey: .pointAngleDegrees) }
+        if tapType != .straight { try values.encode(tapType, forKey: .tapType) }
+        if !threadSize.isEmpty || threadSeries != nil {
+            try values.encode(threadSize, forKey: .threadSize)
+            try values.encodeIfPresent(threadSeries, forKey: .threadSeries)
+        }
+        if majorDiameterInches != 0 { try values.encode(majorDiameterInches, forKey: .majorDiameterInches) }
+        if pitchInches != 0 { try values.encode(pitchInches, forKey: .pitchInches) }
+        if kind == .tap || threadPercent != TapChart.cutTargetPercent { try values.encode(threadPercent, forKey: .threadPercent) }
+        if !createdAt.isEmpty { try values.encode(createdAt, forKey: .createdAt) }
+        if !updatedAt.isEmpty { try values.encode(updatedAt, forKey: .updatedAt) }
+        if !materials.isEmpty { try values.encode(materials, forKey: .materials) }
     }
 
     /// Moves values from a pre-1.7 backup onto the materials: the tool's DOC, WOC, and peck go to
@@ -736,13 +768,13 @@ public enum BackupCodec {
                     row["material_id"] = material.id.uuidString
                     row["material"] = material.name
                     row["material_group"] = material.group
-                    row["sfm"] = number(material.surfaceFeetPerMinute)
-                    row["chip_in"] = number(material.chipInches)
+                    row["sfm"] = entered(material.surfaceFeetPerMinute)
+                    row["chip_in"] = entered(material.chipInches)
                     row["material_notes"] = material.notes
-                    row["sort_index"] = String(material.sortIndex)
-                    row["material_doc_in"] = number(material.depthOfCutInches)
-                    row["material_woc_in"] = number(material.widthOfCutInches)
-                    row["material_peck_in"] = number(material.peckInches)
+                    row["sort_index"] = material.sortIndex != 0 ? String(material.sortIndex) : ""
+                    row["material_doc_in"] = entered(material.depthOfCutInches)
+                    row["material_woc_in"] = entered(material.widthOfCutInches)
+                    row["material_peck_in"] = entered(material.peckInches)
                     row["material_thread_percent"] = material.threadPercent.map(number) ?? ""
                     row["material_source"] = material.sourceID
                 }
@@ -813,7 +845,7 @@ public enum BackupCodec {
                 tool.coating = row["coating", default: ""]
                 tool.toolMaterial = CutToolMaterial(rawValue: row["tool_material", default: ""]) ?? .carbide
                 legacyCuts[id] = (double(row["doc_in", default: ""]), double(row["woc_in", default: ""]), double(row["peck_in", default: ""]))
-                tool.pointAngleDegrees = double(row["point_angle_deg", default: ""])
+                tool.pointAngleDegrees = optionalDouble(row["point_angle_deg", default: ""]) ?? 118
                 tool.tapType = TapType(rawValue: row["tap_type", default: ""]) ?? .straight
                 if table.headers.contains("thread_size") {
                     tool.threadSize = row["thread_size", default: ""]
@@ -887,19 +919,20 @@ public enum BackupCodec {
         row["name"] = tool.name
         row["tool_number"] = tool.toolNumber
         row["maker"] = tool.maker
-        row["favorite"] = tool.isFavorite ? "true" : "false"
+        // Only what was entered: zeros and starting values are left blank, and read back the same.
+        row["favorite"] = tool.isFavorite ? "true" : ""
         row["unit_override"] = tool.unitOverride?.rawValue ?? ""
-        row["diameter_in"] = number(tool.diameterInches)
-        row["flutes"] = String(tool.fluteCount)
+        row["diameter_in"] = entered(tool.diameterInches)
+        row["flutes"] = tool.fluteCount != 0 ? String(tool.fluteCount) : ""
         row["coating"] = tool.coating
         row["tool_material"] = tool.toolMaterial.rawValue
-        row["point_angle_deg"] = number(tool.pointAngleDegrees)
+        row["point_angle_deg"] = tool.kind == .drill || tool.pointAngleDegrees != 118 ? number(tool.pointAngleDegrees) : ""
         row["tap_type"] = tool.kind == .tap ? tool.tapType.rawValue : ""
         row["thread_size"] = tool.threadSize
         row["thread_type"] = tool.threadSeries?.rawValue ?? ""
-        row["major_in"] = number(tool.majorDiameterInches)
-        row["pitch_in"] = number(tool.pitchInches)
-        row["thread_percent"] = number(tool.threadPercent)
+        row["major_in"] = entered(tool.majorDiameterInches)
+        row["pitch_in"] = entered(tool.pitchInches)
+        row["thread_percent"] = tool.kind == .tap || tool.threadPercent != TapChart.cutTargetPercent ? number(tool.threadPercent) : ""
         row["tool_notes"] = tool.notes
         row["created_at"] = tool.createdAt
         row["updated_at"] = tool.updatedAt
@@ -934,6 +967,11 @@ public enum BackupCodec {
             return trimmed.isEmpty ? "0" : trimmed
         }
         return String(format: "%.17g", locale: posix, value)
+    }
+
+    /// Blank for zero, so a CSV shows only what was entered.
+    static func entered(_ value: Double) -> String {
+        value == 0 ? "" : number(value)
     }
 
     static func double(_ text: String) -> Double {
