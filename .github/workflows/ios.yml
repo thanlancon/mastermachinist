@@ -1,0 +1,158 @@
+name: iOS
+
+# Runs on push to mastermachinist-v1, including before this file is on the default branch.
+on:
+  push:
+    branches:
+      - mastermachinist-v1
+  pull_request:
+    branches:
+      - mastermachinist-v1
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Simulator build and tests
+    runs-on: macos-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Reject the encryption plist key
+        run: |
+          set -euo pipefail
+          if grep -R -n "ITSAppUsesNonExemptEncryption" App Config project.yml; then
+            echo "ITSAppUsesNonExemptEncryption must stay unset. The owner answers Apple's encryption question."
+            exit 1
+          fi
+
+      - name: Generate the Xcode project
+        run: |
+          set -euo pipefail
+          brew install xcodegen
+          xcodegen generate --spec project.yml
+
+      - name: Test the core package
+        run: swift test --package-path Packages/MachinistCore
+
+      - name: Choose an iPhone simulator
+        id: sim
+        run: |
+          set -euo pipefail
+          xcrun simctl list devices available
+          python3 - << 'PY'
+          import os, re, subprocess, sys
+          out = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available"], text=True)
+          phones = []
+          for line in out.splitlines():
+              match = re.search(r"^\s+(iPhone .+?)\s+\(([0-9A-F-]{36})\)", line)
+              if not match:
+                  continue
+              name = match.group(1).strip()
+              if "SE" in name:
+                  continue
+              phones.append((name, match.group(2)))
+          if not phones:
+              sys.exit("No iPhone simulator is available")
+          name, udid = phones[-1]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"name={name}\n")
+              handle.write(f"udid={udid}\n")
+          print(f"Using simulator: {name} ({udid})")
+          PY
+
+      - name: Build and test on the simulator
+        run: |
+          set -euo pipefail
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcodebuild \
+            -project MasterMachinist.xcodeproj \
+            -scheme MasterMachinist \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -configuration Debug \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            clean test
+
+      - name: Re-run unit tests in de_DE
+        run: |
+          set -euo pipefail
+          xcodebuild test \
+            -project MasterMachinist.xcodeproj \
+            -scheme MasterMachinist \
+            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -only-testing:MasterMachinistTests \
+            -testLanguage de \
+            -testRegion DE \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO
+
+      - name: Collect UI test screenshots
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ui-screenshots"
+          xcrun xcresulttool export attachments \
+            --path "$RUNNER_TEMP/TestResults.xcresult" \
+            --output-path "$RUNNER_TEMP/ui-screenshots" || true
+          find "$RUNNER_TEMP/TestResults.xcresult" "$RUNNER_TEMP/DerivedData" \
+            -type f \( -iname '*.png' -o -iname '*.jpeg' \) -print0 2>/dev/null |
+            while IFS= read -r -d '' file; do
+              cp "$file" "$RUNNER_TEMP/ui-screenshots/$(basename "$file")" || true
+            done
+          find "$RUNNER_TEMP/ui-screenshots" -type f -print
+          test -n "$(find "$RUNNER_TEMP/ui-screenshots" -type f | head -1)"
+
+      - name: Zip the simulator app
+        run: |
+          set -euo pipefail
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -type d -name "MasterMachinist.app" | head -1)
+          test -n "$APP"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/MasterMachinist-iOS-Simulator.zip"
+          ls -lh "$RUNNER_TEMP/MasterMachinist-iOS-Simulator.zip"
+
+      - name: Boot the app and screenshot home and the tap drill chart
+        run: |
+          set -euo pipefail
+          UDID="${{ steps.sim.outputs.udid }}"
+          APP=$(find "$RUNNER_TEMP/DerivedData/Build/Products" -type d -name "MasterMachinist.app" | head -1)
+          test -n "$APP"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.happyhaa.mastermachinist
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/MasterMachinist-home.png"
+          xcrun simctl terminate "$UDID" com.happyhaa.mastermachinist || true
+          xcrun simctl launch "$UDID" com.happyhaa.mastermachinist -TapDrillChart
+          sleep 8
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/MasterMachinist-chart.png"
+          ls -lh "$RUNNER_TEMP/MasterMachinist-home.png" "$RUNNER_TEMP/MasterMachinist-chart.png"
+
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: MasterMachinist-iOS-Simulator
+          path: |
+            ${{ runner.temp }}/MasterMachinist-iOS-Simulator.zip
+            ${{ runner.temp }}/MasterMachinist-home.png
+            ${{ runner.temp }}/MasterMachinist-chart.png
+          if-no-files-found: error
+
+      - name: Upload UI test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MasterMachinist-UITest-Screenshots
+          path: ${{ runner.temp }}/ui-screenshots
+          if-no-files-found: error

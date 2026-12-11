@@ -1,0 +1,42 @@
+# Checks the App Store listing and, when asked, submits a TestFlight build for App Review.
+# It never fills in listing content; it lists what is still missing.
+name: App Store review
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "App version, like 1.14"
+        type: string
+        required: true
+      build:
+        description: "Build number already uploaded to TestFlight"
+        type: string
+        required: true
+      submit:
+        description: "Submit for review (untick to only check)"
+        type: boolean
+        default: false
+  push:
+    branches: [claude/project-thread-jvnwh5]
+    paths: [".github/workflows/appstore.yml", "scripts/appstore.py"]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet "pyjwt[crypto]"
+      - name: Check (and submit)
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          VERSION: ${{ inputs.version || '1.14' }}
+          BUILD: ${{ inputs.build || '15' }}
+          SUBMIT: ${{ inputs.submit && '--submit' || '' }}
+        run: python3 scripts/appstore.py --bundle com.happyhaa.mastermachinist --version "$VERSION" --build "$BUILD" $SUBMIT
