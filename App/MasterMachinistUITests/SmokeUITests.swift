@@ -365,6 +365,45 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(rpm.label, "7,639")
     }
 
+    func testCodesSearchOpenAndStar() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        let codes = app.buttons["section-codes"]
+        XCTAssertTrue(codes.waitForExistence(timeout: 5), "No Codes sub menu")
+        codes.tap()
+
+        let all = app.segmentedControls["codes-filter"].buttons["All"]
+        XCTAssertTrue(all.waitForExistence(timeout: 5), "No Codes filter")
+        all.tap()
+        XCTAssertTrue(app.buttons["code-row-G0"].waitForExistence(timeout: 5), "G codes did not load from the CSV")
+        capture("20-codes-list", app: app)
+
+        let search = app.textFields["codes-search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("m06")
+        let m6 = app.buttons["code-row-M6"]
+        XCTAssertTrue(m6.waitForExistence(timeout: 5), "Search for m06 did not find M6")
+        hideKeyboard(app)
+        XCTAssertTrue(tap(m6, until: app.staticTexts["code-detail-code"]), "M6 did not open")
+        capture("21-code-detail", app: app)
+
+        let star = app.buttons["code-favorite"]
+        XCTAssertTrue(star.waitForExistence(timeout: 5))
+        if star.label == "Add favorite" { star.tap() }
+        XCTAssertEqual(star.label, "Remove favorite")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        let clear = app.buttons["Clear search"]
+        if clear.waitForExistence(timeout: 3) { clear.tap() }
+        let favorites = app.buttons["codes-favorites"]
+        XCTAssertTrue(favorites.waitForExistence(timeout: 5))
+        favorites.tap()
+        XCTAssertTrue(app.buttons["code-row-M6"].waitForExistence(timeout: 5), "Starred M6 not in Favorites")
+        XCTAssertFalse(app.buttons["code-row-G0"].exists)
+    }
+
     func testLibraryMaterialsEditShowsInFeeds() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
