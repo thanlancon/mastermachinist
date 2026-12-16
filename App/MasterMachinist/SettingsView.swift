@@ -43,6 +43,12 @@ struct SettingsView: View {
                 } footer: {
                     Text("The names the tool's Manufacturer picker shows.")
                 }
+                Section {
+                    NavigationLink("Code CSV files") { CodeFilesView() }
+                        .accessibilityIdentifier("settings-code-files")
+                } footer: {
+                    Text("Import your own G code, M code, Macro, and Variables files for the Codes reference.")
+                }
                 Section("Backup") {
                     Button("Export JSON") { exportJSON() }
                     Button("Export CSV") { exportCSV() }

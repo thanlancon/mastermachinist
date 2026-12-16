@@ -91,9 +91,9 @@ enum StoreRecovery {
     static var didRecover = false
 }
 
-/// The Library tab's sub menus: My Tool (your own tools), the Tap chart, the Drill chart, Materials, and Machines.
+/// The Library tab's sub menus: My Tool (your own tools), the Tap chart, the Drill chart, Materials, Machines, and Codes.
 enum MainSection: String, CaseIterable, Identifiable {
-    case library, tapChart, drillChart, materials, machines
+    case library, tapChart, drillChart, materials, machines, codes
 
     var id: String { rawValue }
 
@@ -105,6 +105,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .drillChart: return "Drill"
         case .materials: return "Materials"
         case .machines: return "Machines"
+        case .codes: return "Codes"
         }
     }
 
@@ -115,6 +116,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .drillChart: return "ruler"
         case .materials: return nil
         case .machines: return nil
+        case .codes: return nil
         }
     }
 
@@ -126,6 +128,7 @@ enum MainSection: String, CaseIterable, Identifiable {
         case .drillChart: return "Drill Chart"
         case .materials: return "Materials"
         case .machines: return "Machines"
+        case .codes: return "G and M Codes"
         }
     }
 }
@@ -185,6 +188,8 @@ struct RootView: View {
                     NavigationStack { LibraryMaterialsScreen() }
                 case .machines:
                     NavigationStack { LibraryMachinesScreen() }
+                case .codes:
+                    NavigationStack { CodesScreen() }
                 }
             }
             .frame(maxHeight: .infinity)
