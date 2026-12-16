@@ -404,6 +404,18 @@ final class SmokeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["code-row-G0"].exists)
     }
 
+    func testSettingsCodeFilesScreen() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        app.tabBars.buttons["Settings"].tap()
+        let link = app.buttons["settings-code-files"]
+        XCTAssertTrue(scrollTo(link, in: app), "No Code CSV files in Settings")
+        XCTAssertTrue(tap(link, until: app.buttons["code-file-import-gCode"]), "Code CSV files did not open")
+        XCTAssertTrue(app.buttons["code-file-share-gCode"].exists)
+        capture("22-code-files", app: app)
+    }
+
     func testLibraryMaterialsEditShowsInFeeds() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
