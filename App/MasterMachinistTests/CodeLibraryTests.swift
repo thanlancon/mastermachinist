@@ -29,7 +29,9 @@ final class CodeLibraryTests: XCTestCase {
         XCTAssertEqual(library.entries(of: .gCode).count, 2)
         XCTAssertEqual(library.entries(of: .mCode).count, mCount, "Other files stay")
         XCTAssertNotNil(library.importedDate(.gCode))
-        XCTAssertEqual(library.entries(of: .gCode).first?.details.first, CodeField(label: "Shop Note", value: "Watch the clamps"))
+        let note = library.entries(of: .gCode).first?.details.first
+        XCTAssertEqual(note?.label, "Shop Note")
+        XCTAssertEqual(note?.value, "Watch the clamps")
 
         library.restoreBuiltIn(.gCode)
         XCTAssertEqual(library.entries(of: .gCode).count, builtIn)
