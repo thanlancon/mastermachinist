@@ -21,6 +21,8 @@ private struct ClearButton: ToolbarContent {
 // MARK: Right triangle
 
 struct TriangleCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let keys = ["a", "b", "c", "theta", "other", "h"]
     // Where each box sits; every box is outside the triangle and has a leader line to its side or angle.
     // Every box the same size and lined up: a column on the right with straight across leaders, a row along the bottom
@@ -79,7 +81,7 @@ struct TriangleCard: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if let t {
-                        Text("The dashed height splits the long side into \(MathFormat.length(t.segmentA)) at the bottom-left corner and \(MathFormat.length(t.segmentB)) at the top. Area \(MathFormat.length(t.area)).")
+                        Text("The dashed height splits the long side into \(MathFormat.length(t.segmentA)) at the bottom-left corner and \(MathFormat.length(t.segmentB)) at the top. Area \(MathFormat.area(t.area)).")
                             .accessibilityIdentifier("triangle-pieces")
                     }
                     Text("Type any two values, at least one a length. The last two you typed are used and the rest are worked out. The dashed line is the height from the square corner, square to the long side.")
@@ -93,6 +95,8 @@ struct TriangleCard: View {
 // MARK: Bolt circle
 
 struct BoltCircleCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let start = DiagramEntry([("count", 6), ("start", 0), ("cx", 0), ("cy", 0)])
     private static let spots: [String: (Double, Double)] = [
         "diameter": (0.138, 0.08), "start": (0.862, 0.19),
@@ -151,7 +155,7 @@ struct BoltCircleCard: View {
             } footer: {
                 Text("0° points right (+X) and angles go counterclockwise. Hole 1 (blue) is at the start angle.")
             }
-            Section("Holes") {
+            Section {
                 if list.isEmpty {
                     Text("Type the bolt circle diameter and number of holes.").foregroundStyle(Theme.secondary)
                 } else {
@@ -166,6 +170,8 @@ struct BoltCircleCard: View {
                         .accessibilityIdentifier("hole-\(hole.number)")
                     }
                 }
+            } header: {
+                SectionTitle("Holes")
             }
         }
         .toolbar { ClearButton { entry = Self.start } }
@@ -175,6 +181,8 @@ struct BoltCircleCard: View {
 // MARK: Countersink
 
 struct CountersinkCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let linked = ["diameter", "depth"]
     private static let start = DiagramEntry([("angle", 90), ("tip", 0)])
     private static let spots: [String: (Double, Double)] = [
@@ -257,6 +265,8 @@ struct CountersinkCard: View {
 // MARK: Edge chamfer
 
 struct EdgeChamferCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let linked = ["depth", "offset"]
     private static let start = DiagramEntry([("angle", 90), ("tip", 0)])
     private static let spots: [String: (Double, Double)] = [
@@ -347,6 +357,8 @@ struct EdgeChamferCard: View {
 // MARK: Sine bar
 
 struct SineBarCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let linked = ["angle", "stack"]
     private static let start = DiagramEntry([("length", 5)])
     private static let spots: [String: (Double, Double)] = ["length": (0.22, 0.22), "angle": (0.40, 0.91), "stack": (0.86, 0.91)]
@@ -421,6 +433,8 @@ struct SineBarCard: View {
 // MARK: Taper
 
 struct TaperCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let slope = ["angle", "perFoot"]
     private static let givens = ["large", "small", "length", "angle", "perFoot"]
     private static let spots: [String: (Double, Double)] = [
@@ -482,12 +496,12 @@ struct TaperCard: View {
                     box("small", t?.small, caption: "small dia")
                     box("length", t?.length, caption: "length")
                     box("angle", t?.includedAngle, kind: .angle, caption: "included angle", linked: true)
-                    box("perFoot", t?.perFoot, caption: "taper per foot", linked: true)
+                    box("perFoot", t?.perFoot, kind: .number, caption: "taper per foot", linked: true)
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if let t {
-                        Text("Angle per side \(MathFormat.angle(t.includedAngle / 2)). Taper per unit \(MathFormat.length(t.perUnit)).")
+                        Text("Angle per side \(MathFormat.angle(t.includedAngle / 2)). Taper per unit \(MathFormat.number(t.perUnit)).")
                     }
                     Text("Type any three of large diameter, small diameter, length and the taper (included angle or taper per foot). The last three you typed are used and the rest are worked out. Taper per foot is the change in diameter over 12 units, so it is per foot when you type inches.")
                 }
@@ -500,6 +514,8 @@ struct TaperCard: View {
 // MARK: Thread wires
 
 struct ThreadWireCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let pitchKeys = ["pitch", "tpi"]
     private static let sizeKeys = ["major", "pitchDia", "overWires"]
     private static let spots: [String: (Double, Double)] = [
@@ -610,6 +626,8 @@ struct ThreadWireCard: View {
 // MARK: Circle and arc
 
 struct ArcCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let arcKeys = ["radius", "angle", "chord", "height", "length"]
     private static let arcSpots: [String: (Double, Double)] = [
         "length": (0.17, 0.12), "height": (0.83, 0.12), "chord": (0.138, 0.86), "radius": (0.862, 0.86), "angle": (0.5, 0.75),

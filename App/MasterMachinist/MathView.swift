@@ -28,22 +28,37 @@ enum MathCard: String, CaseIterable, Identifiable, Hashable {
         case .converter: return "in ↔ mm, fractions, degrees"
         case .countersink: return "Diameter ↔ Z depth"
         case .edgeChamfer: return "Z depth → offset from edge"
-        case .sineBar: return "Angle ↔ gauge block stack"
+        case .sineBar: return "Angle ↔ gauge blocks"
         case .taper: return "Angle and taper per foot"
         case .threadWire: return "Measurement over 3 wires"
-        case .arc: return "Chord, sagitta, 3 points"
+        case .arc: return "Arc length, chord, 3-point circle"
+        }
+    }
+
+    /// The icon color on the Math list.
+    var color: Color {
+        switch self {
+        case .triangle: return Theme.blue
+        case .boltCircle: return .orange
+        case .converter: return .green
+        case .countersink: return .purple
+        case .edgeChamfer: return .red
+        case .sineBar: return .indigo
+        case .taper: return .orange
+        case .threadWire: return Theme.blue
+        case .arc: return .green
         }
     }
 
     var icon: String {
         switch self {
-        case .triangle: return "triangle"
-        case .boltCircle: return "circle.dotted"
+        case .triangle: return "triangle.fill"
+        case .boltCircle: return "circle.circle"
         case .converter: return "arrow.left.arrow.right"
-        case .countersink: return "arrowtriangle.down"
+        case .countersink: return "arrowtriangle.down.fill"
         case .edgeChamfer: return "square.bottomhalf.filled"
         case .sineBar: return "angle"
-        case .taper: return "cone"
+        case .taper: return "righttriangle.fill"
         case .threadWire: return "line.3.horizontal"
         case .arc: return "circle.lefthalf.filled"
         }
@@ -51,61 +66,35 @@ enum MathCard: String, CaseIterable, Identifiable, Hashable {
 }
 
 struct MathScreen: View {
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
-
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVGrid(columns: columns, spacing: 12) {
+            List {
+                Section {
                     ForEach(MathCard.allCases) { card in
                         NavigationLink(value: card) {
-                            MathCardView(card: card)
+                            HStack(spacing: 12) {
+                                MenuIcon(symbol: card.icon, color: card.color)
+                                TitleSubtitle(title: card.title, subtitle: card.subtitle)
+                            }
                         }
-                        .buttonStyle(.plain)
                         .accessibilityIdentifier("math-\(card.rawValue)")
                     }
+                } footer: {
+                    Text("Lengths follow the in | mm switch at the top of each card. Angles are in degrees. \(ShopCopy.disclaimer)")
                 }
-                .padding(16)
-                Text("Lengths use whatever unit you type: keep every length on a card in the same unit. Angles are in degrees. \(ShopCopy.disclaimer)")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondary)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
             }
-            .background(Theme.background)
+            .listStyle(.insetGrouped)
             .navigationTitle("Math")
             .navigationDestination(for: MathCard.self) { card in
-                MathDetail(card: card)
+                MathDetail(card: card).backLink("Math")
             }
         }
-    }
-}
-
-struct MathCardView: View {
-    var card: MathCard
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: card.icon)
-                .font(.title2)
-                .foregroundStyle(Theme.blue)
-            Text(card.title)
-                .font(.headline)
-                .foregroundStyle(Theme.label)
-            Text(card.subtitle)
-                .font(.caption)
-                .foregroundStyle(Theme.secondary)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-        }
-        .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
-        .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
 struct MathDetail: View {
     var card: MathCard
+    @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
 
     var body: some View {
         Group {
@@ -121,8 +110,8 @@ struct MathDetail: View {
             case .arc: ArcCard()
             }
         }
+        .environment(\.lengthUnit, UnitSystem(rawValue: unitRaw) ?? .inch)
         .navigationTitle(card.title)
-        .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -139,7 +128,21 @@ struct MathDetail: View {
 // MARK: Shared pieces
 
 enum MathFormat {
+    /// A length kept in inches, shown in the app's in | mm unit.
     static func length(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        return ShopFormat.fixed(value * AppUnit.current.lengthFactor, fractionDigits: 4, locale: .current)
+    }
+
+    /// An area kept in square inches, shown in the app's unit squared.
+    static func area(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        let f = AppUnit.current.lengthFactor
+        return ShopFormat.fixed(value * f * f, fractionDigits: 4, locale: .current)
+    }
+
+    /// A plain number with 4 decimal places, never scaled.
+    static func number(_ value: Double?) -> String {
         guard let value, value.isFinite else { return "—" }
         return ShopFormat.fixed(value, fractionDigits: 4, locale: .current)
     }
@@ -322,7 +325,7 @@ struct ConverterCard: View {
                     inches = UnitConversion.inches(millimeters: millimeters)
                 }
             } header: {
-                Text("Inch ↔ mm")
+                SectionTitle("Inch ↔ mm")
             } footer: {
                 Text("Type in either field. 1 in = 25.4 mm.")
             }
@@ -331,9 +334,9 @@ struct ConverterCard: View {
                 let fraction = ShopGeometry.fraction(decimal)
                 LabeledContent("Nearest 64th", value: decimal > 0 ? fraction.text : "—")
                     .accessibilityIdentifier("result-fraction")
-                LabeledContent("Difference", value: decimal > 0 ? MathFormat.length(fraction.error) : "—")
+                LabeledContent("Difference", value: decimal > 0 ? MathFormat.number(fraction.error) : "—")
             } header: {
-                Text("Decimal → fraction")
+                SectionTitle("Decimal → fraction")
             }
             Section {
                 NumberField(title: "Decimal degrees", unit: "°", value: $degrees, digits: 4, fixed: true) {
@@ -346,7 +349,7 @@ struct ConverterCard: View {
                 NumberField(title: "Minutes", unit: "′", value: $m, digits: 0) { degrees = ShopGeometry.decimalDegrees(degrees: d, minutes: m, seconds: s) }
                 NumberField(title: "Seconds", unit: "″", value: $s, digits: 2) { degrees = ShopGeometry.decimalDegrees(degrees: d, minutes: m, seconds: s) }
             } header: {
-                Text("Degrees ↔ degrees, minutes, seconds")
+                SectionTitle("Degrees ↔ degrees, minutes, seconds")
             }
         }
     }

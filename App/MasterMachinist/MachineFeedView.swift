@@ -69,6 +69,7 @@ struct MachineFeedScreen: View {
     var body: some View {
         Group {
             Form {
+                UnitSwitchRow(unit: Binding(get: { unit }, set: { unitRaw = $0.rawValue }))
                 machineSection
                 toolSection
                 materialSection
@@ -85,15 +86,19 @@ struct MachineFeedScreen: View {
             .background(Theme.background)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Speed & Feed")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Picker("Units", selection: $unitRaw) {
-                        Text("in").tag(UnitSystem.inch.rawValue)
-                        Text("mm").tag(UnitSystem.metric.rawValue)
+                    // Extras out of sight: the manufacturer filter for the tool list.
+                    MoreMenu(identifier: "mf-more") {
+                        Picker("Tools from", selection: Binding(
+                            get: { state.manufacturer },
+                            set: { store.machineFeed.manufacturer = $0 }
+                        )) {
+                            Text("All manufacturers").tag("")
+                            ForEach(store.manufacturers, id: \.self) { Text($0).tag($0) }
+                        }
+                        .accessibilityIdentifier("mf-manufacturer")
                     }
-                    .pickerStyle(.segmented)
-                    .frame(width: 100)
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -143,7 +148,7 @@ struct MachineFeedScreen: View {
             }
             .accessibilityIdentifier("mf-machine")
         } header: {
-            Text("1. Machine")
+            SectionTitle("1. Machine")
         } footer: {
             if store.bench.machines.isEmpty {
                 Text("Add machines in Library > Machines.")
@@ -153,14 +158,6 @@ struct MachineFeedScreen: View {
 
     private var toolSection: some View {
         Section {
-            Picker("Manufacturer", selection: Binding(
-                get: { state.manufacturer },
-                set: { store.machineFeed.manufacturer = $0 }
-            )) {
-                Text("All").tag("")
-                ForEach(store.manufacturers, id: \.self) { Text($0).tag($0) }
-            }
-            .accessibilityIdentifier("mf-manufacturer")
             Picker("Tool", selection: Binding(
                 get: { state.toolID },
                 set: { newID in
@@ -184,12 +181,12 @@ struct MachineFeedScreen: View {
                     .foregroundStyle(Theme.secondary)
             }
         } header: {
-            Text("2. Tool")
+            SectionTitle("2. Tool")
         } footer: {
             if tools.isEmpty {
                 Text("Add tools in Library > My Tools first.")
             } else if shownTools.isEmpty {
-                Text("No tools from \(state.manufacturer). Pick All to see every tool.")
+                Text("No tools from \(state.manufacturer). Pick All manufacturers in ⋯ to see every tool.")
             }
         }
     }
@@ -227,7 +224,7 @@ struct MachineFeedScreen: View {
                     .accessibilityIdentifier("mf-add-material")
                 }
             } header: {
-                Text("3. Material")
+                SectionTitle("3. Material")
             } footer: {
                 Text("Only the materials saved on this tool are listed.")
             }
@@ -336,7 +333,7 @@ struct MachineFeedScreen: View {
             .disabled(manual.isEmpty)
             .accessibilityIdentifier("mf-reset")
         } header: {
-            Text("Speeds and feeds")
+            SectionTitle("Speeds and feeds")
         } footer: {
             Text(machine == nil
                  ? "Pick a machine to fit these to its limits. Type over any number; the circle arrow beside it puts the calculated value back."
@@ -366,7 +363,7 @@ struct MachineFeedScreen: View {
                     .foregroundStyle(Theme.secondary)
             }
         } header: {
-            Text("Load")
+            SectionTitle("Load")
         } footer: {
             if result.horsepower != nil, machine != nil, result.availableHorsepower != nil {
                 Text("Shown as needed of available at this RPM.")

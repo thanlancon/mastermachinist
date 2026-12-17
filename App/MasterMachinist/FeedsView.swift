@@ -45,7 +45,7 @@ struct MaterialPickerView: View {
     var body: some View {
         List {
             ForEach(groups, id: \.0) { group, items in
-                Section(group) {
+                Section {
                     ForEach(items) { material in
                         HStack {
                             Button {
@@ -63,8 +63,8 @@ struct MaterialPickerView: View {
                                                 .foregroundStyle(Theme.label)
                                             if material.isModified { EditedBadge() }
                                         }
-                                        Text("\(ShopFormat.surface(material.values.millCarbideSFM, unit: unit, locale: .current)) \(unit.surfaceUnit) carbide" + (material.values.hardness.isEmpty ? "" : " · \(material.values.hardness)"))
-                                            .font(.caption)
+                                        Text("\(ShopFormat.surface(material.values.millCarbideSFM, unit: unit, locale: .current)) \(unit == .inch ? "sfm" : "m/min") carbide" + (material.values.hardness.isEmpty ? "" : " · \(material.values.hardness)"))
+                                            .font(.footnote)
                                             .foregroundStyle(Theme.secondary)
                                     }
                                     Spacer()
@@ -95,6 +95,8 @@ struct MaterialPickerView: View {
                         }
                         .accessibilityIdentifier("material-\(material.id)")
                     }
+                } header: {
+                    SectionTitle(group)
                 }
             }
             Section {
@@ -108,7 +110,7 @@ struct MaterialPickerView: View {
                      : "Tap a material to use it, or the sliders to edit its values. Tap + for a new material; it starts as a copy of the current one.")
             }
         }
-        .searchable(text: $query, prompt: "Search materials")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search materials")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -122,9 +124,8 @@ struct MaterialPickerView: View {
             }
         }
         .navigationTitle("Materials")
-        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openedEditor) { id in
-            CutMaterialEditor(materialID: id)
+            CutMaterialEditor(materialID: id).backLink("Materials")
         }
         .confirmationDialog("Restore every material?", isPresented: $confirmRestoreAll, titleVisibility: .visible) {
             Button("Restore all", role: .destructive) { store.book.restoreAll() }
@@ -139,21 +140,10 @@ struct MaterialPickerView: View {
 
 /// The Library tab's Materials sub menu: the Feeds material list on its own, to look over and edit.
 struct LibraryMaterialsScreen: View {
-    @AppStorage("feedsUnit") private var unitRaw = UnitSystem.inch.rawValue
+    @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
 
     var body: some View {
         MaterialPickerView(unit: UnitSystem(rawValue: unitRaw) ?? .inch, browsing: true)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Picker("Units", selection: $unitRaw) {
-                        Text("in").tag(UnitSystem.inch.rawValue)
-                        Text("mm").tag(UnitSystem.metric.rawValue)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 100)
-                    .accessibilityIdentifier("materials-unit")
-                }
-            }
     }
 }
 
@@ -181,7 +171,6 @@ struct CutMaterialEditor: View {
             }
         }
         .navigationTitle(material?.values.name ?? "Material")
-        .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -196,46 +185,48 @@ struct CutMaterialEditor: View {
         let values = store.values(for: materialID)
         let defaults = material.defaults
         return Form {
+            UnitSwitchRow(unit: Binding(get: { unit }, set: { unitRaw = $0.rawValue }))
             Section {
-                Picker("Units", selection: $unitRaw) {
-                    Text("Inch").tag(UnitSystem.inch.rawValue)
-                    Text("Metric").tag(UnitSystem.metric.rawValue)
-                }
-                .pickerStyle(.segmented)
-            }
-            Section("Material") {
                 textRow("Name", values.name, defaults.name)
                 if material.isCustom {
                     textRow("Group", values.group, defaults.group)
                 }
                 textRow("Hardness", values.hardness, defaults.hardness)
+            } header: {
+                SectionTitle("Material")
             }
-            Section("Milling") {
+            Section {
                 field("Carbide speed", .millCarbideSFM, values, defaults, kind: .speed)
                 field("HSS speed", .millHSSSFM, values, defaults, kind: .speed)
                 field("Chip load at \(unit == .inch ? "1/2 in" : "12.7 mm")", .millChipAtHalfInch, values, defaults, kind: .chip)
+            } header: {
+                SectionTitle("Milling")
             }
-            Section("Drilling") {
+            Section {
                 field("Carbide speed", .drillCarbideSFM, values, defaults, kind: .speed)
                 field("HSS speed", .drillHSSSFM, values, defaults, kind: .speed)
                 field("Feed/rev at \(unit == .inch ? "1/2 in" : "12.7 mm")", .drillFeedAtHalfInch, values, defaults, kind: .feedPerRev)
+            } header: {
+                SectionTitle("Drilling")
             }
             Section {
                 field("Tap speed", .tapSFM, values, defaults, kind: .speed)
             } header: {
-                Text("Tapping")
+                SectionTitle("Tapping")
             } footer: {
                 Text("For an HSS tap. 0 means tapping is not advised.")
             }
-            Section("Turning") {
+            Section {
                 field("Carbide speed", .turnCarbideSFM, values, defaults, kind: .speed)
                 field("HSS speed", .turnHSSSFM, values, defaults, kind: .speed)
                 field("Feed/rev", .turnFeed, values, defaults, kind: .feedPerRev)
+            } header: {
+                SectionTitle("Turning")
             }
             Section {
                 field("Unit power", .unitPower, values, defaults, kind: .power)
             } header: {
-                Text("Power")
+                SectionTitle("Power")
             } footer: {
                 Text("Power needed per volume removed per minute. Used for the power estimate.")
             }
@@ -246,7 +237,7 @@ struct CutMaterialEditor: View {
                     restoreButton("Restore tips") { values.wrappedValue.notes = defaults.notes }
                 }
             } header: {
-                Text("Tips")
+                SectionTitle("Tips")
             }
             Section {
                 Button("Restore defaults", role: .destructive) { confirmRestore = true }

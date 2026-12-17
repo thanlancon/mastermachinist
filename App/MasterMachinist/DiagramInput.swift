@@ -121,11 +121,15 @@ struct DiagramBox: View {
     @FocusState private var focused: Bool
     @State private var text = ""
     @State private var programmatic: String?
+    @Environment(\.lengthUnit) private var lengthUnit
+
+    /// Lengths are kept in inches and shown in the app's unit; angles and plain numbers are never scaled.
+    private var factor: Double { kind == .length ? lengthUnit.lengthFactor : 1 }
 
     private var state: BoxState { entry.state(key, result: result) }
     private var shown: Double? {
-        if let typed = entry.value(key) { return typed }
-        if let result, result.isFinite { return result }
+        if let typed = entry.value(key) { return typed * factor }
+        if let result, result.isFinite { return result * factor }
         return nil
     }
     private var rendered: String { shown.map(kind.text) ?? "" }
@@ -186,7 +190,7 @@ struct DiagramBox: View {
             if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
                 entry.set(key, nil, group: group, keep: keep)
             } else if let parsed = ShopFormat.parseDecimal(newValue, locale: .current) {
-                entry.set(key, parsed, group: group, keep: keep)
+                entry.set(key, parsed / factor, group: group, keep: keep)
                 if outerKeep > 0 { entry.limit(outerGroup, keep: outerKeep) }
             }
         }
@@ -289,7 +293,13 @@ struct DrawingSection<Content: View, Footer: View>: View {
         self.footer = footer()
     }
 
+    @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
+
     var body: some View {
+        // Every drawing card starts with the app's in | mm switch. A second, titled drawing on the same card doesn't repeat it.
+        if title == nil {
+            UnitSwitchRow(unit: Binding(get: { UnitSystem(rawValue: unitRaw) ?? .inch }, set: { unitRaw = $0.rawValue }))
+        }
         Section {
             VStack(spacing: 8) {
                 content
@@ -297,7 +307,7 @@ struct DrawingSection<Content: View, Footer: View>: View {
             }
             .listRowInsets(EdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 6))
         } header: {
-            if let title { Text(title) }
+            if let title { SectionTitle(title) }
         } footer: {
             footer
         }
@@ -319,11 +329,12 @@ struct PointField: View {
     @FocusState private var focused: Bool
     @State private var text = ""
     @State private var programmatic: String?
+    @Environment(\.lengthUnit) private var lengthUnit
 
     private var state: BoxState { entry.state(key, result: result) }
     private var rendered: String {
-        if let typed = entry.value(key) { return BoxKind.length.text(typed) }
-        if let result, result.isFinite { return BoxKind.length.text(result) }
+        if let typed = entry.value(key) { return BoxKind.length.text(typed * lengthUnit.lengthFactor) }
+        if let result, result.isFinite { return BoxKind.length.text(result * lengthUnit.lengthFactor) }
         return ""
     }
 
@@ -370,7 +381,7 @@ struct PointField: View {
             if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
                 entry.set(key, nil)
             } else if let parsed = ShopFormat.parseDecimal(newValue, locale: .current) {
-                entry.set(key, parsed)
+                entry.set(key, parsed / lengthUnit.lengthFactor)
             }
         }
     }
@@ -425,4 +436,21 @@ extension DiagramEntry {
         guard has(name + "x"), has(name + "y") else { return nil }
         return ComparatorGeometry.Point(self[name + "x"], self[name + "y"])
     }
+}
+
+/// The unit lengths on a Math or Comparator card are shown in. Values are always kept in inches.
+private struct LengthUnitKey: EnvironmentKey {
+    static let defaultValue = UnitSystem.inch
+}
+
+extension EnvironmentValues {
+    var lengthUnit: UnitSystem {
+        get { self[LengthUnitKey.self] }
+        set { self[LengthUnitKey.self] = newValue }
+    }
+}
+
+extension UnitSystem {
+    /// Multiply inches by this to show them in this unit.
+    var lengthFactor: Double { self == .metric ? ShopMath.millimetersPerInch : 1 }
 }
