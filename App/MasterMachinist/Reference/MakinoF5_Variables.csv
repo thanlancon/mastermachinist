@@ -46,7 +46,7 @@ Variable,Name,Group,Summary,Access,Notes,Keywords
 #3004,"Feed hold, override, exact stop",System,"0 all on. Add 1 to turn off feed hold, 2 to turn off feed override, 4 to turn off exact stop.",Write,For example 3 = feed hold and override off.,feed hold; override
 #3006,Stop with message,System,Stops like M1 with a message up to 26 characters.,Write,,message
 #3011,Date,System,"Year, month, day as YYYYMMDD.",Read,12/25/2001 reads 20011225.,date
-#3012,Time,System,"Hours, minutes, seconds as HHMMSS.",Read,3:56:25 pm reads 155625.,time
+#3012,Time,System,"Hours, minutes, seconds as HHMMSS.",Read,"3:56:25 pm reads 155625. (Your variables sheet shows 135625 for this, which looks like a typo.)",time
 #3901,Parts made,System,Machined part count.,Read/Write,,part count
 #3902,Parts required,System,Target part count.,Read/Write,,part count
 #4001,"Active G code, group 01",Modal info,Which of G0 G1 G2 G3 G33 is active.,Read,Modal info of the block read ahead.,modal
@@ -72,7 +72,7 @@ Variable,Name,Group,Summary,Access,Notes,Keywords
 #4115,Last Program number,Modal info,Last commanded Program number.,Read,,modal
 #4119,Last S code,Modal info,Last commanded S code.,Read,,modal
 #4120,Last T code,Modal info,Last commanded T code.,Read,,modal
-#4130,Last Active extra work offset P number,Modal info,Last commanded Active extra work offset P number.,Read,,modal
+#4130,Active extra work offset P number,Modal info,P number of the G54.1 offset in use.,Read,,modal
 #5001-#5008,Block end point,Position,Axes 1-8 (X Y Z then 4th). Coordinates: work. Tool comp included: no. Readable while moving: yes.,Read,,position
 #5021-#5028,Current position,Position,Axes 1-8 (X Y Z then 4th). Coordinates: machine. Tool comp included: yes. Readable while moving: no.,Read,,position
 #5041-#5048,Current position,Position,Axes 1-8 (X Y Z then 4th). Coordinates: work. Tool comp included: yes. Readable while moving: no.,Read,,position
@@ -400,3 +400,4 @@ Variable,Name,Group,Summary,Access,Notes,Keywords
 #19941-#19944,G54.1 P298 X Y Z B,Work offsets,"Extra work offset P298: X #19941, Y #19942, Z #19943, B #19944.",Read/Write,G10 L20 P298.,G54.1; extra offset
 #19961-#19964,G54.1 P299 X Y Z B,Work offsets,"Extra work offset P299: X #19961, Y #19962, Z #19963, B #19964.",Read/Write,G10 L20 P299.,G54.1; extra offset
 #19981-#19984,G54.1 P300 X Y Z B,Work offsets,"Extra work offset P300: X #19981, Y #19982, Z #19983, B #19984.",Read/Write,G10 L20 P300.,G54.1; extra offset
+#98001-#98029,GI Drilling data,GI Drilling (your F5),Used by the Makino GI Drilling option (O9017-O9019) while it runs. #98001-#98009 hold the modal G codes and feed to restore.,Read/Write,Cleared by O9097 when the cycle ends. Do not use these in your own programs.,GI drilling; O9097; 98000
