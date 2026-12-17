@@ -691,13 +691,13 @@ final class SmokeUITests: XCTestCase {
             capture("v4-cnc-6-g83", app: app)
             _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"])
         }
-        app.segmentedControls["codes-filter"].buttons["Macro"].tap()
+        tapTab("codes-filter", "Macro", in: app)
         let laser = app.buttons["code-row-G65 P9862 B3"]
         if scrollTo(laser, in: app), tap(laser, until: app.staticTexts["code-detail-code"]) {
             capture("v4-cnc2-3-macro-detail", app: app)
             _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"])
         }
-        app.segmentedControls["codes-filter"].buttons["G"].tap()
+        tapTab("codes-filter", "G", in: app)
         _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["machine-MilltronicsVM"])
         if tap(app.buttons["machine-MilltronicsVM"], until: app.segmentedControls["codes-filter"].buttons["Probe"]) {
             app.segmentedControls["codes-filter"].buttons["Probe"].tap()
@@ -809,7 +809,7 @@ final class SmokeUITests: XCTestCase {
         if element.waitForExistence(timeout: 2) && clear() { return true }
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
         // Short drags, so a row near the top is not scrolled past (rows off screen are not loaded).
-        for _ in 0..<12 {
+        for _ in 0..<40 {
             let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
             let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
             start.press(forDuration: 0.05, thenDragTo: end)
@@ -853,10 +853,26 @@ final class SmokeUITests: XCTestCase {
 
     private func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
+        // An open keyboard can cover the next box on a drawing, so close it first.
+        let done = app.buttons["keyboard-done"].firstMatch
+        if done.exists && done.isHittable { done.tap() }
         element.tap()
         element.typeText(String(repeating: XCUIKeyboardKey.rightArrow.rawValue, count: 8))
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
         element.typeText(text)
+    }
+
+    /// Taps a gray tab (segmented control button), scrolling the list back to the top first if the tabs scrolled away.
+    private func tapTab(_ control: String, _ name: String, in app: XCUIApplication) {
+        let button = app.segmentedControls[control].buttons[name]
+        let list = app.collectionViews.firstMatch
+        for _ in 0..<40 where !(button.exists && button.isHittable) {
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            start.press(forDuration: 0.05, thenDragTo: end)
+        }
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "No \(name) tab")
+        button.tap()
     }
 
     /// Closes the search keyboard, then leaves search (Cancel, or the round close button on newer iOS).
