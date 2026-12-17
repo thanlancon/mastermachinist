@@ -307,7 +307,7 @@ struct DrawingSection<Content: View, Footer: View>: View {
             }
             .listRowInsets(EdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 6))
         } header: {
-            if let title { Text(title) }
+            if let title { SectionTitle(title) }
         } footer: {
             footer
         }

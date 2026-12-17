@@ -114,7 +114,7 @@ final class SmokeUITests: XCTestCase {
         clearAndType(app.textFields["field-TPI"], "20", in: app)
         hideKeyboard(app)
         app.buttons["save-tool"].tap()
-        XCTAssertTrue(addMaterial.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["tool-favorite"].waitForExistence(timeout: 5), "The tap was not saved")
         // The tap drills section is tall, so Add material can start below the screen. Scroll to it first.
         XCTAssertTrue(scrollTo(addMaterial, in: app), "No Add material on the tap")
         if !addMaterial.isHittable { app.collectionViews.firstMatch.swipeUp() }
@@ -357,13 +357,12 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(tap(app.buttons["machine-MakinoF5"], until: app.buttons["code-row-G0"]), "Makino G codes did not load from the CSV")
         capture("20-codes-list", app: app)
 
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText("m06")
+        // Open M6 from the M tab.
+        let mTab = app.segmentedControls["codes-filter"].buttons["M"]
+        XCTAssertTrue(mTab.waitForExistence(timeout: 5), "No M tab")
+        mTab.tap()
         let m6 = app.buttons["code-row-M6"]
-        XCTAssertTrue(m6.waitForExistence(timeout: 5), "Search for m06 did not find M6")
-        hideKeyboard(app)
+        XCTAssertTrue(scrollTo(m6, in: app), "No M6 on the M tab")
         XCTAssertTrue(tap(m6, until: app.staticTexts["code-detail-code"]), "M6 did not open")
         capture("21-code-detail", app: app)
 
@@ -371,43 +370,37 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(star.waitForExistence(timeout: 5))
         if star.label == "Favorite" { star.tap() }
         XCTAssertEqual(star.label, "Unfavorite")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Makino F5"].exists, "The back link should say Makino F5")
+        XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"]), "Back from M6 did not happen")
 
-        let cancel = app.buttons["Cancel"]
-        if cancel.waitForExistence(timeout: 3) { cancel.tap() }
         // Favorites only lives in ⋯.
         let options = app.buttons["codes-options"]
-        XCTAssertTrue(options.waitForExistence(timeout: 5))
         options.tap()
         let favoritesOnly = app.buttons["Favorites only"].firstMatch
         XCTAssertTrue(favoritesOnly.waitForExistence(timeout: 5), "No Favorites only in ⋯")
         favoritesOnly.tap()
-        let mTab = app.segmentedControls["codes-filter"].buttons["M"]
-        XCTAssertTrue(mTab.waitForExistence(timeout: 5), "No M tab")
-        mTab.tap()
         XCTAssertTrue(app.buttons["code-row-M6"].waitForExistence(timeout: 5), "Starred M6 not in Favorites")
+        XCTAssertFalse(app.buttons["code-row-M3"].exists, "An unstarred code shows with Favorites only")
         options.tap()
         XCTAssertTrue(app.buttons["Favorites only"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["Favorites only"].firstMatch.tap()
 
         // Milltronics VM: its own G codes, with every letter explained.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["machine-MilltronicsVM"]), "Back to G-Code did not happen")
         XCTAssertTrue(tap(app.buttons["machine-MilltronicsVM"], until: app.segmentedControls["codes-filter"].buttons["Probe"]), "Milltronics VM did not open")
-        let vmSearch = app.searchFields.firstMatch
-        vmSearch.tap()
-        vmSearch.typeText("G83")
+        app.segmentedControls["codes-filter"].buttons["G"].tap()
         let g83 = app.buttons["code-row-G83"]
-        XCTAssertTrue(g83.waitForExistence(timeout: 5), "No G83 for the Milltronics VM")
+        XCTAssertTrue(scrollTo(g83, in: app), "No G83 for the Milltronics VM")
         XCTAssertTrue(tap(g83, until: app.staticTexts["code-detail-code"]), "G83 did not open")
         XCTAssertTrue(app.descendants(matching: .any)["letter-V"].firstMatch.waitForExistence(timeout: 5), "G83's V letter is not explained")
         capture("21b-letters", app: app)
 
-        // TRL16: lathe codes.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        if app.buttons["Cancel"].waitForExistence(timeout: 3) { app.buttons["Cancel"].tap() }
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // TRL16: lathe codes, found with search.
+        XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"]), "Back from G83 did not happen")
+        XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["machine-TRL16"]), "Back to G-Code did not happen")
         XCTAssertTrue(tap(app.buttons["machine-TRL16"], until: app.buttons["code-row-G0"]), "TRL16 did not open")
         let lathe = app.searchFields.firstMatch
+        XCTAssertTrue(lathe.waitForExistence(timeout: 5), "No search bar on the TRL16 codes")
         lathe.tap()
         lathe.typeText("G71")
         XCTAssertTrue(app.buttons["code-row-G71"].waitForExistence(timeout: 5), "No G71 for the TRL16")
@@ -429,7 +422,6 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Import Probe.csv"].waitForExistence(timeout: 5), "No import choice for the Probe file")
         XCTAssertTrue(app.buttons["Share the file in use"].exists)
         capture("22b-code-file-choices", app: app)
-        app.buttons["Cancel"].firstMatch.tap()
     }
 
     func testLibraryMaterialsEdit() throws {
@@ -688,31 +680,26 @@ final class SmokeUITests: XCTestCase {
         app.buttons["Favorites only"].firstMatch.tap()
         app.buttons["codes-options"].tap()
         app.buttons["Favorites only"].firstMatch.tap()
-        let search = app.searchFields.firstMatch
-        search.tap()
-        search.typeText("G83")
         let g83 = app.buttons["code-row-G83"]
-        if g83.waitForExistence(timeout: 5) {
-            hideKeyboard(app)
-            if tap(g83, until: app.staticTexts["code-detail-code"]) { capture("v4-cnc-6-g83", app: app) }
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+        if scrollTo(g83, in: app), tap(g83, until: app.staticTexts["code-detail-code"]) {
+            capture("v4-cnc-6-g83", app: app)
+            _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"])
         }
-        search.tap()
-        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "P9862")
-        let laser = app.buttons.matching(NSPredicate(format: "identifier == 'code-row-G65 P9862 B3'")).firstMatch
-        if laser.waitForExistence(timeout: 5) {
-            hideKeyboard(app)
-            if tap(laser, until: app.staticTexts["code-detail-code"]) { capture("v4-cnc2-3-macro-detail", app: app) }
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.segmentedControls["codes-filter"].buttons["Macro"].tap()
+        let laser = app.buttons["code-row-G65 P9862 B3"]
+        if scrollTo(laser, in: app), tap(laser, until: app.staticTexts["code-detail-code"]) {
+            capture("v4-cnc2-3-macro-detail", app: app)
+            _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"])
         }
-        if app.buttons["Cancel"].waitForExistence(timeout: 3) { app.buttons["Cancel"].tap() }
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.segmentedControls["codes-filter"].buttons["G"].tap()
+        _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["machine-MilltronicsVM"])
         if tap(app.buttons["machine-MilltronicsVM"], until: app.segmentedControls["codes-filter"].buttons["Probe"]) {
             app.segmentedControls["codes-filter"].buttons["Probe"].tap()
+            sleep(1)
             capture("v4-cnc2-1-milltronics", app: app)
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["machine-TRL16"])
         }
-        if tap(app.buttons["machine-TRL16"], until: app.buttons["code-row-G0"]) {
+        if tap(app.buttons["machine-TRL16"], until: app.segmentedControls["codes-filter"].buttons["M"]) {
             capture("v4-cnc2-2-trl16", app: app)
         }
 

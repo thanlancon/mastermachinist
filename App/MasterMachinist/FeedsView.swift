@@ -123,7 +123,7 @@ struct MaterialPickerView: View {
         }
         .navigationTitle("Materials")
         .navigationDestination(item: $openedEditor) { id in
-            CutMaterialEditor(materialID: id)
+            CutMaterialEditor(materialID: id).backLink("Materials")
         }
         .confirmationDialog("Restore every material?", isPresented: $confirmRestoreAll, titleVisibility: .visible) {
             Button("Restore all", role: .destructive) { store.book.restoreAll() }
@@ -184,39 +184,47 @@ struct CutMaterialEditor: View {
         let defaults = material.defaults
         return Form {
             UnitSwitchRow(unit: Binding(get: { unit }, set: { unitRaw = $0.rawValue }))
-            Section("Material") {
+            Section {
                 textRow("Name", values.name, defaults.name)
                 if material.isCustom {
                     textRow("Group", values.group, defaults.group)
                 }
                 textRow("Hardness", values.hardness, defaults.hardness)
+            } header: {
+                SectionTitle("Material")
             }
-            Section("Milling") {
+            Section {
                 field("Carbide speed", .millCarbideSFM, values, defaults, kind: .speed)
                 field("HSS speed", .millHSSSFM, values, defaults, kind: .speed)
                 field("Chip load at \(unit == .inch ? "1/2 in" : "12.7 mm")", .millChipAtHalfInch, values, defaults, kind: .chip)
+            } header: {
+                SectionTitle("Milling")
             }
-            Section("Drilling") {
+            Section {
                 field("Carbide speed", .drillCarbideSFM, values, defaults, kind: .speed)
                 field("HSS speed", .drillHSSSFM, values, defaults, kind: .speed)
                 field("Feed/rev at \(unit == .inch ? "1/2 in" : "12.7 mm")", .drillFeedAtHalfInch, values, defaults, kind: .feedPerRev)
+            } header: {
+                SectionTitle("Drilling")
             }
             Section {
                 field("Tap speed", .tapSFM, values, defaults, kind: .speed)
             } header: {
-                Text("Tapping")
+                SectionTitle("Tapping")
             } footer: {
                 Text("For an HSS tap. 0 means tapping is not advised.")
             }
-            Section("Turning") {
+            Section {
                 field("Carbide speed", .turnCarbideSFM, values, defaults, kind: .speed)
                 field("HSS speed", .turnHSSSFM, values, defaults, kind: .speed)
                 field("Feed/rev", .turnFeed, values, defaults, kind: .feedPerRev)
+            } header: {
+                SectionTitle("Turning")
             }
             Section {
                 field("Unit power", .unitPower, values, defaults, kind: .power)
             } header: {
-                Text("Power")
+                SectionTitle("Power")
             } footer: {
                 Text("Power needed per volume removed per minute. Used for the power estimate.")
             }
@@ -227,7 +235,7 @@ struct CutMaterialEditor: View {
                     restoreButton("Restore tips") { values.wrappedValue.notes = defaults.notes }
                 }
             } header: {
-                Text("Tips")
+                SectionTitle("Tips")
             }
             Section {
                 Button("Restore defaults", role: .destructive) { confirmRestore = true }

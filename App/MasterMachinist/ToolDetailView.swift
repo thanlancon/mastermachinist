@@ -56,7 +56,7 @@ struct ToolDetailView: View {
             }
         }
         .navigationDestination(item: $openedCopy) { item in
-            ToolDetailView(toolID: item.id)
+            ToolDetailView(toolID: item.id).backLink(tool?.name ?? "Tool")
         }
         .confirmationDialog("Delete this tool?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
@@ -75,12 +75,16 @@ struct ToolDetailView: View {
                 context.saveOrReport()
             }
             UnitSwitchRow(unit: Binding(get: { appUnit }, set: { unitRaw = $0.rawValue }))
-            Section("Tool") {
+            Section {
                 toolRows(tool, unit: unit)
+            } header: {
+                SectionTitle("Tool")
             }
             if tool.kind == .tap {
-                Section("Tap drills") {
+                Section {
                     tapDrillRows(percent: tool.threadPercent, tool: tool, unit: unit, idPrefix: "detail-drill")
+                } header: {
+                    SectionTitle("Tap drills")
                 }
             }
             let materials = tool.materials.sorted { $0.sortIndex < $1.sortIndex }
@@ -101,13 +105,15 @@ struct ToolDetailView: View {
                 }
                 .accessibilityIdentifier("add-material")
             } header: {
-                Text("Speeds and feeds")
+                SectionTitle("Speeds and feeds")
             } footer: {
                 Text(materials.isEmpty ? "Add a material. \(ShopCopy.noRecommendedSpeeds)" : footer(tool, unit: unit))
             }
             if !tool.notes.isEmpty {
-                Section("Notes") {
+                Section {
                     Text(tool.notes)
+                } header: {
+                    SectionTitle("Notes")
                 }
             }
             Section {

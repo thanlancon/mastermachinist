@@ -148,7 +148,7 @@ struct MachineFeedScreen: View {
             }
             .accessibilityIdentifier("mf-machine")
         } header: {
-            Text("1. Machine")
+            SectionTitle("1. Machine")
         } footer: {
             if store.bench.machines.isEmpty {
                 Text("Add machines in Library > Machines.")
@@ -181,7 +181,7 @@ struct MachineFeedScreen: View {
                     .foregroundStyle(Theme.secondary)
             }
         } header: {
-            Text("2. Tool")
+            SectionTitle("2. Tool")
         } footer: {
             if tools.isEmpty {
                 Text("Add tools in Library > My Tools first.")
@@ -224,7 +224,7 @@ struct MachineFeedScreen: View {
                     .accessibilityIdentifier("mf-add-material")
                 }
             } header: {
-                Text("3. Material")
+                SectionTitle("3. Material")
             } footer: {
                 Text("Only the materials saved on this tool are listed.")
             }
@@ -333,7 +333,7 @@ struct MachineFeedScreen: View {
             .disabled(manual.isEmpty)
             .accessibilityIdentifier("mf-reset")
         } header: {
-            Text("Speeds and feeds")
+            SectionTitle("Speeds and feeds")
         } footer: {
             Text(machine == nil
                  ? "Pick a machine to fit these to its limits. Type over any number; the circle arrow beside it puts the calculated value back."
@@ -363,7 +363,7 @@ struct MachineFeedScreen: View {
                     .foregroundStyle(Theme.secondary)
             }
         } header: {
-            Text("Load")
+            SectionTitle("Load")
         } footer: {
             if result.horsepower != nil, machine != nil, result.availableHorsepower != nil {
                 Text("Shown as needed of available at this RPM.")

@@ -151,10 +151,10 @@ struct GCodeMachinesView: View {
 
     var body: some View {
         List {
-            Section("Machines") {
+            Section {
                 ForEach(Array(library.machines.enumerated()), id: \.element.id) { index, machine in
                     NavigationLink {
-                        CodesScreen(machine: machine)
+                        CodesScreen(machine: machine).backLink("G-Code")
                     } label: {
                         HStack(spacing: 12) {
                             MenuIcon(text: Self.iconLetter(machine), color: MenuIcon.palette[index % MenuIcon.palette.count])
@@ -163,6 +163,8 @@ struct GCodeMachinesView: View {
                     }
                     .accessibilityIdentifier("machine-\(machine.id)")
                 }
+            } header: {
+                SectionTitle("Machines")
             }
         }
         .listStyle(.insetGrouped)
@@ -269,10 +271,10 @@ struct CodesScreen: View {
             }
         }
         .navigationDestination(item: $opened) { entry in
-            CodeDetailView(entry: entry)
+            CodeDetailView(entry: entry).backLink(machine.name)
         }
         .navigationDestination(isPresented: $showFiles) {
-            CodeFilesView(machine: machine)
+            CodeFilesView(machine: machine).backLink(machine.name)
         }
     }
 
@@ -379,7 +381,7 @@ struct CodeDetailView: View {
                         .accessibilityIdentifier("letter-\(letter.letter)")
                     }
                 } header: {
-                    Text(entry.letters.contains { !$0.variable.isEmpty } ? "Letters → macro variable" : "Letters")
+                    SectionTitle(entry.letters.contains { !$0.variable.isEmpty } ? "Letters → macro variable" : "Letters")
                 }
             }
 
@@ -398,7 +400,7 @@ struct CodeDetailView: View {
                 CodeSearch.resolve(name, from: entry, in: library.entriesByMachine[entry.machine] ?? []).map { RelatedLink(name: name, target: $0) }
             }
             if !links.isEmpty {
-                Section("Related") {
+                Section {
                     ForEach(links) { link in
                         let name = link.name
                         let target = link.target
@@ -421,6 +423,8 @@ struct CodeDetailView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("related-\(name)")
                     }
+                } header: {
+                    SectionTitle("Related")
                 }
             }
         }
@@ -432,7 +436,7 @@ struct CodeDetailView: View {
             ToolbarItem(placement: .principal) { Text("") }
         }
         .navigationDestination(item: $opened) { target in
-            CodeDetailView(entry: target)
+            CodeDetailView(entry: target).backLink(entry.code)
         }
     }
 
@@ -458,7 +462,7 @@ struct CodeFilesMachinesView: View {
             Section {
                 ForEach(library.machines) { machine in
                     NavigationLink {
-                        CodeFilesView(machine: machine)
+                        CodeFilesView(machine: machine).backLink("G-Code files")
                     } label: {
                         ValueRow(title: machine.name, value: machine.kinds.count == 1 ? "1 file" : "\(machine.kinds.count) files")
                     }
@@ -504,7 +508,7 @@ struct CodeFilesView: View {
                     .accessibilityIdentifier("code-file-\(kind.rawValue)")
                 }
             } header: {
-                Text("Files")
+                SectionTitle("Files")
             } footer: {
                 Text("Tap a file to import, share, or restore the built-in copy.")
             }
@@ -513,7 +517,7 @@ struct CodeFilesView: View {
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
             } header: {
-                Text("Editing a file")
+                SectionTitle("Editing a file")
             }
         }
         .confirmationDialog(chosen.map { fileTitle($0) } ?? "File", isPresented: Binding(

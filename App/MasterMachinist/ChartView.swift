@@ -275,7 +275,7 @@ struct TapChartDetailView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Thread") {
+                Section {
                     LabeledContent("Thread", value: row.designation)
                     LabeledContent("Thread type", value: row.series.title)
                     LabeledContent("Major Ø", value: size(row.majorInches))
@@ -283,13 +283,15 @@ struct TapChartDetailView: View {
                         LabeledContent("TPI", value: ShopFormat.trimmed(1 / row.pitchInches, maxDigits: 1, minDigits: 0, locale: .current))
                     }
                     LabeledContent("Pitch", value: size(row.pitchInches))
+                } header: {
+                    SectionTitle("Thread")
                 }
                 Section {
                     LabeledContent("Thread %", value: ShopFormat.percent(TapChart.cutTargetPercent, locale: .current))
                     LabeledContent("75% hole", value: size(row.calculatedHoleInches))
                     TapDrillRows(drills: row.drills, unit: unit, idPrefix: "chart-drill")
                 } header: {
-                    Text("Tap drills")
+                    SectionTitle("Tap drills")
                 } footer: {
                     Text("Standard reference, cut tap. Under each drill is the thread % it really gives. These are hole sizes, not cutting speeds. \(ShopCopy.disclaimer)")
                 }

@@ -182,7 +182,7 @@ struct ToolEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Tool") {
+                Section {
                     TextField("Name", text: $model.name)
                         .accessibilityIdentifier("tool-name")
                     TextField("Tool number", text: $model.toolNumber)
@@ -206,6 +206,8 @@ struct ToolEditorView: View {
                         Text("Inch").tag(UnitSystem.inch)
                         Text("Metric").tag(UnitSystem.metric)
                     }
+                } header: {
+                    SectionTitle("Tool")
                 }
                 if model.kind == .endMill {
                     endMillSection
@@ -214,9 +216,11 @@ struct ToolEditorView: View {
                 } else {
                     tapSection
                 }
-                Section("Notes") {
+                Section {
                     TextField("What worked, what to watch", text: $model.notes, axis: .vertical)
                         .lineLimit(3...6)
+                } header: {
+                    SectionTitle("Notes")
                 }
                 if !issues.isEmpty {
                     Section {
@@ -244,7 +248,7 @@ struct ToolEditorView: View {
     private var issues: [String] { LibraryText.toolIssues(model.snapshot()) }
 
     private var endMillSection: some View {
-        Section("End mill") {
+        Section {
             LengthField(title: "Diameter", unit: model.unit, value: $model.diameter)
             ChooseSizeButton(
                 title: "Choose a common size",
@@ -260,11 +264,13 @@ struct ToolEditorView: View {
             if model.coating == "Custom" {
                 TextField("Coating name", text: $model.customCoating)
             }
+        } header: {
+            SectionTitle("End mill")
         }
     }
 
     private var drillSection: some View {
-        Section("Drill") {
+        Section {
             LengthField(title: "Diameter", unit: model.unit, value: $model.diameter)
             ChooseDrillButton(metric: model.unit == .metric) { model.pickDiameter($0, suffix: "drill") }
                 .accessibilityIdentifier("choose-drill-size")
@@ -277,6 +283,8 @@ struct ToolEditorView: View {
             if model.customAngle {
                 NumberField(title: "Angle", unit: "°", value: $model.pointAngle, digits: 1)
             }
+        } header: {
+            SectionTitle("Drill")
         }
     }
 
@@ -304,7 +312,7 @@ struct ToolEditorView: View {
             }
             LengthField(title: "Pitch", unit: model.unit, value: $model.pitch) { model.editedPitch() }
         } header: {
-            Text("Tap")
+            SectionTitle("Tap")
         } footer: {
             Text("Choose from the tap chart to fill in standard values, then change any of them for this tool. The chart is not changed.")
         }
@@ -312,7 +320,7 @@ struct ToolEditorView: View {
             NumberField(title: "Thread %", unit: "%", value: $model.threadPercent, digits: 1)
             TapDrillRows(drills: model.drills, unit: model.unit, idPrefix: "tap-drill")
         } header: {
-            Text("Tap drills")
+            SectionTitle("Tap drills")
         } footer: {
             Text(ShopCopy.tapDrillFooter)
         }
@@ -562,7 +570,7 @@ struct MaterialEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Material") {
+                Section {
                     TextField("Name", text: $model.name)
                         .accessibilityIdentifier("material-name")
                     Button("Choose from the Materials list") { showMaterials = true }
@@ -576,6 +584,8 @@ struct MaterialEditorView: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("material-units")
+                } header: {
+                    SectionTitle("Material")
                 }
                 Section {
                     CalcField(
@@ -633,7 +643,7 @@ struct MaterialEditorView: View {
                         .accessibilityIdentifier("material-reset-defaults")
                     }
                 } header: {
-                    Text("Speeds and feeds")
+                    SectionTitle("Speeds and feeds")
                 } footer: {
                     Text(speedFooter)
                 }
@@ -648,23 +658,27 @@ struct MaterialEditorView: View {
                         }
                         TapDrillRows(drills: model.drills, unit: model.unit, idPrefix: "material-drill")
                     } header: {
-                        Text("Tap drills")
+                        SectionTitle("Tap drills")
                     } footer: {
                         Text(model.useOwnPercent ? ShopCopy.tapDrillFooter : "This material uses the tap's thread %.")
                     }
                 } else {
-                    Section("Cut") {
+                    Section {
                         LengthField(title: "DOC", unit: model.unit, value: $model.doc)
                         if tool.kind == .endMill {
                             LengthField(title: "WOC", unit: model.unit, value: $model.woc)
                         } else {
                             LengthField(title: "Peck", unit: model.unit, value: $model.peck)
                         }
+                    } header: {
+                        SectionTitle("Cut")
                     }
                 }
-                Section("Notes") {
+                Section {
                     TextField("What worked, what to watch", text: $model.notes, axis: .vertical)
                         .lineLimit(3...6)
+                } header: {
+                    SectionTitle("Notes")
                 }
                 Text(ShopCopy.disclaimer)
                     .font(.footnote)
@@ -749,15 +763,17 @@ struct MaterialEditorView: View {
                             }
                         }
                     } header: {
-                        Text("Your names")
+                        SectionTitle("Your names")
                     } footer: {
                         Text("A name only: type the speeds yourself.")
                     }
                 }
-                Section("Add your own") {
+                Section {
                     TextField("Material name", text: $customName)
                     Button("Add") { addCustom() }
                         .disabled(customName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } header: {
+                    SectionTitle("Add your own")
                 }
             }
             .searchable(text: $materialQuery, prompt: "Search materials")

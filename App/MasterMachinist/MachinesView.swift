@@ -43,7 +43,7 @@ struct MachinesListView: View {
                 }
             } header: {
                 if !store.bench.machines.isEmpty {
-                    Text(store.bench.machines.count == 1 ? "1 machine" : "\(store.bench.machines.count) machines")
+                    SectionTitle(store.bench.machines.count == 1 ? "1 machine" : "\(store.bench.machines.count) machines")
                 }
             } footer: {
                 Text("Leave a limit at 0 for no limit. Speed & Feed keeps speeds and feeds inside these limits.")
@@ -51,7 +51,7 @@ struct MachinesListView: View {
         }
         .navigationTitle("Machines")
         .navigationDestination(item: $opened) { id in
-            MachineEditorView(machineID: id)
+            MachineEditorView(machineID: id).backLink("Machines")
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -146,7 +146,7 @@ struct MachineEditorView: View {
         let machine = store.bench.machines[index]
         return Form {
             UnitSwitchRow(unit: Binding(get: { unit }, set: { unitRaw = $0.rawValue }))
-            Section("Machine") {
+            Section {
                 TextField("Name", text: binding(index, \.name))
                     .font(.headline)
                     .accessibilityIdentifier("machine-name")
@@ -167,6 +167,8 @@ struct MachineEditorView: View {
                         Image(systemName: "chevron.up.chevron.down")
                     }
                 }
+            } header: {
+                SectionTitle("Machine")
             }
             Section {
                 NumberField(title: "Min RPM", unit: "RPM", value: binding(index, \.minRPM), digits: 0)
@@ -174,7 +176,7 @@ struct MachineEditorView: View {
                 NumberField(title: "Max feed", unit: unit.feedUnit,
                             value: FeedsUnits.length(binding(index, \.maxIPM), unit), digits: unit == .metric ? 0 : 1)
             } header: {
-                Text("Speed and feed")
+                SectionTitle("Speed and feed")
             } footer: {
                 Text("Max feed is the cutting feed (G1) the machine or your post allows, not rapid.")
             }
@@ -187,18 +189,22 @@ struct MachineEditorView: View {
                             digits: 0)
                 NumberField(title: "Peak torque to", unit: "RPM", value: binding(index, \.peakTorqueRPM), digits: 0)
             } header: {
-                Text("Spindle")
+                SectionTitle("Spindle")
             } footer: {
                 Text("Peak torque holds up to its RPM; above that the spindle gives its rated power. Leave the torque RPM at 0 if you don't know it. Low RPM cuts are checked against torque, fast ones against power.")
             }
-            Section("Travel") {
+            Section {
                 NumberField(title: "X", unit: unit.lengthUnit, value: FeedsUnits.length(binding(index, \.travelX), unit), digits: unit == .metric ? 0 : 2)
                 NumberField(title: "Y", unit: unit.lengthUnit, value: FeedsUnits.length(binding(index, \.travelY), unit), digits: unit == .metric ? 0 : 2)
                 NumberField(title: "Z", unit: unit.lengthUnit, value: FeedsUnits.length(binding(index, \.travelZ), unit), digits: unit == .metric ? 0 : 2)
+            } header: {
+                SectionTitle("Travel")
             }
-            Section("Notes") {
+            Section {
                 TextField("Control, coolant, quirks", text: binding(index, \.notes), axis: .vertical)
                     .lineLimit(3...6)
+            } header: {
+                SectionTitle("Notes")
             }
             Section {
                 Button(store.machineFeed.machineID == machine.id ? "In use on Speed & Feed" : "Use on Speed & Feed") {
@@ -245,7 +251,10 @@ enum MachineText {
             let value = unit == .metric ? machine.maxIPM * ShopMath.millimetersPerInch : machine.maxIPM
             specs.append("\(ShopFormat.integerGrouped(Int(value.rounded()))) \(unit == .metric ? "mm/min" : "ipm")")
         }
-        if machine.limits.maxHorsepower > 0 { specs.append("\(FeedsUnits.power(machine.limits.maxHorsepower, unit)) \(FeedsUnits.powerUnit(unit))") }
+        if machine.limits.maxHorsepower > 0 {
+            let power = unit == .metric ? machine.limits.maxHorsepower * FeedsSpeedsMath.horsepowerToKilowatts : machine.limits.maxHorsepower
+            specs.append("\(ShopFormat.trimmed(power, maxDigits: 1, minDigits: 0, locale: .current)) \(FeedsUnits.powerUnit(unit))")
+        }
         if !machine.spindleTaper.isEmpty { specs.append(machine.spindleTaper) }
         return ([machine.type.title] + specs.prefix(2)).joined(separator: " · ")
     }

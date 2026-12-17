@@ -129,7 +129,7 @@ struct LibraryView: View {
                 }
             }
             .navigationDestination(item: $openTool) { item in
-                ToolDetailView(toolID: item.id)
+                ToolDetailView(toolID: item.id).backLink("My Tools")
             }
             .task {
                 _ = LibraryController.preference(in: context)
@@ -171,7 +171,7 @@ struct LibraryView: View {
                 } else {
                     ForEach(shown) { tool in
                         NavigationLink {
-                            ToolDetailView(toolID: tool.id)
+                            ToolDetailView(toolID: tool.id).backLink("My Tools")
                         } label: {
                             toolRow(tool)
                         }
@@ -213,7 +213,7 @@ struct LibraryView: View {
                     }
                 }
             } header: {
-                Text(model.favoritesOnly ? "\(model.heading(count: shown.count)) · FAVORITES" : model.heading(count: shown.count))
+                SectionTitle(model.favoritesOnly ? "\(model.heading(count: shown.count)) · FAVORITES" : model.heading(count: shown.count))
             }
         }
         .listStyle(.insetGrouped)

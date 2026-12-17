@@ -86,7 +86,7 @@ struct MathScreen: View {
             .listStyle(.insetGrouped)
             .navigationTitle("Math")
             .navigationDestination(for: MathCard.self) { card in
-                MathDetail(card: card)
+                MathDetail(card: card).backLink("Math")
             }
         }
     }
@@ -325,7 +325,7 @@ struct ConverterCard: View {
                     inches = UnitConversion.inches(millimeters: millimeters)
                 }
             } header: {
-                Text("Inch ↔ mm")
+                SectionTitle("Inch ↔ mm")
             } footer: {
                 Text("Type in either field. 1 in = 25.4 mm.")
             }
@@ -336,7 +336,7 @@ struct ConverterCard: View {
                     .accessibilityIdentifier("result-fraction")
                 LabeledContent("Difference", value: decimal > 0 ? MathFormat.number(fraction.error) : "—")
             } header: {
-                Text("Decimal → fraction")
+                SectionTitle("Decimal → fraction")
             }
             Section {
                 NumberField(title: "Decimal degrees", unit: "°", value: $degrees, digits: 4, fixed: true) {
@@ -349,7 +349,7 @@ struct ConverterCard: View {
                 NumberField(title: "Minutes", unit: "′", value: $m, digits: 0) { degrees = ShopGeometry.decimalDegrees(degrees: d, minutes: m, seconds: s) }
                 NumberField(title: "Seconds", unit: "″", value: $s, digits: 2) { degrees = ShopGeometry.decimalDegrees(degrees: d, minutes: m, seconds: s) }
             } header: {
-                Text("Degrees ↔ degrees, minutes, seconds")
+                SectionTitle("Degrees ↔ degrees, minutes, seconds")
             }
         }
     }

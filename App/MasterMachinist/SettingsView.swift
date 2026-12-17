@@ -33,29 +33,31 @@ struct SettingsView: View {
                     .pickerStyle(.navigationLink)
                     .accessibilityIdentifier("settings-unit")
                 } header: {
-                    Text("Units")
+                    SectionTitle("Units")
                 } footer: {
                     Text("Every screen follows this, and the in | mm switch on any screen changes it too. Saved numbers stay the same.")
                 }
-                Section("Shop lists") {
+                Section {
                     NavigationLink {
-                        ManufacturersView()
+                        ManufacturersView().backLink("Settings")
                     } label: {
                         ValueRow(title: "Manufacturers", value: "\(store.manufacturers.count)")
                     }
                     .accessibilityIdentifier("settings-manufacturers")
+                } header: {
+                    SectionTitle("Shop lists")
                 }
                 Section {
                     ForEach(codes.machines) { machine in
                         NavigationLink {
-                            CodeFilesView(machine: machine)
+                            CodeFilesView(machine: machine).backLink("Settings")
                         } label: {
                             ValueRow(title: machine.name, value: machine.kinds.count == 1 ? "1 file" : "\(machine.kinds.count) files")
                         }
                         .accessibilityIdentifier("code-files-\(machine.id)")
                     }
                 } header: {
-                    Text("G-Code files")
+                    SectionTitle("G-Code files")
                 } footer: {
                     Text("Import, share, or restore each machine's code files.")
                 }
@@ -64,14 +66,14 @@ struct SettingsView: View {
                     actionRow("Export CSV") { exportCSV() }
                     actionRow("Import") { importer = true }
                 } header: {
-                    Text("Backup")
+                    SectionTitle("Backup")
                 } footer: {
                     Text("JSON is a full backup: tools, materials, notes, favorites, machines, and manufacturers. CSV is the same library as a spreadsheet. Nothing is uploaded.")
                 }
                 Section {
                     ValueRow(title: "Version", value: versionText)
                 } header: {
-                    Text("About")
+                    SectionTitle("About")
                 } footer: {
                     Text("MasterMachinist by Happyhaa LLC. The library stays on this iPhone, with no account and no network. A lost phone loses the library unless you exported a backup.")
                 }

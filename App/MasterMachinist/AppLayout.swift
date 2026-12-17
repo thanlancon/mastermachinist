@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import MachinistCore
 
 /// The one in | mm choice for the whole app. Every screen with numbers shows it as its first row.
@@ -160,5 +161,79 @@ struct StarTitleRow: View {
             .listRowBackground(Color.clear)
         }
         .listSectionSpacing(4)
+    }
+}
+
+/// A section heading in the pictures' style: small, gray, upper case.
+struct SectionTitle: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(Theme.secondary)
+            .textCase(.uppercase)
+    }
+}
+
+/// The back link in the pictures' style: "‹ Library" in blue, saying where you came from.
+private struct BackLink: ViewModifier {
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+
+    private var link: some View {
+        Button {
+            dismiss()
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "chevron.left")
+                    .font(.body.weight(.semibold))
+                Text(title)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(Theme.blue)
+        }
+        .accessibilityLabel(title)
+        .accessibilityIdentifier("back-link")
+    }
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content
+                .navigationBarBackButtonHidden(true)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { link }
+                        .sharedBackgroundVisibility(.hidden)
+                }
+        } else {
+            content
+                .navigationBarBackButtonHidden(true)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { link }
+                }
+        }
+    }
+}
+
+extension View {
+    /// Replaces the system back button with "‹ title", the screen this one was opened from.
+    func backLink(_ title: String) -> some View {
+        modifier(BackLink(title: title))
+    }
+}
+
+/// Keeps the edge swipe that goes back working when a screen uses its own back link.
+extension UINavigationController: @retroactive UIGestureRecognizerDelegate {
+    override open func viewDidLoad() {
+        super.viewDidLoad()
+        interactivePopGestureRecognizer?.delegate = self
+    }
+
+    public func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        viewControllers.count > 1
     }
 }

@@ -82,7 +82,7 @@ struct ComparatorScreen: View {
             .listStyle(.insetGrouped)
             .navigationTitle("Comparator")
             .navigationDestination(for: ComparatorCard.self) { card in
-                ComparatorDetail(card: card)
+                ComparatorDetail(card: card).backLink("Comparator")
             }
         }
     }
@@ -544,7 +544,7 @@ struct BestFitCircleCard: View {
                      ? "These points are in a line."
                      : "Type the points below: at least 3, more for a better fit. Roundness is the largest minus the smallest distance from the center to the points.")
             }
-            Section("Points") {
+            Section {
                 ForEach(0..<count, id: \.self) { i in
                     HStack(spacing: 8) {
                         Text("\(i + 1)")
@@ -569,6 +569,8 @@ struct BestFitCircleCard: View {
                         Label("Remove last point", systemImage: "minus.circle")
                     }
                 }
+            } header: {
+                SectionTitle("Points")
             }
         }
         .toolbar { ClearAll { entry = DiagramEntry(); count = 4 } }

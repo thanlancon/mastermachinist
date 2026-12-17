@@ -86,14 +86,18 @@ struct LibraryHomeView: View {
                 if searching {
                     LibrarySearchResults(query: query, tools: tools, unit: unit, openChartRow: { chartRow = $0 })
                 } else {
-                    Section("My shop") {
+                    Section {
                         link(.tools, "My Tools", "wrench.and.screwdriver.fill", Theme.blue, count: tools.count)
                         link(.materials, "Materials", "cube.fill", .green, count: store.book.materials.count)
                         link(.machines, "Machines", "gearshape.fill", .orange, count: store.bench.machines.count)
+                    } header: {
+                        SectionTitle("My shop")
                     }
-                    Section("Charts") {
+                    Section {
                         link(.tapChart, "Tap Chart", "tablecells", .indigo)
                         link(.drillChart, "Drill Chart", "ruler", .pink)
+                    } header: {
+                        SectionTitle("Charts")
                     }
                 }
             }
@@ -104,11 +108,11 @@ struct LibraryHomeView: View {
             .navigationTitle("Library")
             .navigationDestination(for: LibraryRoute.self) { route in
                 switch route {
-                case .tools: LibraryView()
-                case .materials: LibraryMaterialsScreen()
-                case .machines: LibraryMachinesScreen()
-                case .tapChart: ChartScreen()
-                case .drillChart: DrillChartScreen()
+                case .tools: LibraryView().backLink("Library")
+                case .materials: LibraryMaterialsScreen().backLink("Library")
+                case .machines: LibraryMachinesScreen().backLink("Library")
+                case .tapChart: ChartScreen().backLink("Library")
+                case .drillChart: DrillChartScreen().backLink("Library")
                 }
             }
             .sheet(item: $chartRow) { row in
@@ -169,41 +173,47 @@ struct LibrarySearchResults: View {
             ContentUnavailableView.search(text: query)
         }
         if !toolHits.isEmpty {
-            Section("My Tools") {
+            Section {
                 ForEach(toolHits) { tool in
                     NavigationLink {
-                        ToolDetailView(toolID: tool.id)
+                        ToolDetailView(toolID: tool.id).backLink("Library")
                     } label: {
                         TitleSubtitle(title: tool.name.isEmpty ? "Untitled" : tool.name,
                                       subtitle: LibraryText.subtitle(for: tool.snapshot(), unit: unit, locale: .current))
                     }
                 }
+            } header: {
+                SectionTitle("My Tools")
             }
         }
         if !materials.isEmpty {
-            Section("Materials") {
+            Section {
                 ForEach(materials) { material in
                     NavigationLink {
-                        CutMaterialEditor(materialID: material.id)
+                        CutMaterialEditor(materialID: material.id).backLink("Library")
                     } label: {
                         TitleSubtitle(title: material.values.name, subtitle: material.values.group)
                     }
                 }
+            } header: {
+                SectionTitle("Materials")
             }
         }
         if !machines.isEmpty {
-            Section("Machines") {
+            Section {
                 ForEach(machines) { machine in
                     NavigationLink {
-                        MachineEditorView(machineID: machine.id)
+                        MachineEditorView(machineID: machine.id).backLink("Library")
                     } label: {
                         TitleSubtitle(title: machine.name, subtitle: MachineText.summary(machine, unit: unit))
                     }
                 }
+            } header: {
+                SectionTitle("Machines")
             }
         }
         if !threads.isEmpty {
-            Section("Tap Chart") {
+            Section {
                 ForEach(threads) { row in
                     Button {
                         openChartRow(row)
@@ -213,14 +223,18 @@ struct LibrarySearchResults: View {
                     }
                     .buttonStyle(.plain)
                 }
+            } header: {
+                SectionTitle("Tap Chart")
             }
         }
         if !drills.isEmpty {
-            Section("Drill Chart") {
+            Section {
                 ForEach(drills) { drill in
                     ValueRow(title: drill.name,
                              value: "\(ShopFormat.fixed(drill.inches, fractionDigits: 4, locale: .current)) in · \(ShopFormat.fixed(drill.millimeters, fractionDigits: 3, locale: .current)) mm")
                 }
+            } header: {
+                SectionTitle("Drill Chart")
             }
         }
     }
@@ -235,13 +249,13 @@ struct CNCHomeView: View {
             List {
                 Section {
                     NavigationLink {
-                        MachineFeedScreen()
+                        MachineFeedScreen().backLink("CNC")
                     } label: {
                         MenuRow(title: "Speed & Feed", symbol: "gauge.with.dots.needle.67percent", color: .green)
                     }
                     .accessibilityIdentifier("cnc-speedFeed")
                     NavigationLink {
-                        GCodeMachinesView()
+                        GCodeMachinesView().backLink("CNC")
                     } label: {
                         MenuRow(title: "G-Code", symbol: "chevron.left.forwardslash.chevron.right", color: .purple)
                     }
