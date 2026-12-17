@@ -63,7 +63,7 @@ final class CodeReferenceTests: XCTestCase {
         let list = try machines()
         XCTAssertEqual(list.map(\.id), ["MakinoF5", "MilltronicsVM", "TRL16"])
         XCTAssertEqual(list.map(\.name), ["Makino F5", "Milltronics VM", "TRL16"])
-        XCTAssertEqual(list[0].kinds, [.gCode, .mCode, .macro, .variable])
+        XCTAssertEqual(list[0].kinds, [.gCode, .mCode, .macro, .variable, .probe])
         XCTAssertEqual(list[1].kinds, [.gCode, .mCode, .probe])
         XCTAssertEqual(list[2].kinds, [.gCode, .mCode])
         XCTAssertEqual(list[1].bundleName(.probe), "MilltronicsVM_Probe")
