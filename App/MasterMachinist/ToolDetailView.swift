@@ -17,6 +17,10 @@ struct ToolDetailView: View {
     private var tool: SDTool? { tools.first { $0.id == toolID } }
     private var preference: SDPreference? { preferences.first }
 
+    /// The one in | mm choice for the whole app.
+    @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
+    private var appUnit: UnitSystem { UnitSystem(rawValue: unitRaw) ?? .inch }
+
     var body: some View {
         Group {
             if let tool {
@@ -25,10 +29,12 @@ struct ToolDetailView: View {
                 ContentUnavailableView("Tool removed", systemImage: "trash", description: Text("This tool is no longer in the library."))
             }
         }
-        .navigationTitle(tool?.kind.title ?? "Tool")
+        .navigationTitle(tool.map { $0.name.isEmpty ? "Untitled" : $0.name } ?? "Tool")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if let tool {
+            // The big title with its star is the first row, so the bar shows only Back and Edit.
+            ToolbarItem(placement: .principal) { Text("") }
+            if tool != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Edit") { editing = true }
                 }
@@ -36,17 +42,17 @@ struct ToolDetailView: View {
         }
         .sheet(isPresented: $editing) {
             if let tool {
-                ToolEditorView(existing: tool, defaultUnit: preference?.defaultUnit ?? .inch) { _ in }
+                ToolEditorView(existing: tool, defaultUnit: appUnit) { _ in }
             }
         }
         .sheet(isPresented: $addingMaterial) {
             if let tool {
-                MaterialEditorView(tool: tool, existing: nil, unit: displayUnit(for: tool))
+                MaterialEditorView(tool: tool, existing: nil, unit: appUnit)
             }
         }
         .sheet(item: $editingMaterial) { material in
             if let tool {
-                MaterialEditorView(tool: tool, existing: material, unit: displayUnit(for: tool))
+                MaterialEditorView(tool: tool, existing: material, unit: appUnit)
             }
         }
         .navigationDestination(item: $openedCopy) { item in
@@ -60,155 +66,123 @@ struct ToolDetailView: View {
         }
     }
 
-    private func displayUnit(for tool: SDTool) -> UnitSystem {
-        tool.unitOverride ?? preference?.defaultUnit ?? .inch
-    }
-
     @ViewBuilder
     private func detail(_ tool: SDTool) -> some View {
-        let unit = displayUnit(for: tool)
-        ScrollView {
-            VStack(spacing: 12) {
-                header(tool, unit: unit)
-                if tool.kind == .tap {
-                    tapDrills(tool, unit: unit)
+        let unit = appUnit
+        List {
+            StarTitleRow(title: tool.name.isEmpty ? "Untitled" : tool.name, starred: tool.isFavorite, identifier: "tool-title", starIdentifier: "tool-favorite") {
+                tool.isFavorite.toggle()
+                context.saveOrReport()
+            }
+            UnitSwitchRow(unit: Binding(get: { appUnit }, set: { unitRaw = $0.rawValue }))
+            Section("Tool") {
+                toolRows(tool, unit: unit)
+            }
+            if tool.kind == .tap {
+                Section("Tap drills") {
+                    tapDrillRows(percent: tool.threadPercent, tool: tool, unit: unit, idPrefix: "detail-drill")
                 }
-                let materials = tool.materials.sorted { $0.sortIndex < $1.sortIndex }
-                if materials.isEmpty {
-                    ContentUnavailableView("No speeds yet", systemImage: "gauge.with.dots.needle.67percent", description: Text("Add a material. \(ShopCopy.noRecommendedSpeeds)"))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                } else {
-                    ForEach(materials) { material in
-                        Button {
-                            editingMaterial = material
-                        } label: {
-                            materialCard(material, tool: tool, unit: unit)
-                        }
-                        .buttonStyle(.plain)
+            }
+            let materials = tool.materials.sorted { $0.sortIndex < $1.sortIndex }
+            Section {
+                ForEach(materials) { material in
+                    Button {
+                        editingMaterial = material
+                    } label: {
+                        materialRow(material, tool: tool, unit: unit)
                     }
+                    .foregroundStyle(Theme.label)
+                    .accessibilityIdentifier("tool-material-\(material.name)")
                 }
                 Button {
                     addingMaterial = true
                 } label: {
                     Label("Add material", systemImage: "plus")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
                 }
-                .buttonStyle(.bordered)
                 .accessibilityIdentifier("add-material")
-                Text(footer(tool, unit: unit))
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            } header: {
+                Text("Speeds and feeds")
+            } footer: {
+                Text(materials.isEmpty ? "Add a material. \(ShopCopy.noRecommendedSpeeds)" : footer(tool, unit: unit))
+            }
+            if !tool.notes.isEmpty {
+                Section("Notes") {
+                    Text(tool.notes)
+                }
+            }
+            Section {
                 Button("Duplicate tool") {
                     if let id = LibraryController.duplicate(tool, in: context) {
                         openedCopy = OpenTool(id: id)
                     }
                 }
                 .accessibilityIdentifier("duplicate-tool")
-                .font(.subheadline)
                 Button("Delete tool", role: .destructive) {
                     confirmDelete = true
                 }
-                .font(.subheadline)
             }
-            .padding(16)
         }
-        .background(Theme.background)
+        .listStyle(.insetGrouped)
     }
 
-    private func header(_ tool: SDTool, unit: UnitSystem) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 8) {
-                if !tool.toolNumber.isEmpty || !tool.maker.isEmpty {
-                    Text([tool.toolNumber.isEmpty ? nil : "Tool \(tool.toolNumber)", tool.maker.isEmpty ? nil : tool.maker]
-                        .compactMap { $0 }
-                        .joined(separator: " · "))
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.secondary)
+    /// Type, sizes, flutes, tool material, and manufacturer as key and value rows.
+    @ViewBuilder
+    private func toolRows(_ tool: SDTool, unit: UnitSystem) -> some View {
+        ValueRow(title: "Type", value: tool.kind == .tap ? tool.tapType.title : tool.kind.title)
+        switch tool.kind {
+        case .endMill:
+            ValueRow(title: "Diameter", value: size(tool.diameterInches, unit: unit))
+            ValueRow(title: "Flutes", value: tool.fluteCount > 0 ? "\(tool.fluteCount)" : "—")
+        case .drill:
+            ValueRow(title: "Diameter", value: size(tool.diameterInches, unit: unit))
+            if tool.pointAngleDegrees > 0 {
+                ValueRow(title: "Point angle", value: "\(ShopFormat.trimmed(tool.pointAngleDegrees, maxDigits: 1, minDigits: 0, locale: .current))°")
+            }
+        case .tap:
+            let thread = ThreadName.display(size: tool.threadSize, series: tool.threadSeries)
+            if !thread.isEmpty { ValueRow(title: "Thread", value: thread) }
+            ValueRow(title: "Major Ø", value: size(tool.majorDiameterInches, unit: unit))
+            if tool.pitchInches > 0 {
+                if unit == .inch {
+                    ValueRow(title: "TPI", value: ShopFormat.trimmed(1 / tool.pitchInches, maxDigits: 1, minDigits: 0, locale: .current))
                 }
-                HStack(alignment: .top, spacing: 12) {
-                    Text(tool.name.isEmpty ? "Untitled" : tool.name)
-                        .font(.title.weight(.bold))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Button {
-                        tool.isFavorite.toggle()
-                        context.saveOrReport()
-                    } label: {
-                        Image(systemName: tool.isFavorite ? "star.fill" : "star")
-                            .font(.title2)
-                            .foregroundStyle(tool.isFavorite ? Theme.star : Theme.secondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(tool.isFavorite ? "Unfavorite" : "Favorite")
-                    .accessibilityIdentifier("tool-favorite")
-                }
-                Text(geometryLine(tool, unit: unit))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.secondary)
-                if !tool.notes.isEmpty {
-                    Text(tool.notes)
-                        .font(.subheadline)
-                }
-                Picker("Units", selection: Binding(
-                    get: { displayUnit(for: tool) },
-                    set: { newValue in
-                        tool.unitOverride = newValue
-                        tool.updatedAt = Date()
-                        context.saveOrReport()
-                    }
-                )) {
-                    Text("Inch").tag(UnitSystem.inch)
-                    Text("Metric").tag(UnitSystem.metric)
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("tool-units")
-                .padding(.top, 4)
+                ValueRow(title: "Pitch", value: size(tool.pitchInches, unit: unit))
             }
         }
+        ValueRow(title: "Tool material", value: tool.toolMaterial.title)
+        if !tool.coating.isEmpty { ValueRow(title: "Coating", value: tool.coating) }
+        ValueRow(title: "Manufacturer", value: tool.maker.isEmpty ? "—" : tool.maker)
+        if !tool.toolNumber.isEmpty { ValueRow(title: "Tool number", value: tool.toolNumber) }
+    }
+
+    /// One material: its name, then RPM and feed, then DOC, WOC, or peck.
+    private func materialRow(_ material: SDMaterial, tool: SDTool, unit: UnitSystem) -> some View {
+        let derived = CuttingMath.derive(
+            kind: tool.kind,
+            diameterInches: tool.cuttingDiameterInches,
+            flutes: tool.fluteCount,
+            pitchInches: tool.pitchInches,
+            inputs: CuttingInputs(surfaceFeetPerMinute: material.surfaceFeetPerMinute, chipInches: material.chipInches)
+        )
+        let feed = tool.kind == .tap ? derived.rigidTapInchesPerMinute : derived.inchesPerMinute
+        var parts = ["\(ShopFormat.rpm(derived.rpm, locale: .current)) rpm", "\(ShopFormat.feed(feed, unit: unit, locale: .current)) \(unit == .inch ? "ipm" : "mm/min")"]
+        let cuts = cutLine(material, tool: tool, unit: unit)
+        if !cuts.isEmpty { parts.append(cuts) }
+        if tool.kind == .tap, let percent = material.threadPercent {
+            parts.append("Thread \(ShopFormat.percent(percent, locale: .current))")
+        }
+        return HStack {
+            TitleSubtitle(title: material.name.isEmpty ? "Material" : material.name, subtitle: parts.joined(separator: " · "))
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Theme.tertiary)
+        }
+        .contentShape(Rectangle())
     }
 
     private func size(_ inches: Double, unit: UnitSystem) -> String {
         "\(ShopFormat.length(inches, unit: unit, locale: .current)) \(unit.lengthUnit)"
-    }
-
-    private func geometryLine(_ tool: SDTool, unit: UnitSystem) -> String {
-        switch tool.kind {
-        case .endMill:
-            var parts = ["End mill", size(tool.diameterInches, unit: unit)]
-            if tool.fluteCount > 0 { parts.append(tool.fluteCount == 1 ? "1 flute" : "\(tool.fluteCount) flutes") }
-            parts.append(tool.toolMaterial.title)
-            if !tool.coating.isEmpty { parts.append(tool.coating) }
-            return parts.joined(separator: " · ")
-        case .drill:
-            var parts = ["Drill", size(tool.diameterInches, unit: unit), tool.toolMaterial.title]
-            if tool.pointAngleDegrees > 0 { parts.append("\(ShopFormat.trimmed(tool.pointAngleDegrees, maxDigits: 1, minDigits: 0, locale: .current))°") }
-            return parts.joined(separator: " · ")
-        case .tap:
-            var parts: [String] = [tool.tapType.title, tool.toolMaterial.title]
-            let thread = ThreadName.display(size: tool.threadSize, series: tool.threadSeries)
-            if !thread.isEmpty { parts.append(thread) }
-            parts.append("Major Ø \(size(tool.majorDiameterInches, unit: unit))")
-            if unit == .inch, tool.pitchInches > 0 {
-                parts.append("\(ShopFormat.trimmed(1 / tool.pitchInches, maxDigits: 1, minDigits: 0, locale: .current)) TPI")
-            }
-            if tool.pitchInches > 0 { parts.append("Pitch \(size(tool.pitchInches, unit: unit))") }
-            return parts.joined(separator: " · ")
-        }
-    }
-
-    private func tapDrills(_ tool: SDTool, unit: UnitSystem) -> some View {
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Tap drills")
-                    .font(.headline)
-                tapDrillRows(percent: tool.threadPercent, tool: tool, unit: unit, idPrefix: "detail-drill")
-            }
-        }
     }
 
     /// Thread % above the inch and metric drills, the same order as every editor.
@@ -245,60 +219,6 @@ struct ToolDetailView: View {
         if tool.kind == .endMill, material.widthOfCutInches > 0 { parts.append("WOC \(size(material.widthOfCutInches, unit: unit))") }
         if tool.kind == .drill, material.peckInches > 0 { parts.append("Peck \(size(material.peckInches, unit: unit))") }
         return parts.joined(separator: " · ")
-    }
-
-    private func materialCard(_ material: SDMaterial, tool: SDTool, unit: UnitSystem) -> some View {
-        let inputs = CuttingInputs(surfaceFeetPerMinute: material.surfaceFeetPerMinute, chipInches: material.chipInches)
-        let derived = CuttingMath.derive(
-            kind: tool.kind,
-            diameterInches: tool.cuttingDiameterInches,
-            flutes: tool.fluteCount,
-            pitchInches: tool.pitchInches,
-            inputs: inputs
-        )
-        return Card {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(material.name.isEmpty ? "Material" : material.name)
-                    .font(.headline)
-                    .foregroundStyle(Theme.label)
-                if tool.kind == .tap {
-                    HStack(alignment: .top) {
-                        MetricColumn(title: unit == .inch ? "SFM" : "SMM", value: ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit, locale: .current), unit: unit.surfaceUnit)
-                        MetricColumn(title: "Pitch", value: tool.pitchInches > 0 ? ShopFormat.length(tool.pitchInches, unit: unit, locale: .current) : "—", unit: unit.revolutionUnit)
-                        MetricColumn(title: "RPM", value: ShopFormat.rpm(derived.rpm, locale: .current), unit: "rev/min")
-                        MetricColumn(title: unit == .inch ? "IPM" : "MMPM", value: ShopFormat.feed(derived.rigidTapInchesPerMinute, unit: unit, locale: .current), unit: unit.feedUnit)
-                    }
-                    if let percent = material.threadPercent {
-                        Text("Tap drills for this material")
-                            .font(.caption)
-                            .foregroundStyle(Theme.secondary)
-                        tapDrillRows(percent: percent, tool: tool, unit: unit, idPrefix: "material-detail-drill")
-                    }
-                } else {
-                    HStack(alignment: .top) {
-                        MetricColumn(title: unit == .inch ? "SFM" : "SMM", value: ShopFormat.surface(material.surfaceFeetPerMinute, unit: unit, locale: .current), unit: unit.surfaceUnit)
-                        if tool.kind == .drill {
-                            MetricColumn(title: unit == .inch ? "IPR" : "MMPR", value: ShopFormat.chip(material.chipInches, unit: unit, locale: .current), unit: unit.revolutionUnit)
-                        } else {
-                            MetricColumn(title: "FPT", value: ShopFormat.chip(material.chipInches, unit: unit, locale: .current), unit: unit.chipUnit)
-                        }
-                        MetricColumn(title: "RPM", value: ShopFormat.rpm(derived.rpm, locale: .current), unit: "rev/min")
-                        MetricColumn(title: unit == .inch ? "IPM" : "MMPM", value: ShopFormat.feed(derived.inchesPerMinute, unit: unit, locale: .current), unit: unit.feedUnit)
-                    }
-                    let cuts = cutLine(material, tool: tool, unit: unit)
-                    if !cuts.isEmpty {
-                        Text(cuts)
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.label)
-                    }
-                }
-                if !material.notes.isEmpty {
-                    Text(material.notes)
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.secondary)
-                }
-            }
-        }
     }
 
     private func valueRow(_ title: String, _ value: String) -> some View {

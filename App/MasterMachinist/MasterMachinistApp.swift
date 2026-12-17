@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import MachinistCore
 
 @main
 struct MasterMachinistApp: App {
@@ -92,8 +93,11 @@ enum StoreRecovery {
 }
 
 struct RootView: View {
+    @Environment(\.modelContext) private var context
     @State private var tab = 0
     @ObservedObject private var saves = SaveReporter.shared
+    /// The one in | mm choice for the whole app.
+    @AppStorage(AppUnit.key) private var unitRaw = ""
 
     /// CI passes `-TapDrillChart` so the chart screenshot is not the home screen.
     /// A normal launch stays on the Library list.
@@ -127,6 +131,22 @@ struct RootView: View {
             Button("OK", role: .cancel) { saves.message = nil }
         } message: {
             Text(saves.message ?? "")
+        }
+        .task {
+            // The first launch after the update starts from the Settings default the user picked before.
+            let preference = LibraryController.preference(in: context)
+            if UnitSystem(rawValue: unitRaw) == nil {
+                unitRaw = preference.defaultUnit.rawValue
+            }
+        }
+        .onChange(of: unitRaw) { _, newValue in
+            // Backups and new tools still read the Settings default, so keep it the same as the app-wide choice.
+            guard let unit = UnitSystem(rawValue: newValue) else { return }
+            let preference = LibraryController.preference(in: context)
+            if preference.defaultUnit != unit {
+                preference.defaultUnit = unit
+                context.saveOrReport()
+            }
         }
     }
 }

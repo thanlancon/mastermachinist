@@ -69,25 +69,38 @@ struct LibraryHomeView: View {
     @Query private var tools: [SDTool]
     @ObservedObject private var store = FeedsStore.shared
     @State private var path: [LibraryRoute]
+    @State private var query = ""
+    @State private var chartRow: TapChartRow?
+    @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
 
     init(opensOnChart: Bool = false) {
         _path = State(initialValue: opensOnChart ? [.tapChart] : [])
     }
 
+    private var unit: UnitSystem { UnitSystem(rawValue: unitRaw) ?? .inch }
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                Section("My shop") {
-                    link(.tools, "My Tools", "wrench.and.screwdriver.fill", Theme.blue, count: tools.count)
-                    link(.materials, "Materials", "cube.fill", .green, count: store.book.materials.count)
-                    link(.machines, "Machines", "gearshape.fill", .orange, count: store.bench.machines.count)
-                }
-                Section("Charts") {
-                    link(.tapChart, "Tap Chart", "tablecells", .indigo)
-                    link(.drillChart, "Drill Chart", "ruler", .pink)
+                if searching {
+                    LibrarySearchResults(query: query, tools: tools, unit: unit, openChartRow: { chartRow = $0 })
+                } else {
+                    Section("My shop") {
+                        link(.tools, "My Tools", "wrench.and.screwdriver.fill", Theme.blue, count: tools.count)
+                        link(.materials, "Materials", "cube.fill", .green, count: store.book.materials.count)
+                        link(.machines, "Machines", "gearshape.fill", .orange, count: store.bench.machines.count)
+                    }
+                    Section("Charts") {
+                        link(.tapChart, "Tap Chart", "tablecells", .indigo)
+                        link(.drillChart, "Drill Chart", "ruler", .pink)
+                    }
                 }
             }
             .listStyle(.insetGrouped)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search everything")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
             .navigationTitle("Library")
             .navigationDestination(for: LibraryRoute.self) { route in
                 switch route {
@@ -98,6 +111,9 @@ struct LibraryHomeView: View {
                 case .drillChart: DrillChartScreen()
                 }
             }
+            .sheet(item: $chartRow) { row in
+                TapChartDetailView(row: row)
+            }
         }
     }
 
@@ -106,6 +122,107 @@ struct LibraryHomeView: View {
             MenuRow(title: title, symbol: symbol, color: color, count: count)
         }
         .accessibilityIdentifier("library-\(route.rawValue)")
+    }
+}
+
+/// What the Library search bar finds: tools, materials, machines, tap chart threads, and drill sizes.
+struct LibrarySearchResults: View {
+    let query: String
+    let tools: [SDTool]
+    let unit: UnitSystem
+    let openChartRow: (TapChartRow) -> Void
+    @ObservedObject private var store = FeedsStore.shared
+
+    private var needle: String { LibraryText.normalize(query.trimmingCharacters(in: .whitespaces)) }
+
+    private var foundTools: [SDTool] {
+        tools.filter { LibraryText.matches($0.snapshot(), query: query) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private var foundMaterials: [CutMaterial] {
+        store.book.materials.filter { LibraryText.normalize($0.values.name + " " + $0.values.group).contains(needle) }
+    }
+
+    private var foundMachines: [MachineProfile] {
+        store.bench.machines.filter { LibraryText.normalize($0.name + " " + $0.type.title + " " + $0.spindleTaper).contains(needle) }
+    }
+
+    private var foundThreads: [TapChartRow] {
+        Array(TapChart.rows.filter { row in
+            LibraryText.normalize(row.designation + " " + row.drills.both.map(\.drill.name).joined(separator: " ")).contains(needle)
+        }.prefix(20))
+    }
+
+    private var foundDrills: [DrillSize] {
+        let all = DrillSizeChart.rows([.number, .letter, .fraction, .metric])
+        return Array(DrillSizeChart.search(all, query: query, metric: false).prefix(20))
+    }
+
+    var body: some View {
+        let toolHits = foundTools
+        let materials = foundMaterials
+        let machines = foundMachines
+        let threads = foundThreads
+        let drills = foundDrills
+        if toolHits.isEmpty && materials.isEmpty && machines.isEmpty && threads.isEmpty && drills.isEmpty {
+            ContentUnavailableView.search(text: query)
+        }
+        if !toolHits.isEmpty {
+            Section("My Tools") {
+                ForEach(toolHits) { tool in
+                    NavigationLink {
+                        ToolDetailView(toolID: tool.id)
+                    } label: {
+                        TitleSubtitle(title: tool.name.isEmpty ? "Untitled" : tool.name,
+                                      subtitle: LibraryText.subtitle(for: tool.snapshot(), unit: unit, locale: .current))
+                    }
+                }
+            }
+        }
+        if !materials.isEmpty {
+            Section("Materials") {
+                ForEach(materials) { material in
+                    NavigationLink {
+                        CutMaterialEditor(materialID: material.id)
+                    } label: {
+                        TitleSubtitle(title: material.values.name, subtitle: material.values.group)
+                    }
+                }
+            }
+        }
+        if !machines.isEmpty {
+            Section("Machines") {
+                ForEach(machines) { machine in
+                    NavigationLink {
+                        MachineEditorView(machineID: machine.id)
+                    } label: {
+                        TitleSubtitle(title: machine.name, subtitle: MachineText.summary(machine, unit: unit))
+                    }
+                }
+            }
+        }
+        if !threads.isEmpty {
+            Section("Tap Chart") {
+                ForEach(threads) { row in
+                    Button {
+                        openChartRow(row)
+                    } label: {
+                        TapChartRowView(row: row, name: row.designation)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        if !drills.isEmpty {
+            Section("Drill Chart") {
+                ForEach(drills) { drill in
+                    ValueRow(title: drill.name,
+                             value: "\(ShopFormat.fixed(drill.inches, fractionDigits: 4, locale: .current)) in · \(ShopFormat.fixed(drill.millimeters, fractionDigits: 3, locale: .current)) mm")
+                }
+            }
+        }
     }
 }
 

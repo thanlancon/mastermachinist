@@ -37,7 +37,7 @@ enum ComparatorCard: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .circle: return "circle.circle"
         case .intersection: return "xmark"
-        case .pointToPoint: return "point.topleft.down.to.point.bottomright.curvepath"
+        case .pointToPoint: return "arrow.left.and.right"
         case .pointToLine: return "arrow.down.to.line"
         case .lineToLine: return "equal"
         case .circleToCircle: return "circle.grid.2x1"
@@ -45,31 +45,41 @@ enum ComparatorCard: String, CaseIterable, Identifiable, Hashable {
         case .boltHoles: return "circle.dotted"
         }
     }
+
+    /// The icon color on the Comparator list.
+    var color: Color {
+        switch self {
+        case .circle: return Theme.blue
+        case .intersection: return .orange
+        case .pointToPoint: return .green
+        case .pointToLine: return .purple
+        case .lineToLine: return .red
+        case .circleToCircle: return .indigo
+        case .bestFit: return .orange
+        case .boltHoles: return Theme.blue
+        }
+    }
 }
 
 struct ComparatorScreen: View {
-    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
-
     var body: some View {
         NavigationStack {
-            ScrollView {
-                LazyVGrid(columns: columns, spacing: 12) {
+            List {
+                Section {
                     ForEach(ComparatorCard.allCases) { card in
                         NavigationLink(value: card) {
-                            ComparatorTile(card: card)
+                            HStack(spacing: 12) {
+                                MenuIcon(symbol: card.icon, color: card.color)
+                                TitleSubtitle(title: card.title, subtitle: card.subtitle)
+                            }
                         }
-                        .buttonStyle(.plain)
                         .accessibilityIdentifier("comparator-\(card.rawValue)")
                     }
+                } footer: {
+                    Text("Type the X and Y readings for each point. Lengths follow the in | mm switch at the top of each card. Angles are in degrees, counterclockwise from +X.")
                 }
-                .padding(16)
-                Text("Type the X and Y readings for each point, in the unit your readout shows. Angles are in degrees, counterclockwise from +X.")
-                    .font(.footnote)
-                    .foregroundStyle(Theme.secondary)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 16)
             }
-            .background(Theme.background)
+            .listStyle(.insetGrouped)
             .navigationTitle("Comparator")
             .navigationDestination(for: ComparatorCard.self) { card in
                 ComparatorDetail(card: card)
@@ -78,32 +88,9 @@ struct ComparatorScreen: View {
     }
 }
 
-private struct ComparatorTile: View {
-    var card: ComparatorCard
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: card.icon)
-                .font(.title2)
-                .foregroundStyle(Theme.blue)
-            Text(card.title)
-                .font(.headline)
-                .foregroundStyle(Theme.label)
-                .multilineTextAlignment(.leading)
-            Text(card.subtitle)
-                .font(.caption)
-                .foregroundStyle(Theme.secondary)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-        }
-        .frame(maxWidth: .infinity, minHeight: 110, alignment: .topLeading)
-        .padding(14)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-}
-
 struct ComparatorDetail: View {
     var card: ComparatorCard
+    @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
 
     var body: some View {
         Group {
@@ -118,8 +105,8 @@ struct ComparatorDetail: View {
             case .boltHoles: BoltHolesCard()
             }
         }
+        .environment(\.lengthUnit, UnitSystem(rawValue: unitRaw) ?? .inch)
         .navigationTitle(card.title)
-        .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -182,6 +169,8 @@ private func pointBox(_ name: String, _ caption: String, _ entry: Binding<Diagra
 // MARK: 1. Circle from 3 points
 
 struct ThreePointCircleCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let spots: Spots = [
         "p1": (0.155, 0.09), "p2": (0.845, 0.09), "p3": (0.155, 0.91), "center": (0.845, 0.91), "diameter": (0.5, 0.37),
     ]
@@ -234,6 +223,8 @@ struct ThreePointCircleCard: View {
 // MARK: 2. Line intersection
 
 struct IntersectionCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let spots: Spots = [
         "p1": (0.47, 0.09), "p2": (0.845, 0.09), "p3": (0.47, 0.91), "p4": (0.845, 0.91), "corner": (0.155, 0.30), "angle": (0.14, 0.80),
     ]
@@ -294,6 +285,8 @@ struct IntersectionCard: View {
 // MARK: 3. Point to point
 
 struct PointToPointCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let spots: Spots = [
         "p1": (0.155, 0.89), "p2": (0.845, 0.11), "distance": (0.34, 0.24), "dx": (0.55, 0.89), "dy": (0.86, 0.50), "angle": (0.13, 0.50),
     ]
@@ -343,6 +336,8 @@ struct PointToPointCard: View {
 // MARK: 4. Point to line
 
 struct PointToLineCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let spots: Spots = [
         "p1": (0.155, 0.90), "p2": (0.70, 0.90), "point": (0.155, 0.13), "distance": (0.86, 0.30),
     ]
@@ -392,6 +387,8 @@ struct PointToLineCard: View {
 // MARK: 5. Line to line
 
 struct LineToLineCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let spots: Spots = [
         "p1": (0.25, 0.11), "p2": (0.75, 0.11), "p3": (0.25, 0.89), "p4": (0.75, 0.89), "gap": (0.36, 0.51), "off": (0.74, 0.51),
     ]
@@ -442,6 +439,8 @@ struct LineToLineCard: View {
 // MARK: 6. Circle to circle
 
 struct CircleToCircleCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let spots: Spots = [
         "a1": (0.155, 0.10), "a2": (0.845, 0.10), "a3": (0.845, 0.37),
         "b1": (0.155, 0.70), "b2": (0.845, 0.63), "b3": (0.155, 0.90),
@@ -511,6 +510,8 @@ struct CircleToCircleCard: View {
 // MARK: 7. Best-fit circle
 
 struct BestFitCircleCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let spots: Spots = ["diameter": (0.5, 0.40), "center": (0.5, 0.665), "roundness": (0.845, 0.07)]
     @State private var entry = DiagramEntry()
     @State private var count = 4
@@ -577,6 +578,8 @@ struct BestFitCircleCard: View {
 // MARK: 8. Bolt circle from holes
 
 struct BoltHolesCard: View {
+    /// Read so the footers redraw when the in | mm switch changes.
+    @Environment(\.lengthUnit) private var lengthUnit
     private static let spots: Spots = [
         "h1": (0.155, 0.09), "h2": (0.155, 0.91), "h3": (0.845, 0.91), "diameter": (0.845, 0.08), "center": (0.5, 0.64),
     ]

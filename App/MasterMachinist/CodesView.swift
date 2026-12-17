@@ -157,15 +157,8 @@ struct GCodeMachinesView: View {
                         CodesScreen(machine: machine)
                     } label: {
                         HStack(spacing: 12) {
-                            MenuIcon(text: String(machine.name.prefix(1)), color: MenuIcon.palette[index % MenuIcon.palette.count])
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(machine.name)
-                                if !machine.details.isEmpty {
-                                    Text(machine.details)
-                                        .font(.caption)
-                                        .foregroundStyle(Theme.secondary)
-                                }
-                            }
+                            MenuIcon(text: Self.iconLetter(machine), color: MenuIcon.palette[index % MenuIcon.palette.count])
+                            TitleSubtitle(title: machine.name, subtitle: machine.details)
                         }
                     }
                     .accessibilityIdentifier("machine-\(machine.id)")
@@ -174,6 +167,16 @@ struct GCodeMachinesView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("G-Code")
+    }
+
+    /// L for a lathe, the model letters when the name ends in them (Milltronics VM gives V), or the first letter.
+    static func iconLetter(_ machine: CodeMachine) -> String {
+        if machine.details.lowercased().contains("lathe") { return "L" }
+        let words = machine.name.split(separator: " ")
+        if words.count > 1, let last = words.last, last.allSatisfy(\.isLetter) {
+            return String(last.prefix(1)).uppercased()
+        }
+        return String(machine.name.prefix(1)).uppercased()
     }
 }
 
@@ -214,53 +217,55 @@ struct CodesScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
+        List {
             if machine.kinds.count > 1 {
-                Picker("File", selection: $kindRaw) {
-                    ForEach(machine.kinds) { k in
-                        Text(k.tabTitle).tag(k.rawValue)
+                TabsRow(title: "File", selection: $kindRaw, options: machine.kinds.map { ($0.rawValue, $0.tabTitle) }, identifier: "codes-filter")
+            }
+            let items = shown
+            if !library.problems(machine).isEmpty && library.entries(machine).isEmpty {
+                ContentUnavailableView("Reference files missing", systemImage: "doc.questionmark",
+                                       description: Text(library.problems(machine).joined(separator: "\n")))
+            } else if items.isEmpty {
+                ContentUnavailableView(favoritesOnly ? "No favorites here" : "No matches",
+                                       systemImage: favoritesOnly ? "star" : "magnifyingglass",
+                                       description: Text(favoritesOnly ? "Star a code to keep it here. Turn off Favorites only in ⋯ to see every code." : "Try a code like G83 or a word like peck."))
+            } else if searching {
+                Section(items.count == 1 ? "1 code" : "\(items.count) codes") {
+                    ForEach(items) { row($0) }
+                }
+            } else {
+                ForEach(CodeReference.grouped(items)) { section in
+                    Section(section.name) {
+                        ForEach(section.entries) { row($0) }
                     }
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("codes-filter")
-                .padding(.horizontal, 16)
             }
-
-            searchField
-                .padding(.horizontal, 16)
-
-            HStack(spacing: 8) {
-                chip("Favorites", systemImage: "star", selected: favoritesOnly) { favoritesOnly.toggle() }
-                    .accessibilityIdentifier("codes-favorites")
-                Spacer()
-                Text("\(shown.count) shown")
-                    .font(.caption)
-                    .foregroundStyle(Theme.secondary)
-            }
-            .padding(.horizontal, 16)
-
-            list
         }
-        .padding(.top, 8)
-        .background(Theme.background)
+        .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.immediately)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: machine.kinds.contains(.macro) ? "Search G43, coolant, probe…" : "Search codes")
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
         .navigationTitle(machine.name)
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    if hasOtherMachineRows {
-                        Toggle("Show codes for other machines", isOn: $showOtherMachines)
+                MoreMenu(identifier: "codes-options") {
+                    Section("Show") {
+                        Toggle("Favorites only", isOn: $favoritesOnly)
+                            .accessibilityIdentifier("codes-favorites")
+                        if hasOtherMachineRows {
+                            Toggle("Codes for other machines", isOn: $showOtherMachines)
+                        }
                     }
-                    Button {
-                        showFiles = true
-                    } label: {
-                        Label("Import or share CSV files", systemImage: "square.and.arrow.down")
+                    Section("Files") {
+                        Button {
+                            showFiles = true
+                        } label: {
+                            Label("Import or share CSV files", systemImage: "square.and.arrow.down")
+                        }
                     }
-                } label: {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
                 }
-                .accessibilityLabel("Options")
-                .accessibilityIdentifier("codes-options")
             }
         }
         .navigationDestination(item: $opened) { entry in
@@ -271,111 +276,35 @@ struct CodesScreen: View {
         }
     }
 
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Theme.secondary)
-            TextField("Search a code or a word", text: $query)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("codes-search")
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Theme.tertiary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Theme.searchFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    @ViewBuilder
-    private var list: some View {
-        let items = shown
-        if !library.problems(machine).isEmpty && library.entries(machine).isEmpty {
-            ContentUnavailableView("Reference files missing", systemImage: "doc.questionmark",
-                                   description: Text(library.problems(machine).joined(separator: "\n")))
-        } else if items.isEmpty {
-            ContentUnavailableView(favoritesOnly ? "No favorites here" : "No matches",
-                                   systemImage: favoritesOnly ? "star" : "magnifyingglass",
-                                   description: Text(favoritesOnly ? "Star a code to keep it here." : "Try a code like G83 or a word like peck."))
-        } else {
-            List {
-                if searching {
-                    ForEach(items) { row($0) }
-                } else {
-                    ForEach(CodeReference.grouped(items)) { section in
-                        Section(section.name) {
-                            ForEach(section.entries) { row($0) }
-                        }
-                    }
-                }
-            }
-            .listStyle(.insetGrouped)
-            .scrollDismissesKeyboard(.immediately)
-        }
-    }
-
     private func row(_ entry: CodeEntry) -> some View {
         Button {
             opened = entry
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(entry.code)
-                    .font(.system(.body, design: .monospaced).weight(.bold))
-                    .foregroundStyle(Theme.blue)
-                    .frame(minWidth: 64, alignment: .leading)
+            HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(entry.name)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.label)
-                        if favorites.contains(entry.id) {
-                            Image(systemName: "star.fill")
-                                .font(.caption2)
-                                .foregroundStyle(Theme.star)
-                        }
-                    }
-                    if !entry.summary.isEmpty {
-                        Text(entry.summary)
-                            .font(.caption)
-                            .foregroundStyle(Theme.secondary)
-                            .lineLimit(2)
-                    }
+                    (Text(entry.code).fontWeight(.bold) + Text(" ") + Text(entry.name))
+                        .foregroundStyle(Theme.label)
+                        .lineLimit(2)
                     if searching {
                         Text(entry.kind.title)
-                            .font(.caption2)
-                            .foregroundStyle(Theme.tertiary)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.secondary)
                     }
                 }
+                if favorites.contains(entry.id) {
+                    Image(systemName: "star.fill")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.star)
+                }
                 Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.tertiary)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("code-row-\(entry.code)")
-    }
-
-    private func chip(_ title: String, systemImage: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: selected ? "\(systemImage).fill" : systemImage)
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .foregroundStyle(selected ? Color.white : Theme.blue)
-            .background(Capsule().fill(selected ? Theme.blue : Theme.blue.opacity(0.12)))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -390,26 +319,41 @@ struct CodeDetailView: View {
 
     private var isFavorite: Bool { CodeFavorites.decode(favoritesRaw).contains(entry.id) }
 
+    /// Syntax sits in the first card with the name; Example and Notes get their own cards below the letters.
+    private var syntax: CodeField? { entry.details.first { $0.label.lowercased() == "syntax" } }
+    private var otherDetails: [CodeField] { entry.details.filter { $0.label.lowercased() != "syntax" } }
+
     var body: some View {
         List {
+            StarTitleRow(title: entry.code, starred: isFavorite, identifier: "code-detail-code", starIdentifier: "code-favorite") {
+                var set = CodeFavorites.decode(favoritesRaw)
+                if set.contains(entry.id) { set.remove(entry.id) } else { set.insert(entry.id) }
+                favoritesRaw = CodeFavorites.encode(set)
+            }
             Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(entry.code)
-                        .font(.system(.largeTitle, design: .monospaced).weight(.bold))
-                        .foregroundStyle(Theme.blue)
-                        .accessibilityIdentifier("code-detail-code")
-                    Text(entry.name)
-                        .font(.title3.weight(.semibold))
-                    Text(subtitle)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("NAME")
                         .font(.caption)
                         .foregroundStyle(Theme.secondary)
+                    Text(entry.name)
                     if !entry.summary.isEmpty {
                         Text(entry.summary)
-                            .font(.body)
-                            .padding(.top, 4)
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.secondary)
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.vertical, 2)
+                if let syntax {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("SYNTAX")
+                            .font(.caption)
+                            .foregroundStyle(Theme.secondary)
+                        CopyableCode(text: syntax.value, identifier: "copy-\(syntax.label)")
+                    }
+                    .padding(.vertical, 2)
+                }
+            } footer: {
+                Text(subtitle)
             }
 
             if !entry.letters.isEmpty {
@@ -418,12 +362,13 @@ struct CodeDetailView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 12) {
                             if !letter.letter.isEmpty {
                                 Text(letter.letter)
-                                    .font(.system(.body, design: .monospaced).weight(.bold))
+                                    .font(.body.weight(.semibold))
                                     .foregroundStyle(Theme.blue)
                                     .frame(minWidth: 28, alignment: .leading)
                             }
                             Text(letter.meaning)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .foregroundStyle(Theme.label)
                             if !letter.variable.isEmpty {
                                 Text(letter.variable)
                                     .font(.system(.callout, design: .monospaced))
@@ -438,23 +383,10 @@ struct CodeDetailView: View {
                 }
             }
 
-            ForEach(entry.details, id: \.self) { field in
+            ForEach(otherDetails, id: \.self) { field in
                 Section(field.label) {
                     if field.isProgramText {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(field.value)
-                                .font(.system(.callout, design: .monospaced))
-                                .textSelection(.enabled)
-                            Button {
-                                UIPasteboard.general.string = field.value
-                                copied = field.label
-                            } label: {
-                                Label(copied == field.label ? "Copied" : "Copy", systemImage: copied == field.label ? "checkmark" : "doc.on.doc")
-                                    .font(.caption.weight(.semibold))
-                            }
-                            .buttonStyle(.borderless)
-                            .accessibilityIdentifier("copy-\(field.label)")
-                        }
+                        CopyableCode(text: field.value, identifier: "copy-\(field.label)")
                     } else {
                         Text(field.value)
                             .textSelection(.enabled)
@@ -495,22 +427,12 @@ struct CodeDetailView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(entry.code)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // The big title with its star is the first row, so the bar shows only Back.
+            ToolbarItem(placement: .principal) { Text("") }
+        }
         .navigationDestination(item: $opened) { target in
             CodeDetailView(entry: target)
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    var set = CodeFavorites.decode(favoritesRaw)
-                    if set.contains(entry.id) { set.remove(entry.id) } else { set.insert(entry.id) }
-                    favoritesRaw = CodeFavorites.encode(set)
-                } label: {
-                    Image(systemName: isFavorite ? "star.fill" : "star")
-                        .foregroundStyle(isFavorite ? Theme.star : Theme.blue)
-                }
-                .accessibilityLabel(isFavorite ? "Remove favorite" : "Add favorite")
-                .accessibilityIdentifier("code-favorite")
-            }
         }
     }
 
@@ -538,7 +460,7 @@ struct CodeFilesMachinesView: View {
                     NavigationLink {
                         CodeFilesView(machine: machine)
                     } label: {
-                        LabeledContent(machine.name, value: machine.kinds.count == 1 ? "1 file" : "\(machine.kinds.count) files")
+                        ValueRow(title: machine.name, value: machine.kinds.count == 1 ? "1 file" : "\(machine.kinds.count) files")
                     }
                     .accessibilityIdentifier("code-files-\(machine.id)")
                 }
@@ -547,7 +469,6 @@ struct CodeFilesMachinesView: View {
             }
         }
         .navigationTitle("G-Code files")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -560,45 +481,57 @@ struct CodeFilesView: View {
     @State private var confirmRestore: CodeKind?
     @State private var message: String?
 
+    @State private var chosen: CodeKind?
+
     var body: some View {
         Form {
-            ForEach(machine.kinds) { kind in
-                Section {
-                    LabeledContent("Rows", value: "\(library.entries(machine, of: kind).count)")
-                    LabeledContent("In use", value: sourceText(kind))
-                        .accessibilityIdentifier("code-file-source-\(kind.rawValue)")
+            Section {
+                ForEach(machine.kinds) { kind in
                     Button {
-                        importing = kind
+                        chosen = kind
                     } label: {
-                        Label("Import \(kind.fileName).csv", systemImage: "square.and.arrow.down")
-                    }
-                    .accessibilityIdentifier("code-file-import-\(kind.rawValue)")
-                    Button {
-                        if let url = library.currentURL(machine, kind) { share = SharePayload(url: shareCopy(url, kind: kind)) }
-                    } label: {
-                        Label("Share the file in use", systemImage: "square.and.arrow.up")
-                    }
-                    .accessibilityIdentifier("code-file-share-\(kind.rawValue)")
-                    if library.importedDate(machine, kind) != nil {
-                        Button(role: .destructive) {
-                            confirmRestore = kind
-                        } label: {
-                            Label("Go back to the app's file", systemImage: "arrow.uturn.backward")
+                        HStack {
+                            TitleSubtitle(title: fileTitle(kind), subtitle: "\(sourceText(kind)) · \(countText(kind))")
+                                .foregroundStyle(Theme.label)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.tertiary)
                         }
-                        .accessibilityIdentifier("code-file-restore-\(kind.rawValue)")
+                        .contentShape(Rectangle())
                     }
-                } header: {
-                    Text(kind.title)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("code-file-\(kind.rawValue)")
                 }
+            } header: {
+                Text("Files")
+            } footer: {
+                Text("Tap a file to import, share, or restore the built-in copy.")
             }
             Section {
                 Text("Share a file, edit it in Excel, save it as CSV UTF-8, then import it here. Keep the header row. Columns are found by name: Code (Variable in Variables.csv) and Name are needed; Group, Summary, Letters, Availability, Related, and Keywords are used when present; any other column shows as its own section. In Letters, write each letter as \"X: what it does\" and split them with \";\". Add [#2] at the end to show the macro variable it fills. A file that cannot be read is not used, and the one in use stays.")
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
+            } header: {
+                Text("Editing a file")
             }
         }
+        .confirmationDialog(chosen.map { fileTitle($0) } ?? "File", isPresented: Binding(
+            get: { chosen != nil },
+            set: { if !$0 { chosen = nil } }
+        ), titleVisibility: .visible, presenting: chosen) { kind in
+            Button("Import \(kind.fileName).csv") { importing = kind }
+            Button("Share the file in use") {
+                if let url = library.currentURL(machine, kind) { share = SharePayload(url: shareCopy(url, kind: kind)) }
+            }
+            if library.importedDate(machine, kind) != nil {
+                Button("Go back to the built-in file", role: .destructive) { confirmRestore = kind }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { kind in
+            Text("\(sourceText(kind)) · \(countText(kind))")
+        }
         .navigationTitle(machine.name)
-        .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: Binding(
             get: { importing != nil },
             set: { if !$0 { importing = nil } }
@@ -630,8 +563,23 @@ struct CodeFilesView: View {
     }
 
     private func sourceText(_ kind: CodeKind) -> String {
-        guard let date = library.importedDate(machine, kind) else { return "App's file" }
-        return "Imported \(date.formatted(date: .abbreviated, time: .shortened))"
+        guard let date = library.importedDate(machine, kind) else { return "Built in" }
+        return "Imported \(date.formatted(.dateTime.month(.abbreviated).day()))"
+    }
+
+    private func fileTitle(_ kind: CodeKind) -> String {
+        switch kind {
+        case .gCode: return "G codes"
+        case .mCode: return "M codes"
+        case .probe: return "Probe codes"
+        case .macro, .variable: return kind.title
+        }
+    }
+
+    private func countText(_ kind: CodeKind) -> String {
+        let count = library.entries(machine, of: kind).count
+        let word = (kind == .macro || kind == .variable) ? "items" : "codes"
+        return "\(count) \(word)"
     }
 
     /// A copy named like the original, so it arrives in Files or mail as GCodes.csv and not as a temp name.

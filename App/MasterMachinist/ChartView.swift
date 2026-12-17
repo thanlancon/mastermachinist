@@ -18,13 +18,16 @@ private enum ChartFamily: String, CaseIterable, Identifiable {
 /// Tap a row for its details, or swipe it to copy it into the Library.
 struct ChartScreen: View {
     @Environment(\.modelContext) private var context
-    @State private var family: ChartFamily = .unc
-    @State private var metricFine = false
+    /// Inch or Metric, then Coarse or Fine: inch coarse is UNC, inch fine is UNF.
+    @State private var metric = false
+    @State private var fine = false
+    private var family: ChartFamily { metric ? .metric : (fine ? .unf : .unc) }
+    private var metricFine: Bool { fine }
     @State private var query = ""
     @State private var addedMessage: String?
     @State private var selected: TapChartRow?
     /// The chart description and calculation note; the choice is remembered.
-    @AppStorage("tapChartNotesShown") private var notesShown = true
+    @AppStorage("tapChartNotesShown") private var notesShown = false
 
     private var visible: [TapChartRow] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -59,110 +62,82 @@ struct ChartScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Picker("Series", selection: $family) {
-                ForEach(ChartFamily.allCases) { item in
-                    Text(item.title).tag(item)
-                }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-
-            if family == .metric {
-                Picker("Pitch", selection: $metricFine) {
-                    Text("Coarse").tag(false)
-                    Text("Fine").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-            }
-
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
-                TextField("Search thread or drill", text: $query)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("chart-search")
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(Theme.searchFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .padding(.horizontal, 16)
-
-            List {
+        List {
+            TabsRow(title: "System", selection: $metric, options: [(false, "Inch"), (true, "Metric")], identifier: "chart-system")
+            TabsRow(title: "Pitch", selection: $fine, options: [(false, "Coarse"), (true, "Fine")], identifier: "chart-pitch")
+            if notesShown {
                 Section {
+                    Label(ShopCopy.disclaimer, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.label)
+                        .accessibilityIdentifier("chart-safety-note")
+                    Text(footnote)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("How the numbers are calculated")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.label)
+                        Text(calculationNote)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.secondary)
+                    }
+                }
+            }
+            Section {
+                if visible.isEmpty {
+                    Text("No rows")
+                        .foregroundStyle(Theme.secondary)
+                }
+                ForEach(visible) { row in
+                    Button {
+                        selected = row
+                    } label: {
+                        chartRow(row)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .swipeActions {
+                        Button {
+                            addToLibrary(row)
+                        } label: {
+                            Label("Add to Library", systemImage: "plus.rectangle.on.folder")
+                        }
+                        .tint(Theme.blue)
+                    }
+                    .contextMenu {
+                        Button {
+                            addToLibrary(row)
+                        } label: {
+                            Label("Add to Library", systemImage: "plus.rectangle.on.folder")
+                        }
+                    }
+                }
+            } header: {
+                TapChartHeader()
+            } footer: {
+                if !notesShown {
+                    Text("⋯ shows the notes: where the numbers come from and how they are worked out.")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search 1/4-20, M6")
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .navigationTitle("Tap Drill Chart")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                MoreMenu(identifier: "chart-more") {
                     Button {
                         withAnimation { notesShown.toggle() }
                     } label: {
-                        HStack {
-                            Text(notesShown ? "Hide notes" : "Show notes")
-                                .font(.footnote.weight(.semibold))
-                            Spacer()
-                            Image(systemName: "chevron.down")
-                                .font(.footnote.weight(.semibold))
-                                .rotationEffect(.degrees(notesShown ? 180 : 0))
-                        }
-                        .foregroundStyle(Theme.blue)
-                        .contentShape(Rectangle())
+                        Label(notesShown ? "Hide notes" : "Show notes", systemImage: notesShown ? "eye.slash" : "info.circle")
                     }
-                    .buttonStyle(.plain)
                     .accessibilityIdentifier("chart-notes-toggle")
-                    if notesShown {
-                        Label(ShopCopy.disclaimer, systemImage: "exclamationmark.triangle")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.label)
-                            .accessibilityIdentifier("chart-safety-note")
-                        Text(footnote)
-                            .font(.footnote)
-                            .foregroundStyle(Theme.secondary)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("How the numbers are calculated")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Theme.label)
-                            Text(calculationNote)
-                                .font(.footnote)
-                                .foregroundStyle(Theme.secondary)
-                        }
-                    }
-                }
-                Section {
-                    if visible.isEmpty {
-                        Text("No rows")
-                            .foregroundStyle(Theme.secondary)
-                    }
-                    ForEach(visible) { row in
-                        Button {
-                            selected = row
-                        } label: {
-                            chartRow(row)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .swipeActions {
-                            Button {
-                                addToLibrary(row)
-                            } label: {
-                                Label("Add to Library", systemImage: "plus.rectangle.on.folder")
-                            }
-                            .tint(Theme.blue)
-                        }
-                        .contextMenu {
-                            Button {
-                                addToLibrary(row)
-                            } label: {
-                                Label("Add to Library", systemImage: "plus.rectangle.on.folder")
-                            }
-                        }
-                    }
-                } header: {
-                    TapChartHeader()
                 }
             }
-            .listStyle(.plain)
         }
-        .background(Theme.background)
-        .navigationTitle("Tap Drill Chart")
-        .navigationBarTitleDisplayMode(.inline)
         .alert(addedMessage ?? "", isPresented: Binding(
             get: { addedMessage != nil },
             set: { if !$0 { addedMessage = nil } }

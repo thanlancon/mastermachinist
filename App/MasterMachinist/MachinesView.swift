@@ -25,18 +25,13 @@ struct MachinesListView: View {
                         opened = machine.id
                     } label: {
                         HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(machine.name.isEmpty ? "Untitled machine" : machine.name)
-                                    .font(.headline)
-                                    .foregroundStyle(Theme.label)
-                                Text(MachineText.summary(machine, unit: unit))
-                                    .font(.caption)
-                                    .foregroundStyle(Theme.secondary)
-                            }
+                            TitleSubtitle(title: machine.name.isEmpty ? "Untitled machine" : machine.name,
+                                          subtitle: MachineText.summary(machine, unit: unit))
+                                .foregroundStyle(Theme.label)
                             Spacer()
                             Image(systemName: "chevron.right")
                                 .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Theme.secondary)
+                                .foregroundStyle(Theme.tertiary)
                         }
                         .contentShape(Rectangle())
                     }
@@ -46,34 +41,30 @@ struct MachinesListView: View {
                         Button("Delete", role: .destructive) { pendingDelete = machine }
                     }
                 }
+            } header: {
+                if !store.bench.machines.isEmpty {
+                    Text(store.bench.machines.count == 1 ? "1 machine" : "\(store.bench.machines.count) machines")
+                }
+            } footer: {
+                Text("Leave a limit at 0 for no limit. Speed & Feed keeps speeds and feeds inside these limits.")
             }
-            Section {
+        }
+        .navigationTitle("Machines")
+        .navigationDestination(item: $opened) { id in
+            MachineEditorView(machineID: id)
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     let machine = MachineProfile(name: "Machine \(store.bench.machines.count + 1)")
                     store.bench.machines.append(machine)
                     if store.bench.selectedMachineID == nil { store.bench.selectedMachineID = machine.id }
                     opened = machine.id
                 } label: {
-                    Label("Add machine", systemImage: "plus")
+                    Image(systemName: "plus")
                 }
+                .accessibilityLabel("Add machine")
                 .accessibilityIdentifier("add-machine")
-            } footer: {
-                Text("Leave a limit at 0 for no limit. Speed & Feed keeps speeds and feeds inside these limits.")
-            }
-        }
-        .navigationTitle("Machines")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $opened) { id in
-            MachineEditorView(machineID: id)
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Picker("Units", selection: $unitRaw) {
-                    Text("in").tag(UnitSystem.inch.rawValue)
-                    Text("mm").tag(UnitSystem.metric.rawValue)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 100)
             }
         }
         .confirmationDialog("Delete this machine?", isPresented: Binding(
@@ -119,18 +110,9 @@ struct MachineEditorView: View {
                 ContentUnavailableView("Machine removed", systemImage: "trash")
             }
         }
-        .navigationTitle("Machine")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(index.map { store.bench.machines[$0].name.isEmpty ? "Machine" : store.bench.machines[$0].name } ?? "Machine")
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Picker("Units", selection: $unitRaw) {
-                    Text("in").tag(UnitSystem.inch.rawValue)
-                    Text("mm").tag(UnitSystem.metric.rawValue)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 100)
-            }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
                 Button("Done") { Keyboard.endEditing() }
@@ -163,6 +145,7 @@ struct MachineEditorView: View {
     private func form(_ index: Int) -> some View {
         let machine = store.bench.machines[index]
         return Form {
+            UnitSwitchRow(unit: Binding(get: { unit }, set: { unitRaw = $0.rawValue }))
             Section("Machine") {
                 TextField("Name", text: binding(index, \.name))
                     .font(.headline)
@@ -254,14 +237,17 @@ enum MachineText {
             : ShopFormat.fixed(ipm, fractionDigits: 1, locale: .current)
     }
 
+    /// The list subtitle: type, then up to two specs, such as "VMC · 20,000 rpm · 787 ipm".
     static func summary(_ machine: MachineProfile, unit: UnitSystem) -> String {
-        var parts = [machine.type.title]
-        if machine.limits.maxRPM > 0 { parts.append("\(ShopFormat.integerGrouped(Int(machine.limits.maxRPM))) RPM") }
-        if machine.limits.maxHorsepower > 0 { parts.append("\(FeedsUnits.power(machine.limits.maxHorsepower, unit)) \(FeedsUnits.powerUnit(unit))") }
-        if machine.peakTorque > 0 { parts.append("\(torque(machine.peakTorque, unit)) \(torqueUnit(unit))") }
-        if machine.maxIPM > 0 { parts.append("\(feed(machine.maxIPM, unit)) \(unit.feedUnit)") }
-        if !machine.spindleTaper.isEmpty { parts.append(machine.spindleTaper) }
-        return parts.joined(separator: " · ")
+        var specs: [String] = []
+        if machine.limits.maxRPM > 0 { specs.append("\(ShopFormat.integerGrouped(Int(machine.limits.maxRPM))) rpm") }
+        if machine.maxIPM > 0 {
+            let value = unit == .metric ? machine.maxIPM * ShopMath.millimetersPerInch : machine.maxIPM
+            specs.append("\(ShopFormat.integerGrouped(Int(value.rounded()))) \(unit == .metric ? "mm/min" : "ipm")")
+        }
+        if machine.limits.maxHorsepower > 0 { specs.append("\(FeedsUnits.power(machine.limits.maxHorsepower, unit)) \(FeedsUnits.powerUnit(unit))") }
+        if !machine.spindleTaper.isEmpty { specs.append(machine.spindleTaper) }
+        return ([machine.type.title] + specs.prefix(2)).joined(separator: " · ")
     }
 }
 
@@ -327,7 +313,6 @@ struct ManufacturersView: View {
             }
         }
         .navigationTitle("Manufacturers")
-        .navigationBarTitleDisplayMode(.inline)
         .task { store.absorbManufacturers(tools.map(\.maker)) }
         .alert("Rename manufacturer", isPresented: Binding(
             get: { renaming != nil },

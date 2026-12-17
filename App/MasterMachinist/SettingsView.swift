@@ -9,8 +9,9 @@ struct SettingsView: View {
     @Query private var customs: [SDCustomMaterial]
     @Query private var preferences: [SDPreference]
 
-    @State private var pendingUnit: UnitSystem?
-    @State private var confirmUnit = false
+    @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
+    @ObservedObject private var store = FeedsStore.shared
+    @ObservedObject private var codes = CodeLibrary.shared
     @State private var importer = false
     @State private var pendingImport: LibrarySnapshot?
     @State private var share: SharePayload?
@@ -21,63 +22,61 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Units") {
-                    Picker("Open the app in", selection: Binding(
-                        get: { preference?.defaultUnit ?? .inch },
-                        set: { newValue in
-                            guard newValue != preference?.defaultUnit else { return }
-                            pendingUnit = newValue
-                            confirmUnit = true
-                        }
+                Section {
+                    Picker("in | mm for the whole app", selection: Binding(
+                        get: { UnitSystem(rawValue: unitRaw) ?? .inch },
+                        set: { unitRaw = $0.rawValue }
                     )) {
                         Text("Inch").tag(UnitSystem.inch)
                         Text("Metric").tag(UnitSystem.metric)
                     }
-                    Text("Inch is the default. Changing it does not rewrite stored numbers. A tool can still override it.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.secondary)
+                    .pickerStyle(.navigationLink)
+                    .accessibilityIdentifier("settings-unit")
+                } header: {
+                    Text("Units")
+                } footer: {
+                    Text("Every screen follows this, and the in | mm switch on any screen changes it too. Saved numbers stay the same.")
+                }
+                Section("Shop lists") {
+                    NavigationLink {
+                        ManufacturersView()
+                    } label: {
+                        ValueRow(title: "Manufacturers", value: "\(store.manufacturers.count)")
+                    }
+                    .accessibilityIdentifier("settings-manufacturers")
                 }
                 Section {
-                    NavigationLink("Manufacturers") { ManufacturersView() }
-                        .accessibilityIdentifier("settings-manufacturers")
+                    ForEach(codes.machines) { machine in
+                        NavigationLink {
+                            CodeFilesView(machine: machine)
+                        } label: {
+                            ValueRow(title: machine.name, value: machine.kinds.count == 1 ? "1 file" : "\(machine.kinds.count) files")
+                        }
+                        .accessibilityIdentifier("code-files-\(machine.id)")
+                    }
+                } header: {
+                    Text("G-Code files")
                 } footer: {
-                    Text("The names the tool's Manufacturer picker shows.")
+                    Text("Import, share, or restore each machine's code files.")
                 }
                 Section {
-                    NavigationLink("G-Code files") { CodeFilesMachinesView() }
-                        .accessibilityIdentifier("settings-code-files")
+                    actionRow("Export JSON") { exportJSON() }
+                    actionRow("Export CSV") { exportCSV() }
+                    actionRow("Import") { importer = true }
+                } header: {
+                    Text("Backup")
                 } footer: {
-                    Text("Import, share, or restore each machine's G code, M code, Macro, Variables, and Probe files.")
+                    Text("JSON is a full backup: tools, materials, notes, favorites, machines, and manufacturers. CSV is the same library as a spreadsheet. Nothing is uploaded.")
                 }
-                Section("Backup") {
-                    Button("Export JSON") { exportJSON() }
-                    Button("Export CSV") { exportCSV() }
-                    Button("Import") { importer = true }
-                    Text("JSON is a full backup: tools, materials, notes, favorites, machines, and manufacturers. Backups from older versions still import. CSV is the same library as a spreadsheet. Nothing is uploaded.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.secondary)
-                }
-                Section("About") {
-                    LabeledContent("App", value: "MasterMachinist")
-                    LabeledContent("Version", value: versionText)
-                    LabeledContent("From", value: "Happyhaa LLC")
-                    Text("The library stays on this iPhone. There is no account and no network. A lost phone loses the library unless you exported a backup.")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.secondary)
+                Section {
+                    ValueRow(title: "Version", value: versionText)
+                } header: {
+                    Text("About")
+                } footer: {
+                    Text("MasterMachinist by Happyhaa LLC. The library stays on this iPhone, with no account and no network. A lost phone loses the library unless you exported a backup.")
                 }
             }
             .navigationTitle("Settings")
-            .confirmationDialog("Change the default unit?", isPresented: $confirmUnit, titleVisibility: .visible) {
-                Button("Use \(pendingUnit == .metric ? "metric" : "inch")") {
-                    if let pendingUnit, let preference {
-                        preference.defaultUnit = pendingUnit
-                        context.saveOrReport()
-                    }
-                }
-                Button("Cancel", role: .cancel) { pendingUnit = nil }
-            } message: {
-                Text("Screens open in the unit you pick. Numbers already saved stay the same.")
-            }
             .fileImporter(isPresented: $importer, allowedContentTypes: [.json, .commaSeparatedText, .plainText, .text]) { result in
                 loadImport(result)
             }
@@ -103,6 +102,21 @@ struct SettingsView: View {
                 _ = LibraryController.preference(in: context)
             }
         }
+    }
+
+    private func actionRow(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(Theme.label)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Theme.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var versionText: String {

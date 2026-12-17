@@ -76,14 +76,15 @@ final class SmokeUITests: XCTestCase {
         clearAndType(doc, "0.25", in: app)
         hideKeyboard(app)
         app.buttons["save-material"].tap()
-        XCTAssertTrue(app.staticTexts["6,112"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["48.90"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '6,112 rpm'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '48.90 ipm'")).firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'DOC 0.2500 in'")).firstMatch.waitForExistence(timeout: 5), "The material DOC was not saved")
         capture("05-end-mill-saved", app: app)
 
-        let units = app.descendants(matching: .any)["tool-units"]
-        XCTAssertTrue(units.waitForExistence(timeout: 5), "Tool unit picker was not on the detail screen.")
-        units.buttons["Metric"].tap()
+        // The in | mm switch is the first row, and it is the one choice for the whole app.
+        let units = app.descendants(matching: .any)["unit-switch"].firstMatch
+        XCTAssertTrue(units.waitForExistence(timeout: 5), "No in | mm switch on the tool page.")
+        units.buttons["mm"].tap()
         app.buttons["Edit"].tap()
         let saveEdited = app.buttons["save-tool"]
         XCTAssertTrue(saveEdited.waitForExistence(timeout: 5))
@@ -93,11 +94,14 @@ final class SmokeUITests: XCTestCase {
         saveEdited.tap()
         let editorClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: saveEdited)
         XCTAssertEqual(XCTWaiter().wait(for: [editorClosed], timeout: 5), .completed)
-        let metric = app.descendants(matching: .any)["tool-units"].buttons["Metric"]
+        let metric = app.descendants(matching: .any)["unit-switch"].firstMatch.buttons["mm"]
         XCTAssertTrue(metric.waitForExistence(timeout: 5))
-        XCTAssertTrue(metric.isSelected, "Edit and save dropped the metric unit override.")
+        XCTAssertTrue(metric.isSelected, "Edit and save changed the app's unit.")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '12.700 mm'")).firstMatch.waitForExistence(timeout: 5))
         capture("05b-metric-kept", app: app)
+        // Back to inches for the rest of the test.
+        app.descendants(matching: .any)["unit-switch"].firstMatch.buttons["in"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0.5000 in'")).firstMatch.waitForExistence(timeout: 5))
 
         // The CI simulator is slow: a back tap made while the screen is still busy can be dropped, so tap until the list shows.
         XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: app.descendants(matching: .any)["library-filter"]), "Back to the library did not happen")
@@ -111,8 +115,9 @@ final class SmokeUITests: XCTestCase {
         hideKeyboard(app)
         app.buttons["save-tool"].tap()
         XCTAssertTrue(addMaterial.waitForExistence(timeout: 5))
-        // The tap's drill card is tall, so Add material can start below the sub menu bar. Scroll it up first.
-        app.scrollViews.firstMatch.swipeUp()
+        // The tap drills section is tall, so Add material can start below the screen. Scroll to it first.
+        XCTAssertTrue(scrollTo(addMaterial, in: app), "No Add material on the tap")
+        if !addMaterial.isHittable { app.collectionViews.firstMatch.swipeUp() }
         addMaterial.tap()
         let tapMaterial = app.textFields["material-name"]
         XCTAssertTrue(tapMaterial.waitForExistence(timeout: 5))
@@ -149,21 +154,26 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Straight Tap'")).firstMatch.exists, "The tap type is missing from the tap details")
 
         goToLibrary("tapChart", in: app)
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.waitForExistence(timeout: 5))
-        // The notes button hides and shows the description and calculation note.
-        let notesToggle = app.buttons["chart-notes-toggle"]
-        XCTAssertTrue(notesToggle.waitForExistence(timeout: 5), "No notes button on the tap chart")
+        // The notes live in ⋯: hidden at first, Show notes brings them, Hide notes puts them away.
+        let chartMore = app.buttons["chart-more"]
+        XCTAssertTrue(chartMore.waitForExistence(timeout: 5), "No ⋯ on the tap chart")
         let chartNote = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "checked against OSG USA")).firstMatch
-        XCTAssertTrue(chartNote.waitForExistence(timeout: 5), "The chart description should show at first")
-        notesToggle.tap()
-        XCTAssertTrue(app.buttons["Show notes"].waitForExistence(timeout: 5) || notesToggle.label.contains("Show"), "The button should now say Show notes")
+        XCTAssertFalse(chartNote.exists, "The chart notes should start hidden")
+        chartMore.tap()
+        let showNotes = app.buttons["Show notes"]
+        XCTAssertTrue(showNotes.waitForExistence(timeout: 5), "No Show notes in ⋯")
+        showNotes.tap()
+        XCTAssertTrue(chartNote.waitForExistence(timeout: 5), "Notes should show")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "tool maker's data")).firstMatch.exists)
+        chartMore.tap()
+        let hideNotes = app.buttons["Hide notes"]
+        XCTAssertTrue(hideNotes.waitForExistence(timeout: 5), "No Hide notes in ⋯")
+        hideNotes.tap()
         XCTAssertTrue(chartNote.waitForNonExistence(timeout: 10), "Notes should hide")
-        notesToggle.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "checked against OSG USA")).firstMatch.waitForExistence(timeout: 5), "Notes should show again")
         // The chart is read-only reference: there is no way to add a row.
         XCTAssertFalse(app.buttons["Add thread"].exists, "The tap chart should not offer to add rows")
-        app.buttons["Metric"].tap()
-        let search = app.textFields["chart-search"]
+        app.descendants(matching: .any)["chart-system"].firstMatch.buttons["Metric"].tap()
+        let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         clearAndType(search, "m12x1.75", in: app)
         hideKeyboard(app)
@@ -171,16 +181,16 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["10.2 mm"].waitForExistence(timeout: 5))
         capture("08-chart-m12", app: app)
 
-        // A UNF size is found from the UNC tab.
-        app.buttons["UNC"].tap()
+        // A fine (UNF) size is found from the inch Coarse tab.
+        app.descendants(matching: .any)["chart-system"].firstMatch.buttons["Inch"].tap()
         replaceText(search, "10-32")
         hideKeyboard(app)
         XCTAssertTrue(findText("#10-32 UNF", in: app), "10-32 UNF was not found from the UNC tab")
         XCTAssertTrue(findText("#21", in: app))
         XCTAssertTrue(findText("0.1590 · 76.4%", in: app), "The chart row should show the drill diameter before its thread %")
         capture("08a-chart-10-32-from-unc", app: app)
-        // On its own tab the row shows only the size.
-        app.buttons["UNF"].tap()
+        // On its own tab (Inch, Fine) the row shows only the size.
+        app.descendants(matching: .any)["chart-pitch"].firstMatch.buttons["Fine"].tap()
         XCTAssertTrue(findText("#10-32", in: app), "10-32 was not found on the UNF tab")
 
         // Tap a row for its read-only details.
@@ -205,7 +215,7 @@ final class SmokeUITests: XCTestCase {
         added.buttons["OK"].tap()
 
         goToLibrary("drillChart", in: app)
-        let drillSearch = app.textFields["drill-search"]
+        let drillSearch = app.searchFields.firstMatch
         XCTAssertTrue(drillSearch.waitForExistence(timeout: 5))
         clearAndType(drillSearch, "#7", in: app)
         hideKeyboard(app)
@@ -316,12 +326,16 @@ final class SmokeUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Tap drill chart"].exists, "The Library should not link to the chart")
         capture("09-relaunch", app: app)
 
-        // Sort the Library by size.
-        app.buttons["library-sort"].tap()
+        // Sort the Library by size from ⋯.
+        app.buttons["library-more"].tap()
         let bySize = app.buttons["Size"]
-        XCTAssertTrue(bySize.waitForExistence(timeout: 5), "The sort menu did not open")
+        XCTAssertTrue(bySize.waitForExistence(timeout: 5), "The ⋯ menu did not open")
         bySize.tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'BY SIZE'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitForGone(bySize, timeout: 5), "The ⋯ menu did not close")
+        app.buttons["library-more"].tap()
+        XCTAssertTrue(app.buttons["Size"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Size"].isSelected, "Size is not the picked sort")
+        app.buttons["Size"].tap()
         capture("10-sorted-by-size", app: app)
     }
 
@@ -343,7 +357,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(tap(app.buttons["machine-MakinoF5"], until: app.buttons["code-row-G0"]), "Makino G codes did not load from the CSV")
         capture("20-codes-list", app: app)
 
-        let search = app.textFields["codes-search"]
+        let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("m06")
@@ -355,25 +369,31 @@ final class SmokeUITests: XCTestCase {
 
         let star = app.buttons["code-favorite"]
         XCTAssertTrue(star.waitForExistence(timeout: 5))
-        if star.label == "Add favorite" { star.tap() }
-        XCTAssertEqual(star.label, "Remove favorite")
+        if star.label == "Favorite" { star.tap() }
+        XCTAssertEqual(star.label, "Unfavorite")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        let clear = app.buttons["Clear search"]
-        if clear.waitForExistence(timeout: 3) { clear.tap() }
-        let favorites = app.buttons["codes-favorites"]
-        XCTAssertTrue(favorites.waitForExistence(timeout: 5))
-        favorites.tap()
+        let cancel = app.buttons["Cancel"]
+        if cancel.waitForExistence(timeout: 3) { cancel.tap() }
+        // Favorites only lives in ⋯.
+        let options = app.buttons["codes-options"]
+        XCTAssertTrue(options.waitForExistence(timeout: 5))
+        options.tap()
+        let favoritesOnly = app.buttons["Favorites only"].firstMatch
+        XCTAssertTrue(favoritesOnly.waitForExistence(timeout: 5), "No Favorites only in ⋯")
+        favoritesOnly.tap()
         let mTab = app.segmentedControls["codes-filter"].buttons["M"]
         XCTAssertTrue(mTab.waitForExistence(timeout: 5), "No M tab")
         mTab.tap()
         XCTAssertTrue(app.buttons["code-row-M6"].waitForExistence(timeout: 5), "Starred M6 not in Favorites")
-        favorites.tap()
+        options.tap()
+        XCTAssertTrue(app.buttons["Favorites only"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Favorites only"].firstMatch.tap()
 
         // Milltronics VM: its own G codes, with every letter explained.
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(tap(app.buttons["machine-MilltronicsVM"], until: app.segmentedControls["codes-filter"].buttons["Probe"]), "Milltronics VM did not open")
-        let vmSearch = app.textFields["codes-search"]
+        let vmSearch = app.searchFields.firstMatch
         vmSearch.tap()
         vmSearch.typeText("G83")
         let g83 = app.buttons["code-row-G83"]
@@ -384,9 +404,10 @@ final class SmokeUITests: XCTestCase {
 
         // TRL16: lathe codes.
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        if app.buttons["Cancel"].waitForExistence(timeout: 3) { app.buttons["Cancel"].tap() }
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(tap(app.buttons["machine-TRL16"], until: app.textFields["codes-search"]), "TRL16 did not open")
-        let lathe = app.textFields["codes-search"]
+        XCTAssertTrue(tap(app.buttons["machine-TRL16"], until: app.buttons["code-row-G0"]), "TRL16 did not open")
+        let lathe = app.searchFields.firstMatch
         lathe.tap()
         lathe.typeText("G71")
         XCTAssertTrue(app.buttons["code-row-G71"].waitForExistence(timeout: 5), "No G71 for the TRL16")
@@ -397,12 +418,18 @@ final class SmokeUITests: XCTestCase {
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
         app.launch()
         app.tabBars.buttons["Settings"].tap()
-        let link = app.buttons["settings-code-files"]
-        XCTAssertTrue(scrollTo(link, in: app), "No G-Code files in Settings")
-        XCTAssertTrue(tap(link, until: app.buttons["code-files-MilltronicsVM"]), "G-Code files did not open")
-        XCTAssertTrue(tap(app.buttons["code-files-MilltronicsVM"], until: app.buttons["code-file-import-probe"]), "Milltronics VM files did not open")
-        XCTAssertTrue(app.buttons["code-file-share-gCode"].exists)
+        // Each machine has its own row under G-Code files in Settings.
+        let link = app.buttons["code-files-MilltronicsVM"]
+        XCTAssertTrue(scrollTo(link, in: app), "No Milltronics VM under G-Code files in Settings")
+        XCTAssertTrue(tap(link, until: app.buttons["code-file-probe"]), "Milltronics VM files did not open")
+        XCTAssertTrue(app.buttons["code-file-gCode"].exists)
         capture("22-code-files", app: app)
+        // Tapping a file offers import, share, and restore.
+        app.buttons["code-file-probe"].tap()
+        XCTAssertTrue(app.buttons["Import Probe.csv"].waitForExistence(timeout: 5), "No import choice for the Probe file")
+        XCTAssertTrue(app.buttons["Share the file in use"].exists)
+        capture("22b-code-file-choices", app: app)
+        app.buttons["Cancel"].firstMatch.tap()
     }
 
     func testLibraryMaterialsEdit() throws {
@@ -572,6 +599,150 @@ final class SmokeUITests: XCTestCase {
             app.collectionViews.firstMatch.swipeDown()
         }
         XCTAssertEqual(rpm.value as? String, "6000")
+    }
+
+    /// Opens every screen drawn in the v4 layout pictures and saves a screenshot of each, named like the picture,
+    /// so the build can be compared side by side with the pictures.
+    func testLayoutScreens() throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        XCTAssertTrue(app.buttons["library-tools"].waitForExistence(timeout: 10))
+
+        // A starred 1/2" 4 flute carbide end mill in 6061, like the pictures.
+        goToLibrary("tools", in: app)
+        app.buttons["End Mill"].tap()
+        app.buttons["add-tool"].tap()
+        let name = app.textFields["tool-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        clearAndType(name, "1/2\" 4FL end mill", in: app)
+        clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
+        hideKeyboard(app)
+        let addMaterial = app.buttons["add-material"]
+        XCTAssertTrue(tap(app.buttons["save-tool"], until: addMaterial), "The tool was not saved")
+        addMaterial.tap()
+        let choose = app.buttons["material-choose"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        let aluminum = app.buttons["pick-material-al-6061"]
+        XCTAssertTrue(aluminum.waitForExistence(timeout: 5))
+        aluminum.tap()
+        XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The material was not saved")
+        app.buttons["tool-favorite"].tap()
+        capture("v4-library-4-tool", app: app)
+        XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: app.buttons["add-tool"]))
+        app.descendants(matching: .any)["library-filter"].firstMatch.buttons["All"].tap()
+        capture("v4-library-2-my-tools", app: app)
+        app.buttons["library-more"].tap()
+        XCTAssertTrue(app.buttons["Size"].waitForExistence(timeout: 5))
+        capture("v4-library-3-my-tools-menu", app: app)
+        app.buttons["Name"].tap()
+
+        app.tabBars.buttons["Library"].tap()
+        goToLibrary("tools", in: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["library-materials"].waitForExistence(timeout: 5))
+        capture("v4-library-1-library", app: app)
+
+        goToLibrary("materials", in: app)
+        capture("v4-library-5-materials", app: app)
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Aluminum 6061-T6'")).firstMatch
+        if row.waitForExistence(timeout: 5) {
+            row.tap()
+            sleep(1)
+            capture("v4-library-6-material", app: app)
+        }
+
+        goToLibrary("machines", in: app)
+        capture("v4-library2-1-machines", app: app)
+        if tap(app.buttons["machine-row-Makino F5"], until: app.textFields["field-Max RPM"]) {
+            capture("v4-library2-2-makino", app: app)
+        }
+        goToLibrary("tapChart", in: app)
+        capture("v4-library2-3-tap-chart", app: app)
+        goToLibrary("drillChart", in: app)
+        capture("v4-library2-4-drill-chart", app: app)
+
+        // CNC.
+        app.tabBars.buttons["CNC"].tap()
+        XCTAssertTrue(app.buttons["cnc-speedFeed"].waitForExistence(timeout: 5))
+        capture("v4-cnc-1-cnc", app: app)
+        app.buttons["cnc-speedFeed"].tap()
+        let toolPicker = app.buttons["mf-tool"]
+        if toolPicker.waitForExistence(timeout: 5) {
+            toolPicker.tap()
+            let half = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1/2'")).firstMatch
+            if half.waitForExistence(timeout: 5) { half.tap() }
+        }
+        sleep(1)
+        capture("v4-cnc-2-speed-feed", app: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(tap(app.buttons["cnc-gcode"], until: app.buttons["machine-MakinoF5"]))
+        capture("v4-cnc-3-gcode", app: app)
+        XCTAssertTrue(tap(app.buttons["machine-MakinoF5"], until: app.buttons["code-row-G0"]))
+        capture("v4-cnc-4-makino", app: app)
+        app.buttons["codes-options"].tap()
+        XCTAssertTrue(app.buttons["Favorites only"].firstMatch.waitForExistence(timeout: 5))
+        capture("v4-cnc-5-makino-menu", app: app)
+        app.buttons["Favorites only"].firstMatch.tap()
+        app.buttons["codes-options"].tap()
+        app.buttons["Favorites only"].firstMatch.tap()
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("G83")
+        let g83 = app.buttons["code-row-G83"]
+        if g83.waitForExistence(timeout: 5) {
+            hideKeyboard(app)
+            if tap(g83, until: app.staticTexts["code-detail-code"]) { capture("v4-cnc-6-g83", app: app) }
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        search.tap()
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "P9862")
+        let laser = app.buttons.matching(NSPredicate(format: "identifier == 'code-row-G65 P9862 B3'")).firstMatch
+        if laser.waitForExistence(timeout: 5) {
+            hideKeyboard(app)
+            if tap(laser, until: app.staticTexts["code-detail-code"]) { capture("v4-cnc2-3-macro-detail", app: app) }
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        if app.buttons["Cancel"].waitForExistence(timeout: 3) { app.buttons["Cancel"].tap() }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        if tap(app.buttons["machine-MilltronicsVM"], until: app.segmentedControls["codes-filter"].buttons["Probe"]) {
+            app.segmentedControls["codes-filter"].buttons["Probe"].tap()
+            capture("v4-cnc2-1-milltronics", app: app)
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        if tap(app.buttons["machine-TRL16"], until: app.buttons["code-row-G0"]) {
+            capture("v4-cnc2-2-trl16", app: app)
+        }
+
+        // Math and Comparator.
+        app.tabBars.buttons["Math"].tap()
+        XCTAssertTrue(app.buttons["math-triangle"].waitForExistence(timeout: 5))
+        capture("v4-other-1-math", app: app)
+        app.buttons["math-triangle"].tap()
+        clearAndType(app.textFields["box-a"], "4", in: app)
+        clearAndType(app.textFields["box-b"], "3", in: app)
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+        capture("v4-other-2-right-triangle", app: app)
+        app.tabBars.buttons["Comparator"].tap()
+        XCTAssertTrue(app.buttons["comparator-circle"].waitForExistence(timeout: 5))
+        capture("v4-other-3-comparator", app: app)
+        app.buttons["comparator-circle"].tap()
+        for (key, value) in [("p1x", "2"), ("p1y", "0.5"), ("p2x", "1"), ("p2y", "1.5"), ("p3x", "0"), ("p3y", "0.5")] {
+            if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+            clearAndType(app.textFields["box-\(key)"], value, in: app)
+        }
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].tap() }
+        capture("v4-other-4-circle", app: app)
+
+        // Settings.
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertTrue(app.buttons["code-files-MakinoF5"].waitForExistence(timeout: 5))
+        capture("v4-other-5-settings", app: app)
+        if tap(app.buttons["code-files-MakinoF5"], until: app.buttons["code-file-gCode"]) {
+            capture("v4-other-6-settings-files", app: app)
+        }
     }
 
     func testGermanDecimalField() throws {

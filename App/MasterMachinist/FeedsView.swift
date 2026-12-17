@@ -63,8 +63,8 @@ struct MaterialPickerView: View {
                                                 .foregroundStyle(Theme.label)
                                             if material.isModified { EditedBadge() }
                                         }
-                                        Text("\(ShopFormat.surface(material.values.millCarbideSFM, unit: unit, locale: .current)) \(unit.surfaceUnit) carbide" + (material.values.hardness.isEmpty ? "" : " · \(material.values.hardness)"))
-                                            .font(.caption)
+                                        Text("\(ShopFormat.surface(material.values.millCarbideSFM, unit: unit, locale: .current)) \(unit == .inch ? "sfm" : "m/min") carbide" + (material.values.hardness.isEmpty ? "" : " · \(material.values.hardness)"))
+                                            .font(.footnote)
                                             .foregroundStyle(Theme.secondary)
                                     }
                                     Spacer()
@@ -108,7 +108,7 @@ struct MaterialPickerView: View {
                      : "Tap a material to use it, or the sliders to edit its values. Tap + for a new material; it starts as a copy of the current one.")
             }
         }
-        .searchable(text: $query, prompt: "Search materials")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search materials")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -122,7 +122,6 @@ struct MaterialPickerView: View {
             }
         }
         .navigationTitle("Materials")
-        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $openedEditor) { id in
             CutMaterialEditor(materialID: id)
         }
@@ -139,21 +138,10 @@ struct MaterialPickerView: View {
 
 /// The Library tab's Materials sub menu: the Feeds material list on its own, to look over and edit.
 struct LibraryMaterialsScreen: View {
-    @AppStorage("feedsUnit") private var unitRaw = UnitSystem.inch.rawValue
+    @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
 
     var body: some View {
         MaterialPickerView(unit: UnitSystem(rawValue: unitRaw) ?? .inch, browsing: true)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Picker("Units", selection: $unitRaw) {
-                        Text("in").tag(UnitSystem.inch.rawValue)
-                        Text("mm").tag(UnitSystem.metric.rawValue)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: 100)
-                    .accessibilityIdentifier("materials-unit")
-                }
-            }
     }
 }
 
@@ -181,7 +169,6 @@ struct CutMaterialEditor: View {
             }
         }
         .navigationTitle(material?.values.name ?? "Material")
-        .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -196,13 +183,7 @@ struct CutMaterialEditor: View {
         let values = store.values(for: materialID)
         let defaults = material.defaults
         return Form {
-            Section {
-                Picker("Units", selection: $unitRaw) {
-                    Text("Inch").tag(UnitSystem.inch.rawValue)
-                    Text("Metric").tag(UnitSystem.metric.rawValue)
-                }
-                .pickerStyle(.segmented)
-            }
+            UnitSwitchRow(unit: Binding(get: { unit }, set: { unitRaw = $0.rawValue }))
             Section("Material") {
                 textRow("Name", values.name, defaults.name)
                 if material.isCustom {

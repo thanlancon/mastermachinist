@@ -31,7 +31,7 @@ enum LibraryFilter: String, CaseIterable, Identifiable {
 
 @MainActor
 final class LibraryViewModel: ObservableObject {
-    @Published var filter: LibraryFilter = .tap
+    @Published var filter: LibraryFilter = .all
     @Published var query = ""
     @Published var favoritesOnly = false
 
@@ -88,43 +88,32 @@ struct LibraryView: View {
 
     private var sort: LibrarySort { LibrarySort(rawValue: sortRaw) ?? .name }
 
+    /// The one in | mm choice for the whole app.
+    @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
+    private var appUnit: UnitSystem { UnitSystem(rawValue: unitRaw) ?? .inch }
+
     var body: some View {
-        Group {
-            VStack(spacing: 12) {
-                Picker("Tool type", selection: $model.filter) {
-                    ForEach(LibraryFilter.allCases) { filter in
-                        Text(filter.title).tag(filter)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("library-filter")
-                .padding(.horizontal, 16)
-
-                searchField
-                    .padding(.horizontal, 16)
-
-                filterChips
-                    .padding(.horizontal, 16)
-
-                toolList
-            }
-            .background(Theme.background)
+        toolList
+            .searchable(text: $model.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search tools, sizes, materials")
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
             .navigationTitle("My Tools")
-            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Picker("Sort by", selection: $sortRaw) {
-                            ForEach(LibrarySort.allCases) { option in
-                                Text(option.title).tag(option.rawValue)
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    MoreMenu(identifier: "library-more") {
+                        Section("Sort by") {
+                            Picker("Sort by", selection: $sortRaw) {
+                                ForEach(LibrarySort.allCases) { option in
+                                    Text(option.title).tag(option.rawValue)
+                                }
                             }
+                            .pickerStyle(.inline)
+                            .labelsHidden()
                         }
-                    } label: {
-                        Label("Sort", systemImage: "arrow.up.arrow.down")
+                        Section("Show") {
+                            Toggle("Favorites only", isOn: $model.favoritesOnly)
+                        }
                     }
-                    .accessibilityIdentifier("library-sort")
-                }
-                ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         creating = true
                     } label: {
@@ -135,7 +124,7 @@ struct LibraryView: View {
                 }
             }
             .sheet(isPresented: $creating) {
-                ToolEditorView(existing: nil, defaultUnit: preferences.first?.defaultUnit ?? .inch, initialKind: model.filter.kind ?? .tap) { id in
+                ToolEditorView(existing: nil, defaultUnit: appUnit, initialKind: model.filter.kind ?? .endMill) { id in
                     openTool = OpenTool(id: id)
                 }
             }
@@ -146,67 +135,13 @@ struct LibraryView: View {
                 _ = LibraryController.preference(in: context)
                 FeedsStore.shared.absorbManufacturers(tools.map(\.maker))
             }
-        }
     }
 
     private var shown: [SDTool] { model.visible(tools, sort: sort) }
 
-    private var defaultUnit: UnitSystem { preferences.first?.defaultUnit ?? .inch }
-
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Theme.secondary)
-            TextField("Search tools, sizes, materials", text: $model.query)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            if !model.query.isEmpty {
-                Button {
-                    model.query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Theme.tertiary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Theme.searchFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-
-    private var filterChips: some View {
-        HStack(spacing: 8) {
-            chip(title: "Favorites", systemImage: "star", selected: model.favoritesOnly) {
-                model.favoritesOnly.toggle()
-            }
-            chip(title: model.allChipTitle, systemImage: nil, selected: !model.favoritesOnly) {
-                model.favoritesOnly = false
-            }
-            Spacer()
-        }
-    }
-
-    private func chip(title: String, systemImage: String?, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                if let systemImage {
-                    Image(systemName: systemImage)
-                }
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(selected ? Theme.blue : Theme.searchFill, in: Capsule())
-            .foregroundStyle(selected ? Color.white : Theme.label)
-        }
-        .buttonStyle(.plain)
-    }
-
     private var toolList: some View {
         List {
+            TabsRow(title: "Tool type", selection: $model.filter, options: LibraryFilter.allCases.map { ($0, $0.title) }, identifier: "library-filter")
             if let preference = preferences.first, !preference.dismissedBackupHint, !tools.isEmpty {
                 Section {
                     HStack(alignment: .top, spacing: 8) {
@@ -278,9 +213,7 @@ struct LibraryView: View {
                     }
                 }
             } header: {
-                Text("\(model.heading(count: shown.count)) · BY \(sort.title.uppercased())")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.secondary)
+                Text(model.favoritesOnly ? "\(model.heading(count: shown.count)) · FAVORITES" : model.heading(count: shown.count))
             }
         }
         .listStyle(.insetGrouped)
@@ -301,26 +234,9 @@ struct LibraryView: View {
     }
 
     private func toolRow(_ tool: SDTool) -> some View {
-        HStack(spacing: 8) {
-            Button {
-                tool.isFavorite.toggle()
-                context.saveOrReport()
-            } label: {
-                Image(systemName: tool.isFavorite ? "star.fill" : "star")
-                    .foregroundStyle(tool.isFavorite ? Theme.star : Theme.tertiary)
-                    .frame(width: 32, height: 32)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(tool.isFavorite ? "Unfavorite" : "Favorite")
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(tool.name.isEmpty ? "Untitled" : tool.name)
-                    .font(.headline)
-                Text(LibraryText.subtitle(for: tool.snapshot(), unit: tool.unitOverride ?? defaultUnit, locale: .current))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.secondary)
-            }
-        }
-        .padding(.vertical, 4)
+        TitleSubtitle(
+            title: (tool.isFavorite ? "★ " : "") + (tool.name.isEmpty ? "Untitled" : tool.name),
+            subtitle: LibraryText.subtitle(for: tool.snapshot(), unit: appUnit, locale: .current)
+        )
     }
 }

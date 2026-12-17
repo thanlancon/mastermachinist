@@ -37,7 +37,8 @@ final class ToolEditorModel: ObservableObject {
         let snapshot = tool?.snapshot() ?? ToolSnapshot(id: UUID(), kind: initialKind, name: "")
         original = snapshot
         preferredUnit = defaultUnit
-        let unit = snapshot.unitOverride ?? defaultUnit
+        // Screens follow the one in | mm choice for the whole app, so the editor opens in it too.
+        let unit = defaultUnit
         self.unit = unit
         name = snapshot.name
         toolNumber = snapshot.toolNumber

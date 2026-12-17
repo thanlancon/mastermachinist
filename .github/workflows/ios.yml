@@ -21,6 +21,8 @@ jobs:
   build-and-test:
     name: Simulator build and tests
     runs-on: macos-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -112,6 +114,43 @@ jobs:
             done
           find "$RUNNER_TEMP/ui-screenshots" -type f -print
           test -n "$(find "$RUNNER_TEMP/ui-screenshots" -type f | head -1)"
+
+      - name: Publish UI test screenshots to the ci-screenshots branch
+        if: always()
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/shots-branch"
+          rm -rf "$OUT" && mkdir -p "$OUT/shots"
+          python3 - "$RUNNER_TEMP/ui-screenshots" "$OUT/shots" << 'PY'
+          import json, os, shutil, sys
+          src, dst = sys.argv[1], sys.argv[2]
+          manifest = os.path.join(src, "manifest.json")
+          done = set()
+          if os.path.exists(manifest):
+              for test in json.load(open(manifest)):
+                  for att in test.get("attachments", []):
+                      name = att.get("suggestedHumanReadableName") or att.get("exportedFileName")
+                      exported = att.get("exportedFileName")
+                      if not exported or not os.path.exists(os.path.join(src, exported)):
+                          continue
+                      base = name.split("_0_")[0] if "_0_" in name else os.path.splitext(name)[0]
+                      ext = os.path.splitext(exported)[1] or ".png"
+                      shutil.copy(os.path.join(src, exported), os.path.join(dst, base + ext))
+                      done.add(exported)
+          for f in os.listdir(src):
+              if f not in done and f.lower().endswith((".png", ".jpeg", ".jpg")):
+                  shutil.copy(os.path.join(src, f), os.path.join(dst, f))
+          PY
+          echo "$SHA" > "$OUT/SHA"
+          cd "$OUT"
+          git init -q -b ci-screenshots
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "UI screenshots for $SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-screenshots
 
       - name: Zip the simulator app
         run: |
