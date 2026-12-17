@@ -129,6 +129,7 @@ struct ToolDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, 0, for: .scrollContent)
     }
 
     /// Type, sizes, flutes, tool material, and manufacturer as key and value rows.

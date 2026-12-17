@@ -45,7 +45,7 @@ struct MaterialPickerView: View {
     var body: some View {
         List {
             ForEach(groups, id: \.0) { group, items in
-                Section(group) {
+                Section {
                     ForEach(items) { material in
                         HStack {
                             Button {
@@ -95,6 +95,8 @@ struct MaterialPickerView: View {
                         }
                         .accessibilityIdentifier("material-\(material.id)")
                     }
+                } header: {
+                    SectionTitle(group)
                 }
             }
             Section {

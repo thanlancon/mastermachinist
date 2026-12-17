@@ -735,7 +735,7 @@ struct MaterialEditorView: View {
         NavigationStack {
             List {
                 ForEach(materialGroups, id: \.0) { group, items in
-                    Section(group) {
+                    Section {
                         ForEach(items) { material in
                             Button {
                                 model.pick(material)
@@ -751,6 +751,8 @@ struct MaterialEditorView: View {
                             }
                             .accessibilityIdentifier("pick-material-\(material.id)")
                         }
+                    } header: {
+                        SectionTitle(group)
                     }
                 }
                 let names = customs.filter { materialQuery.isEmpty || LibraryText.normalize($0.name).contains(LibraryText.normalize(materialQuery)) }

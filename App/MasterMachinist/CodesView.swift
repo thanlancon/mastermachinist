@@ -232,13 +232,17 @@ struct CodesScreen: View {
                                        systemImage: favoritesOnly ? "star" : "magnifyingglass",
                                        description: Text(favoritesOnly ? "Star a code to keep it here. Turn off Favorites only in ⋯ to see every code." : "Try a code like G83 or a word like peck."))
             } else if searching {
-                Section(items.count == 1 ? "1 code" : "\(items.count) codes") {
+                Section {
                     ForEach(items) { row($0) }
+                } header: {
+                    SectionTitle(items.count == 1 ? "1 code" : "\(items.count) codes")
                 }
             } else {
                 ForEach(CodeReference.grouped(items)) { section in
-                    Section(section.name) {
+                    Section {
                         ForEach(section.entries) { row($0) }
+                    } header: {
+                        SectionTitle(section.name)
                     }
                 }
             }
@@ -386,13 +390,15 @@ struct CodeDetailView: View {
             }
 
             ForEach(otherDetails, id: \.self) { field in
-                Section(field.label) {
+                Section {
                     if field.isProgramText {
                         CopyableCode(text: field.value, identifier: "copy-\(field.label)")
                     } else {
                         Text(field.value)
                             .textSelection(.enabled)
                     }
+                } header: {
+                    SectionTitle(field.label)
                 }
             }
 
@@ -429,6 +435,7 @@ struct CodeDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.top, 0, for: .scrollContent)
         .navigationTitle(entry.code)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
