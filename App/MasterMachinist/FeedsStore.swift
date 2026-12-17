@@ -26,6 +26,7 @@ final class FeedsStore: ObservableObject {
     private static let pickedToolKey = "feedsPickedTool.v1"
     private static let manufacturersKey = "manufacturers.v1"
     private static let machineFeedKey = "machineFeed.v1"
+    private static let machineDefaultsKey = "machineDefaultsHandled.v1"
 
     /// The Manufacturers list (Settings > Manufacturers), A to Z.
     @Published var manufacturers: [String] {
@@ -105,6 +106,7 @@ final class FeedsStore: ObservableObject {
             defaults.removeObject(forKey: Self.manufacturersKey)
             defaults.removeObject(forKey: Self.machineFeedKey)
             defaults.removeObject(forKey: "feedsSubmenu")
+            defaults.removeObject(forKey: Self.machineDefaultsKey)
         }
         book = CutMaterialBook.decode(defaults.data(forKey: Self.bookKey))
         bench = FeedsWorkbench.decode(defaults.data(forKey: Self.benchKey))
@@ -112,6 +114,34 @@ final class FeedsStore: ObservableObject {
         manufacturers = ManufacturerList.normalized(defaults.stringArray(forKey: Self.manufacturersKey) ?? [])
         machineFeed = defaults.data(forKey: Self.machineFeedKey)
             .flatMap { try? JSONDecoder().decode(MachineFeedState.self, from: $0) } ?? MachineFeedState()
+        addDefaultMachines()
+    }
+
+    /// The default machines from MachineSpecs.csv in the app bundle (specs found in the shop's manuals and backups).
+    static let defaultMachines: [MachineProfile] = {
+        guard let url = Bundle.main.url(forResource: "MachineSpecs", withExtension: "csv"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        return MachineDefaults.parse(text)
+    }()
+
+    /// Adds each default machine once. A machine already named the same only gets its blank fields filled.
+    private func addDefaultMachines() {
+        let defaults = UserDefaults.standard
+        let handled = Set(defaults.stringArray(forKey: Self.machineDefaultsKey) ?? [])
+        let result = MachineDefaults.merge(bench.machines, defaults: Self.defaultMachines, handled: handled)
+        if result.machines != bench.machines { bench.machines = result.machines }
+        if result.handled != handled { defaults.set(result.handled.sorted(), forKey: Self.machineDefaultsKey) }
+    }
+
+    /// The default specs a machine came from, if it is one of the default machines.
+    func defaultSpec(for id: String) -> MachineProfile? {
+        Self.defaultMachines.first { $0.id == id }
+    }
+
+    /// Puts a default machine's specs back. Its name stays.
+    func restoreDefaultSpecs(id: String) {
+        guard let spec = defaultSpec(for: id), let index = bench.machines.firstIndex(where: { $0.id == id }) else { return }
+        MachineDefaults.restore(&bench.machines[index], from: spec)
     }
 
     var currentMaterial: CutMaterial {

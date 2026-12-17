@@ -512,8 +512,21 @@ final class SmokeUITests: XCTestCase {
         aluminum.tap()
         XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The material was not saved")
 
-        // A machine that tops out at 6000 RPM.
+        // The shop's machines come with the specs found in the manuals and backups.
         goToLibrary("machines", in: app)
+        let makino = app.buttons["machine-row-Makino F5"]
+        XCTAssertTrue(makino.waitForExistence(timeout: 5), "No default Makino F5")
+        for name in ["TRM20", "MK4II", "TRL16"] {
+            XCTAssertTrue(app.buttons["machine-row-\(name)"].exists, "No default \(name)")
+        }
+        XCTAssertTrue(tap(makino, until: app.textFields["field-Max RPM"]), "The Makino did not open")
+        let makinoRPM = (app.textFields["field-Max RPM"].value as? String ?? "").filter(\.isNumber)
+        XCTAssertEqual(makinoRPM, "20000", "The Makino's max RPM is not filled")
+        let restore = app.buttons["restore-machine-specs"]
+        XCTAssertTrue(scrollTo(restore, in: app), "No Restore default specs button")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        // A machine that tops out at 6000 RPM.
         let addMachine = app.buttons["add-machine"]
         XCTAssertTrue(addMachine.waitForExistence(timeout: 5))
         addMachine.tap()
