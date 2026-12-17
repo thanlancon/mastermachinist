@@ -1,0 +1,22 @@
+Code,Name,Group,Availability,Summary,Syntax,Letters,Example,Notes,Related,Keywords
+M0,Program stop,Program flow,Standard,Stops and waits for Cycle Start. A comment on the block shows as a prompt.,M0,,M0 (FLIP PART),A move on the same block runs first.,M1,stop; pause
+M1,Optional stop,Program flow,Standard,Stops like M0 only when the optional stop switch is on.,M1,,M1 (CHECK SIZE),,M0,optional stop
+/,Block skip,Program flow,Standard,A block that starts with / is skipped when Block Skip is on.,/,,/N2 X2 Z2,,M1,block skip; delete
+M2,End of program,Program flow,Standard,Ends the program. Spindle and coolant stay on.,M2,,M2,In a subprogram it returns to the caller.,M30; M99,end
+M30,"End of program, spindle off",Program flow,Standard,Ends the program and turns the spindle and coolant off.,M30,,M30,,M2,end; rewind
+M3,Spindle on clockwise,Spindle,Standard,Starts the spindle CW. Runs before the move on its block.,M3 S_,S: RPM (G97) or surface speed (G96),G96 S600 M3,,M4; M5; G96; G97,spindle; cw
+M4,Spindle on counterclockwise,Spindle,Standard,Starts the spindle CCW. Runs before the move on its block.,M4 S_,S: RPM (G97) or surface speed (G96),G97 S800 M4,,M3; M5,spindle; ccw
+M5,Spindle off,Spindle,Standard,Stops the spindle. Runs after the move on its block.,M5,,M5,,M3,spindle stop
+M8,Flood coolant on,Coolant,Standard,"Turns coolant on, before the move.",M8,,M8,,M9,coolant
+M9,Coolant off,Coolant,Standard,"Turns coolant off, after the move.",M9,,M9,,M8,coolant off
+M31,Emergency stop,Machine,Standard,Stops the machine like the E-stop button.,M31,,M31,,M32,e-stop
+M32,Wait channel,Machine,Standard,Waits for the wait channel input.,M32,,M32,,M31,wait; input
+M65/M75,Standard spare output,Spare outputs,Machine builder,"M65 turns the standard spare function on, M75 off.",M65,,M65,Wiring sets what it does.,M67/M77,spare; output
+M67/M77,Spare function 1,Spare outputs,Machine builder,"M67 on, M77 off.",M67,,M67,,M68/M78,spare
+M68/M78,Spare function 2,Spare outputs,Machine builder,"M68 on, M78 off.",M68,,M68,,M69/M79,spare
+M69/M79,Spare function 3,Spare outputs,Machine builder,"M69 on, M79 off.",M69,,M69,,M50/M60,spare
+M50/M60,Spare function 4,Spare outputs,Machine builder,"M50 on, M60 off.",M50,,M50,,M65/M75,spare
+M90,Graphics off,Display,Standard,Stops drawing on the graphics screen (use after the first pass of a loop).,M90,,M90,Run always turns graphics back on.,M91,graphics
+M91,Graphics on,Display,Standard,Starts drawing again.,M91,,M91,,M90,graphics
+M98,Subprogram call,Program flow,Standard,"Runs another program, then comes back to the next block.",M98 P_ L_,"P: program number; L: times to repeat, up to 999 (default 1)",M98 P2 L4,"Nesting up to 50 levels. CALL O0002 also works, but without L. A G50 inside the subprogram is undone on return.",M99; G65,subprogram; call
+M99,End of subprogram,Program flow,Standard,Returns to the calling program. M2 or M30 also return.,M99,,M99,,M98,return

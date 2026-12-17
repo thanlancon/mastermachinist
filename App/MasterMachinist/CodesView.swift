@@ -5,14 +5,15 @@ import MachinistCore
 
 // MARK: - Data
 
-/// The G code, M code, Macro, and Variables reference. Nothing is typed into the code:
-/// every entry comes from the CSV files in the app bundle (App/MasterMachinist/Reference).
+/// The G-Code reference for each machine. Nothing is typed into the code: the machine list comes from
+/// Reference/Machines.csv and every entry from that machine's CSV files ("<ID>_GCodes.csv" and so on).
 @MainActor
 final class CodeLibrary: ObservableObject {
     static let shared = CodeLibrary()
 
-    @Published private(set) var entries: [CodeEntry] = []
-    @Published private(set) var problems: [String] = []
+    @Published private(set) var machines: [CodeMachine] = []
+    @Published private(set) var entriesByMachine: [String: [CodeEntry]] = [:]
+    @Published private(set) var problemsByMachine: [String: [String]] = [:]
 
     private let bundle: Bundle
     private let folder: URL
@@ -21,64 +22,105 @@ final class CodeLibrary: ObservableObject {
         self.bundle = bundle
         self.folder = folder ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("CodeReference", isDirectory: true)
+        if let url = bundle.url(forResource: "Machines", withExtension: "csv"),
+           let text = try? String(contentsOf: url, encoding: .utf8) {
+            machines = CodeMachine.parse(text)
+        }
+        moveOldImports()
         reload()
     }
 
-    func entries(of kind: CodeKind) -> [CodeEntry] { entries.filter { $0.kind == kind } }
+    func machine(id: String) -> CodeMachine? { machines.first { $0.id == id } }
+
+    func entries(_ machine: CodeMachine) -> [CodeEntry] { entriesByMachine[machine.id] ?? [] }
+
+    func entries(_ machine: CodeMachine, of kind: CodeKind) -> [CodeEntry] { entries(machine).filter { $0.kind == kind } }
+
+    func problems(_ machine: CodeMachine) -> [String] { problemsByMachine[machine.id] ?? [] }
 
     /// Where an imported copy of this file lives on the phone.
-    func importedURL(_ kind: CodeKind) -> URL { folder.appendingPathComponent("\(kind.fileName).csv") }
+    func importedURL(_ machine: CodeMachine, _ kind: CodeKind) -> URL {
+        folder.appendingPathComponent(machine.id, isDirectory: true).appendingPathComponent("\(kind.fileName).csv")
+    }
 
-    func builtInURL(_ kind: CodeKind) -> URL? { bundle.url(forResource: kind.fileName, withExtension: "csv") }
+    func builtInURL(_ machine: CodeMachine, _ kind: CodeKind) -> URL? {
+        bundle.url(forResource: machine.bundleName(kind), withExtension: "csv")
+    }
 
     /// The file in use: the imported copy when there is one, else the one in the app.
-    func currentURL(_ kind: CodeKind) -> URL? {
-        let imported = importedURL(kind)
-        return FileManager.default.fileExists(atPath: imported.path) ? imported : builtInURL(kind)
+    func currentURL(_ machine: CodeMachine, _ kind: CodeKind) -> URL? {
+        let imported = importedURL(machine, kind)
+        return FileManager.default.fileExists(atPath: imported.path) ? imported : builtInURL(machine, kind)
     }
 
     /// When the imported copy was saved, or nil when the app's own file is in use.
-    func importedDate(_ kind: CodeKind) -> Date? {
-        let attributes = try? FileManager.default.attributesOfItem(atPath: importedURL(kind).path)
+    func importedDate(_ machine: CodeMachine, _ kind: CodeKind) -> Date? {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: importedURL(machine, kind).path)
         return attributes?[.modificationDate] as? Date
     }
 
     func reload() {
-        var all: [CodeEntry] = []
-        var problems: [String] = []
-        for kind in CodeKind.allCases {
-            guard let url = currentURL(kind), let text = try? String(contentsOf: url, encoding: .utf8) else {
-                problems.append("\(kind.fileName).csv is missing.")
-                continue
+        var byMachine: [String: [CodeEntry]] = [:]
+        var problemsByMachine: [String: [String]] = [:]
+        for machine in machines {
+            var all: [CodeEntry] = []
+            var problems: [String] = []
+            for kind in machine.kinds {
+                guard let url = currentURL(machine, kind), let text = try? String(contentsOf: url, encoding: .utf8) else {
+                    problems.append("\(kind.fileName).csv is missing.")
+                    continue
+                }
+                do {
+                    all += try CodeReference.entries(kind: kind, csv: text, machine: machine.id)
+                } catch {
+                    problems.append(String(describing: error))
+                }
             }
-            do {
-                all += try CodeReference.entries(kind: kind, csv: text)
-            } catch {
-                problems.append(String(describing: error))
-            }
+            byMachine[machine.id] = all
+            problemsByMachine[machine.id] = problems
         }
-        entries = all
-        self.problems = problems
+        entriesByMachine = byMachine
+        self.problemsByMachine = problemsByMachine
     }
 
-    /// Checks the file, then uses it in place of this kind's file. Returns the number of rows.
+    /// Checks the file, then uses it in place of this machine's file. Returns the number of rows.
     @discardableResult
-    func importFile(_ data: Data, as kind: CodeKind) throws -> Int {
+    func importFile(_ data: Data, machine: CodeMachine, as kind: CodeKind) throws -> Int {
         guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
             throw CodeImportError.unreadable
         }
-        let rows = try CodeReference.entries(kind: kind, csv: text)
+        let rows = try CodeReference.entries(kind: kind, csv: text, machine: machine.id)
         guard !rows.isEmpty else { throw CodeReferenceError.empty(kind) }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try Data(text.utf8).write(to: importedURL(kind), options: .atomic)
+        let url = importedURL(machine, kind)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url, options: .atomic)
         reload()
         return rows.count
     }
 
     /// Goes back to the file that came with the app.
-    func restoreBuiltIn(_ kind: CodeKind) {
-        try? FileManager.default.removeItem(at: importedURL(kind))
+    func restoreBuiltIn(_ machine: CodeMachine, _ kind: CodeKind) {
+        try? FileManager.default.removeItem(at: importedURL(machine, kind))
         reload()
+    }
+
+    /// Version 1.23 kept one set of files (the Makino's) straight in CodeReference, and favorites without a machine.
+    /// Both now belong to the first machine in Machines.csv.
+    private func moveOldImports() {
+        guard let first = machines.first else { return }
+        let fm = FileManager.default
+        for kind in CodeKind.allCases {
+            let old = folder.appendingPathComponent("\(kind.fileName).csv")
+            let new = importedURL(first, kind)
+            guard fm.fileExists(atPath: old.path), !fm.fileExists(atPath: new.path) else { continue }
+            try? fm.createDirectory(at: new.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? fm.moveItem(at: old, to: new)
+        }
+        let defaults = UserDefaults.standard
+        if let raw = defaults.string(forKey: CodeFavorites.key), !raw.isEmpty {
+            let moved = CodeFavorites.decode(raw).map { $0.contains("/") ? $0 : "\(first.id)/\($0)" }
+            defaults.set(CodeFavorites.encode(Set(moved)), forKey: CodeFavorites.key)
+        }
     }
 }
 
@@ -101,37 +143,47 @@ enum CodeFavorites {
     }
 }
 
-enum CodeFilter: String, CaseIterable, Identifiable {
-    case all, gCode, mCode, macro, variable
+// MARK: - Machines
 
-    var id: String { rawValue }
+/// CNC > G-Code: the machines from Machines.csv. Tap one to see its codes.
+struct GCodeMachinesView: View {
+    @ObservedObject private var library = CodeLibrary.shared
 
-    var title: String {
-        switch self {
-        case .all: return "All"
-        case .gCode: return "G"
-        case .mCode: return "M"
-        case .macro: return "Macro"
-        case .variable: return "#Var"
+    var body: some View {
+        List {
+            Section("Machines") {
+                ForEach(Array(library.machines.enumerated()), id: \.element.id) { index, machine in
+                    NavigationLink {
+                        CodesScreen(machine: machine)
+                    } label: {
+                        HStack(spacing: 12) {
+                            MenuIcon(text: String(machine.name.prefix(1)), color: MenuIcon.palette[index % MenuIcon.palette.count])
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(machine.name)
+                                if !machine.details.isEmpty {
+                                    Text(machine.details)
+                                        .font(.caption)
+                                        .foregroundStyle(Theme.secondary)
+                                }
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("machine-\(machine.id)")
+                }
+            }
         }
-    }
-
-    var kind: CodeKind? {
-        switch self {
-        case .all: return nil
-        case .gCode: return .gCode
-        case .mCode: return .mCode
-        case .macro: return .macro
-        case .variable: return .variable
-        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("G-Code")
     }
 }
 
 // MARK: - List
 
+/// One machine's codes: a tab for each of its files, search, and favorites.
 struct CodesScreen: View {
+    let machine: CodeMachine
     @ObservedObject private var library = CodeLibrary.shared
-    @AppStorage("codesFilter") private var filterRaw = CodeFilter.gCode.rawValue
+    @AppStorage private var kindRaw: String
     @AppStorage("codesShowOtherMachines") private var showOtherMachines = false
     @AppStorage(CodeFavorites.key) private var favoritesRaw = ""
     @State private var query = ""
@@ -139,29 +191,40 @@ struct CodesScreen: View {
     @State private var opened: CodeEntry?
     @State private var showFiles = false
 
-    private var filter: CodeFilter { CodeFilter(rawValue: filterRaw) ?? .gCode }
-    private var favorites: Set<String> { CodeFavorites.decode(favoritesRaw) }
+    init(machine: CodeMachine) {
+        self.machine = machine
+        _kindRaw = AppStorage(wrappedValue: machine.kinds.first?.rawValue ?? CodeKind.gCode.rawValue, "codesKind.\(machine.id)")
+    }
 
+    private var kind: CodeKind {
+        let k = CodeKind(rawValue: kindRaw) ?? .gCode
+        return machine.kinds.contains(k) ? k : (machine.kinds.first ?? .gCode)
+    }
+    private var favorites: Set<String> { CodeFavorites.decode(favoritesRaw) }
+    private var hasOtherMachineRows: Bool { library.entries(machine).contains { $0.isOtherMachine } }
+
+    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// Searching looks through every file of this machine; otherwise the picked tab is shown.
     private var shown: [CodeEntry] {
-        var list = library.entries
-        if let kind = filter.kind { list = list.filter { $0.kind == kind } }
+        var list = searching ? library.entries(machine) : library.entries(machine, of: kind)
         if !showOtherMachines { list = list.filter { !$0.isOtherMachine } }
         if favoritesOnly { list = list.filter { favorites.contains($0.id) } }
         return CodeSearch.search(list, query: query)
     }
 
-    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
-
     var body: some View {
         VStack(spacing: 10) {
-            Picker("Reference", selection: $filterRaw) {
-                ForEach(CodeFilter.allCases) { f in
-                    Text(f.title).tag(f.rawValue)
+            if machine.kinds.count > 1 {
+                Picker("File", selection: $kindRaw) {
+                    ForEach(machine.kinds) { k in
+                        Text(k.tabTitle).tag(k.rawValue)
+                    }
                 }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("codes-filter")
+                .padding(.horizontal, 16)
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("codes-filter")
-            .padding(.horizontal, 16)
 
             searchField
                 .padding(.horizontal, 16)
@@ -180,12 +243,14 @@ struct CodesScreen: View {
         }
         .padding(.top, 8)
         .background(Theme.background)
-        .navigationTitle("Codes")
+        .navigationTitle(machine.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Toggle("Show codes for other machines", isOn: $showOtherMachines)
+                    if hasOtherMachineRows {
+                        Toggle("Show codes for other machines", isOn: $showOtherMachines)
+                    }
                     Button {
                         showFiles = true
                     } label: {
@@ -194,7 +259,7 @@ struct CodesScreen: View {
                 } label: {
                     Image(systemName: "line.3.horizontal.decrease.circle")
                 }
-                .accessibilityLabel("Filter options")
+                .accessibilityLabel("Options")
                 .accessibilityIdentifier("codes-options")
             }
         }
@@ -202,7 +267,7 @@ struct CodesScreen: View {
             CodeDetailView(entry: entry)
         }
         .navigationDestination(isPresented: $showFiles) {
-            CodeFilesView()
+            CodeFilesView(machine: machine)
         }
     }
 
@@ -210,7 +275,7 @@ struct CodesScreen: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(Theme.secondary)
-            TextField("Search M6, peck, #5221, cutter comp", text: $query)
+            TextField("Search a code or a word", text: $query)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("codes-search")
@@ -233,9 +298,9 @@ struct CodesScreen: View {
     @ViewBuilder
     private var list: some View {
         let items = shown
-        if !library.problems.isEmpty && library.entries.isEmpty {
+        if !library.problems(machine).isEmpty && library.entries(machine).isEmpty {
             ContentUnavailableView("Reference files missing", systemImage: "doc.questionmark",
-                                   description: Text(library.problems.joined(separator: "\n")))
+                                   description: Text(library.problems(machine).joined(separator: "\n")))
         } else if items.isEmpty {
             ContentUnavailableView(favoritesOnly ? "No favorites here" : "No matches",
                                    systemImage: favoritesOnly ? "star" : "magnifyingglass",
@@ -283,7 +348,7 @@ struct CodesScreen: View {
                             .foregroundStyle(Theme.secondary)
                             .lineLimit(2)
                     }
-                    if filter == .all || searching {
+                    if searching {
                         Text(entry.kind.title)
                             .font(.caption2)
                             .foregroundStyle(Theme.tertiary)
@@ -347,6 +412,32 @@ struct CodeDetailView: View {
                 .padding(.vertical, 4)
             }
 
+            if !entry.letters.isEmpty {
+                Section {
+                    ForEach(Array(entry.letters.enumerated()), id: \.offset) { _, letter in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            if !letter.letter.isEmpty {
+                                Text(letter.letter)
+                                    .font(.system(.body, design: .monospaced).weight(.bold))
+                                    .foregroundStyle(Theme.blue)
+                                    .frame(minWidth: 28, alignment: .leading)
+                            }
+                            Text(letter.meaning)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if !letter.variable.isEmpty {
+                                Text(letter.variable)
+                                    .font(.system(.callout, design: .monospaced))
+                                    .foregroundStyle(Theme.secondary)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("letter-\(letter.letter)")
+                    }
+                } header: {
+                    Text(entry.letters.contains { !$0.variable.isEmpty } ? "Letters → macro variable" : "Letters")
+                }
+            }
+
             ForEach(entry.details, id: \.self) { field in
                 Section(field.label) {
                     if field.isProgramText {
@@ -372,7 +463,7 @@ struct CodeDetailView: View {
             }
 
             let links = entry.related.compactMap { name in
-                CodeSearch.resolve(name, from: entry, in: library.entries).map { RelatedLink(name: name, target: $0) }
+                CodeSearch.resolve(name, from: entry, in: library.entriesByMachine[entry.machine] ?? []).map { RelatedLink(name: name, target: $0) }
             }
             if !links.isEmpty {
                 Section("Related") {
@@ -436,8 +527,33 @@ struct CodeDetailView: View {
 
 // MARK: - Files
 
-/// Import, share, or restore each of the four CSV files the Codes reference reads.
+/// Settings > G-Code files: one row per machine.
+struct CodeFilesMachinesView: View {
+    @ObservedObject private var library = CodeLibrary.shared
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(library.machines) { machine in
+                    NavigationLink {
+                        CodeFilesView(machine: machine)
+                    } label: {
+                        LabeledContent(machine.name, value: machine.kinds.count == 1 ? "1 file" : "\(machine.kinds.count) files")
+                    }
+                    .accessibilityIdentifier("code-files-\(machine.id)")
+                }
+            } footer: {
+                Text("Import, share, or restore each machine's CSV files.")
+            }
+        }
+        .navigationTitle("G-Code files")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Import, share, or restore each CSV file one machine's codes are read from.
 struct CodeFilesView: View {
+    let machine: CodeMachine
     @ObservedObject private var library = CodeLibrary.shared
     @State private var importing: CodeKind?
     @State private var share: SharePayload?
@@ -446,9 +562,9 @@ struct CodeFilesView: View {
 
     var body: some View {
         Form {
-            ForEach(CodeKind.allCases) { kind in
+            ForEach(machine.kinds) { kind in
                 Section {
-                    LabeledContent("Rows", value: "\(library.entries(of: kind).count)")
+                    LabeledContent("Rows", value: "\(library.entries(machine, of: kind).count)")
                     LabeledContent("In use", value: sourceText(kind))
                         .accessibilityIdentifier("code-file-source-\(kind.rawValue)")
                     Button {
@@ -458,12 +574,12 @@ struct CodeFilesView: View {
                     }
                     .accessibilityIdentifier("code-file-import-\(kind.rawValue)")
                     Button {
-                        if let url = library.currentURL(kind) { share = SharePayload(url: shareCopy(url, kind: kind)) }
+                        if let url = library.currentURL(machine, kind) { share = SharePayload(url: shareCopy(url, kind: kind)) }
                     } label: {
                         Label("Share the file in use", systemImage: "square.and.arrow.up")
                     }
                     .accessibilityIdentifier("code-file-share-\(kind.rawValue)")
-                    if library.importedDate(kind) != nil {
+                    if library.importedDate(machine, kind) != nil {
                         Button(role: .destructive) {
                             confirmRestore = kind
                         } label: {
@@ -476,12 +592,12 @@ struct CodeFilesView: View {
                 }
             }
             Section {
-                Text("Share a file, edit it in Excel, save it as CSV UTF-8, then import it here. Keep the header row. Columns are found by name: Code (Variable in Variables.csv) and Name are needed; Group, Summary, Availability, Related, and Keywords are used when present; any other column shows as its own section. A file that cannot be read is not used, and the one in use stays.")
+                Text("Share a file, edit it in Excel, save it as CSV UTF-8, then import it here. Keep the header row. Columns are found by name: Code (Variable in Variables.csv) and Name are needed; Group, Summary, Letters, Availability, Related, and Keywords are used when present; any other column shows as its own section. In Letters, write each letter as \"X: what it does\" and split them with \";\". Add [#2] at the end to show the macro variable it fills. A file that cannot be read is not used, and the one in use stays.")
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
             }
         }
-        .navigationTitle("Code CSV files")
+        .navigationTitle(machine.name)
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: Binding(
             get: { importing != nil },
@@ -499,7 +615,7 @@ struct CodeFilesView: View {
             set: { if !$0 { confirmRestore = nil } }
         ), titleVisibility: .visible) {
             Button("Use the app's file", role: .destructive) {
-                if let kind = confirmRestore { library.restoreBuiltIn(kind) }
+                if let kind = confirmRestore { library.restoreBuiltIn(machine, kind) }
                 confirmRestore = nil
             }
             Button("Cancel", role: .cancel) { confirmRestore = nil }
@@ -514,7 +630,7 @@ struct CodeFilesView: View {
     }
 
     private func sourceText(_ kind: CodeKind) -> String {
-        guard let date = library.importedDate(kind) else { return "App's file" }
+        guard let date = library.importedDate(machine, kind) else { return "App's file" }
         return "Imported \(date.formatted(date: .abbreviated, time: .shortened))"
     }
 
@@ -536,7 +652,7 @@ struct CodeFilesView: View {
             let accessed = url.startAccessingSecurityScopedResource()
             defer { if accessed { url.stopAccessingSecurityScopedResource() } }
             let data = try Data(contentsOf: url)
-            let count = try library.importFile(data, as: kind)
+            let count = try library.importFile(data, machine: machine, as: kind)
             message = "Imported \(count) rows into \(kind.title)."
         } catch let error as CodeReferenceError {
             message = "Not imported. \(error.description)"

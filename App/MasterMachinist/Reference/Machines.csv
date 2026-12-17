@@ -1,0 +1,4 @@
+ID,Name,Details,Files
+MakinoF5,Makino F5,"Pro6 control · G, M, Macro, Variables",GCodes; MCodes; Macro; Variables
+MilltronicsVM,Milltronics VM,"MK4II and TRM20 · 9000 CNC control",GCodes; MCodes; Probe
+TRL16,TRL16,"Milltronics lathe · 9000T CNC control",GCodes; MCodes

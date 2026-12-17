@@ -44,10 +44,10 @@ struct SettingsView: View {
                     Text("The names the tool's Manufacturer picker shows.")
                 }
                 Section {
-                    NavigationLink("Code CSV files") { CodeFilesView() }
+                    NavigationLink("G-Code files") { CodeFilesMachinesView() }
                         .accessibilityIdentifier("settings-code-files")
                 } footer: {
-                    Text("Import your own G code, M code, Macro, and Variables files for the Codes reference.")
+                    Text("Import, share, or restore each machine's G code, M code, Macro, Variables, and Probe files.")
                 }
                 Section("Backup") {
                     Button("Export JSON") { exportJSON() }
