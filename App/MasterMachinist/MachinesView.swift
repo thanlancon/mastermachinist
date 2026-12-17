@@ -105,6 +105,7 @@ struct MachineEditorView: View {
     @AppStorage("feedsUnit") private var unitRaw = UnitSystem.inch.rawValue
     var machineID: String
     @State private var confirmDelete = false
+    @State private var confirmRestore = false
 
     private var unit: UnitSystem { UnitSystem(rawValue: unitRaw) ?? .inch }
 
@@ -143,6 +144,12 @@ struct MachineEditorView: View {
                 DispatchQueue.main.async { store.deleteMachine(id: id) }
             }
             Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Restore the default specs?", isPresented: $confirmRestore, titleVisibility: .visible) {
+            Button("Restore") { store.restoreDefaultSpecs(id: machineID) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Your changes to this machine's limits, travel and notes are replaced.")
         }
     }
 
@@ -216,8 +223,16 @@ struct MachineEditorView: View {
                     store.bench.selectedMachineID = machine.id
                 }
                 .disabled(store.machineFeed.machineID == machine.id)
+                if store.defaultSpec(for: machine.id) != nil {
+                    Button("Restore default specs") { confirmRestore = true }
+                        .accessibilityIdentifier("restore-machine-specs")
+                }
                 Button("Delete machine", role: .destructive) { confirmDelete = true }
                     .accessibilityIdentifier("delete-machine")
+            } footer: {
+                if store.defaultSpec(for: machine.id) != nil {
+                    Text("This machine started with specs from your manuals and machine backups. Restore puts them back; the name stays.")
+                }
             }
         }
     }
