@@ -214,6 +214,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(added.label.contains("Added #10-32 UNF"), added.label)
         added.buttons["OK"].tap()
 
+        endSearch(app)
         goToLibrary("drillChart", in: app)
         let drillSearch = app.searchFields.firstMatch
         XCTAssertTrue(drillSearch.waitForExistence(timeout: 5))
@@ -230,6 +231,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(drillAdded.waitForExistence(timeout: 5))
         XCTAssertTrue(drillAdded.label.contains("Added #7 drill"), drillAdded.label)
         drillAdded.buttons["OK"].tap()
+        endSearch(app)
 
         // Math: the edge chamfer card gives the tool offset from the edge for a Z depth.
         app.tabBars.buttons["Math"].tap()
@@ -354,7 +356,9 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["machine-MilltronicsVM"].exists, "No Milltronics VM")
         XCTAssertTrue(app.buttons["machine-TRL16"].exists, "No TRL16")
         capture("20b-gcode-machines", app: app)
-        XCTAssertTrue(tap(app.buttons["machine-MakinoF5"], until: app.buttons["code-row-G0"]), "Makino G codes did not load from the CSV")
+        XCTAssertTrue(tap(app.buttons["machine-MakinoF5"], until: app.segmentedControls["codes-filter"].buttons["G"]), "Makino F5 did not open")
+        app.segmentedControls["codes-filter"].buttons["G"].tap()
+        XCTAssertTrue(app.buttons["code-row-G0"].waitForExistence(timeout: 5), "Makino G codes did not load from the CSV")
         capture("20-codes-list", app: app)
 
         // Open M6 from the M tab.
@@ -398,7 +402,7 @@ final class SmokeUITests: XCTestCase {
         // TRL16: lathe codes, found with search.
         XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"]), "Back from G83 did not happen")
         XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["machine-TRL16"]), "Back to G-Code did not happen")
-        XCTAssertTrue(tap(app.buttons["machine-TRL16"], until: app.buttons["code-row-G0"]), "TRL16 did not open")
+        XCTAssertTrue(tap(app.buttons["machine-TRL16"], until: app.segmentedControls["codes-filter"].buttons["M"]), "TRL16 did not open")
         let lathe = app.searchFields.firstMatch
         XCTAssertTrue(lathe.waitForExistence(timeout: 5), "No search bar on the TRL16 codes")
         lathe.tap()
@@ -672,7 +676,9 @@ final class SmokeUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(tap(app.buttons["cnc-gcode"], until: app.buttons["machine-MakinoF5"]))
         capture("v4-cnc-3-gcode", app: app)
-        XCTAssertTrue(tap(app.buttons["machine-MakinoF5"], until: app.buttons["code-row-G0"]))
+        XCTAssertTrue(tap(app.buttons["machine-MakinoF5"], until: app.segmentedControls["codes-filter"].buttons["G"]))
+        app.segmentedControls["codes-filter"].buttons["G"].tap()
+        XCTAssertTrue(app.buttons["code-row-G0"].waitForExistence(timeout: 5))
         capture("v4-cnc-4-makino", app: app)
         app.buttons["codes-options"].tap()
         XCTAssertTrue(app.buttons["Favorites only"].firstMatch.waitForExistence(timeout: 5))
@@ -793,15 +799,23 @@ final class SmokeUITests: XCTestCase {
     }
 
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
-        if element.waitForExistence(timeout: 2) { return true }
+        // A row can exist while it is still under the floating tab bar, where a tap would hit the tab bar.
+        func clear() -> Bool {
+            guard element.exists, element.isHittable else { return false }
+            let bar = app.tabBars.firstMatch
+            guard bar.exists, bar.frame.height > 0 else { return true }
+            return element.frame.maxY < bar.frame.minY - 4
+        }
+        if element.waitForExistence(timeout: 2) && clear() { return true }
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
         // Short drags, so a row near the top is not scrolled past (rows off screen are not loaded).
         for _ in 0..<12 {
             let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
             let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
             start.press(forDuration: 0.05, thenDragTo: end)
-            if element.exists { return true }
+            if clear() { return true }
         }
+        if element.exists { return true }
         print("scrollTo could not reach \(element). Screen:\n\(app.debugDescription)")
         return false
     }
@@ -843,6 +857,21 @@ final class SmokeUITests: XCTestCase {
         element.typeText(String(repeating: XCUIKeyboardKey.rightArrow.rawValue, count: 8))
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
         element.typeText(text)
+    }
+
+    /// Closes the search keyboard, then leaves search (Cancel, or the round close button on newer iOS).
+    private func endSearch(_ app: XCUIApplication) {
+        for key in ["search", "Search", "Suchen"] where app.keyboards.buttons[key].exists {
+            app.keyboards.buttons[key].tap()
+            break
+        }
+        for name in ["Cancel", "Close"] {
+            let button = app.buttons[name].firstMatch
+            if button.exists && button.isHittable {
+                button.tap()
+                return
+            }
+        }
     }
 
     private func hideKeyboard(_ app: XCUIApplication) {
