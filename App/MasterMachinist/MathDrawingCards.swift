@@ -698,7 +698,7 @@ struct ArcCard: View {
                     Text("Type any two values. The last two you typed are used and the rest are worked out. Height is the arc's rise above the chord.")
                 }
             }
-            DrawingSection {
+            DrawingSection("Circle through 3 points") {
                 DrawingInput(height: 340) { pen in
                     let sx = Double(pen.size.height) / max(Double(pen.size.width), 1)
                     let r = 0.32
@@ -726,8 +726,6 @@ struct ArcCard: View {
                     DiagramBox(key: "cy", entry: $points, result: c?.centerY, caption: "center Y", readOnly: true).spot(Self.pointSpots["cy"]!)
                     DiagramBox(key: "diameter", entry: $points, result: c?.diameter, caption: "diameter", readOnly: true).spot(Self.pointSpots["diameter"]!)
                 }
-            } header: {
-                SectionTitle("Circle through 3 points")
             } footer: {
                 Text(c == nil && Self.pointKeys.allSatisfy(points.has) ? "These three points are in a line." : "Type X and Y for three points on the circle to get its center and diameter.")
             }
