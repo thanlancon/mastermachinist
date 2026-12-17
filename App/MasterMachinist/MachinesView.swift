@@ -4,7 +4,7 @@ import MachinistCore
 
 // MARK: - Machines library
 
-/// The Machines list: in the Library sub menu and from the Feeds calculator. One list everywhere.
+/// The Machines list in Library.
 struct MachinesListView: View {
     @ObservedObject private var store = FeedsStore.shared
     @AppStorage("feedsUnit") private var unitRaw = UnitSystem.inch.rawValue
@@ -17,7 +17,7 @@ struct MachinesListView: View {
         List {
             if store.bench.machines.isEmpty {
                 ContentUnavailableView("No machines yet", systemImage: "gearshape.2",
-                                       description: Text("Add your machines with their RPM, feed, power, and torque limits. Machine & Feed fits speeds and feeds to them."))
+                                       description: Text("Add your machines with their RPM, feed, power, and torque limits. Speed & Feed fits speeds and feeds to them."))
             }
             Section {
                 ForEach(store.bench.machines) { machine in
@@ -58,7 +58,7 @@ struct MachinesListView: View {
                 }
                 .accessibilityIdentifier("add-machine")
             } footer: {
-                Text("Leave a limit at 0 for no limit. Machine & Feed and the Feeds calculator keep speeds and feeds inside these limits.")
+                Text("Leave a limit at 0 for no limit. Speed & Feed keeps speeds and feeds inside these limits.")
             }
         }
         .navigationTitle("Machines")
@@ -132,7 +132,7 @@ struct MachineEditorView: View {
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
-                Button("Done") { FeedsScreen.endEditing() }
+                Button("Done") { Keyboard.endEditing() }
                     .accessibilityIdentifier("keyboard-done")
             }
         }
@@ -211,7 +211,7 @@ struct MachineEditorView: View {
                     .lineLimit(3...6)
             }
             Section {
-                Button(store.machineFeed.machineID == machine.id ? "In use on Machine & Feed" : "Use on Machine & Feed") {
+                Button(store.machineFeed.machineID == machine.id ? "In use on Speed & Feed" : "Use on Speed & Feed") {
                     store.machineFeed.machineID = machine.id
                     store.bench.selectedMachineID = machine.id
                 }

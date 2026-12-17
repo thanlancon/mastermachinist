@@ -91,55 +91,12 @@ enum StoreRecovery {
     static var didRecover = false
 }
 
-/// The Library tab's sub menus: My Tool (your own tools), the Tap chart, the Drill chart, Materials, Machines, and Codes.
-enum MainSection: String, CaseIterable, Identifiable {
-    case library, tapChart, drillChart, materials, machines, codes
-
-    var id: String { rawValue }
-
-    /// The word on the button. The charts show an icon in place of the word "Chart".
-    var title: String {
-        switch self {
-        case .library: return "My Tool"
-        case .tapChart: return "Tap"
-        case .drillChart: return "Drill"
-        case .materials: return "Materials"
-        case .machines: return "Machines"
-        case .codes: return "Codes"
-        }
-    }
-
-    var icon: String? {
-        switch self {
-        case .library: return nil
-        case .tapChart: return "tablecells"
-        case .drillChart: return "ruler"
-        case .materials: return nil
-        case .machines: return nil
-        case .codes: return nil
-        }
-    }
-
-    /// What VoiceOver reads.
-    var spokenTitle: String {
-        switch self {
-        case .library: return "My Tool"
-        case .tapChart: return "Tap Chart"
-        case .drillChart: return "Drill Chart"
-        case .materials: return "Materials"
-        case .machines: return "Machines"
-        case .codes: return "G and M Codes"
-        }
-    }
-}
-
 struct RootView: View {
     @State private var tab = 0
-    @State private var section: MainSection = Self.opensOnChart ? .tapChart : .library
     @ObservedObject private var saves = SaveReporter.shared
 
     /// CI passes `-TapDrillChart` so the chart screenshot is not the home screen.
-    /// A normal launch stays on the library.
+    /// A normal launch stays on the Library list.
     private static var opensOnChart: Bool {
         let args = ProcessInfo.processInfo.arguments
         return args.contains("-TapDrillChart") || args.contains("--show-chart")
@@ -147,12 +104,12 @@ struct RootView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            mainScreen
+            LibraryHomeView(opensOnChart: Self.opensOnChart)
                 .tag(0)
                 .tabItem { Label("Library", systemImage: "square.grid.2x2.fill") }
-            FeedsTab()
+            CNCHomeView()
                 .tag(1)
-                .tabItem { Label("Feeds", systemImage: "gauge.with.dots.needle.67percent") }
+                .tabItem { Label("CNC", systemImage: "gearshape.2.fill") }
             MathScreen()
                 .tag(2)
                 .tabItem { Label("Math", systemImage: "function") }
@@ -170,61 +127,6 @@ struct RootView: View {
             Button("OK", role: .cancel) { saves.message = nil }
         } message: {
             Text(saves.message ?? "")
-        }
-    }
-
-    /// The Library tab: My Tool, the Tap chart, the Drill chart, and Materials, picked from the sub menu just above the tab bar.
-    private var mainScreen: some View {
-        VStack(spacing: 0) {
-            Group {
-                switch section {
-                case .library:
-                    LibraryView()
-                case .tapChart:
-                    NavigationStack { ChartScreen() }
-                case .drillChart:
-                    NavigationStack { DrillChartScreen() }
-                case .materials:
-                    NavigationStack { LibraryMaterialsScreen() }
-                case .machines:
-                    NavigationStack { LibraryMachinesScreen() }
-                case .codes:
-                    NavigationStack { CodesScreen() }
-                }
-            }
-            .frame(maxHeight: .infinity)
-            Divider()
-            HStack(spacing: 6) {
-                ForEach(MainSection.allCases) { item in
-                    Button {
-                        section = item
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(item.title)
-                            if let icon = item.icon {
-                                Image(systemName: icon)
-                            }
-                        }
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(section == item ? Color.white : Theme.blue)
-                        .background(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(section == item ? Theme.blue : Theme.blue.opacity(0.12))
-                        )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(item.spokenTitle)
-                    .accessibilityAddTraits(section == item ? .isSelected : [])
-                    .accessibilityIdentifier("section-\(item.rawValue)")
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(Theme.background)
         }
     }
 }

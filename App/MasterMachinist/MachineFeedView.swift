@@ -2,66 +2,6 @@ import SwiftUI
 import SwiftData
 import MachinistCore
 
-// MARK: - Feeds tab with its sub menu
-
-/// The Feeds sub menus: the Feeds calculator and Machine & Feed.
-enum FeedsSection: String, CaseIterable, Identifiable {
-    case calculator, machineFeed
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .calculator: return "Feeds"
-        case .machineFeed: return "Machine & Feed"
-        }
-    }
-}
-
-struct FeedsTab: View {
-    @AppStorage("feedsSubmenu") private var sectionRaw = FeedsSection.calculator.rawValue
-
-    private var section: FeedsSection { FeedsSection(rawValue: sectionRaw) ?? .calculator }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Group {
-                switch section {
-                case .calculator: FeedsScreen()
-                case .machineFeed: MachineFeedScreen()
-                }
-            }
-            .frame(maxHeight: .infinity)
-            Divider()
-            HStack(spacing: 8) {
-                ForEach(FeedsSection.allCases) { item in
-                    Button {
-                        sectionRaw = item.rawValue
-                    } label: {
-                        Text(item.title)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
-                            .foregroundStyle(section == item ? Color.white : Theme.blue)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(section == item ? Theme.blue : Theme.blue.opacity(0.12))
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(section == item ? .isSelected : [])
-                    .accessibilityIdentifier("feeds-section-\(item.rawValue)")
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Theme.background)
-        }
-    }
-}
-
 // MARK: - Machine & Feed
 
 /// Pick a machine, a tool from My Tools, and one of that tool's materials. Speeds and feeds come from the
@@ -127,7 +67,7 @@ struct MachineFeedScreen: View {
     }
 
     var body: some View {
-        NavigationStack {
+        Group {
             Form {
                 machineSection
                 toolSection
@@ -144,7 +84,7 @@ struct MachineFeedScreen: View {
             }
             .background(Theme.background)
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Machine & Feed")
+            .navigationTitle("Speed & Feed")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -157,7 +97,7 @@ struct MachineFeedScreen: View {
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { FeedsScreen.endEditing() }
+                    Button("Done") { Keyboard.endEditing() }
                         .accessibilityIdentifier("keyboard-done")
                 }
             }
@@ -247,7 +187,7 @@ struct MachineFeedScreen: View {
             Text("2. Tool")
         } footer: {
             if tools.isEmpty {
-                Text("Add tools in Library > My Tool first.")
+                Text("Add tools in Library > My Tools first.")
             } else if shownTools.isEmpty {
                 Text("No tools from \(state.manufacturer). Pick All to see every tool.")
             }

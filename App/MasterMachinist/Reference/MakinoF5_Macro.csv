@@ -1,0 +1,42 @@
+Code,Name,Group,Summary,Syntax,Letters,Example,Notes,Related,Keywords
+G65,Macro call (one shot),Calling macros,Calls macro program P once and passes letter arguments.,G65 P_ L_ <letters>,"P: macro program number (O number); L: repeat count (1 if left out); A, B, C...: argument letters, each lands in its # variable (A #1, B #2, I #4, X #24...)",G65 P9010 A1. B2.,L = repeat count. Letters land in #1-#33 (see Arguments).,G66; M98,call macro
+G66 / G67,Modal macro call,Calling macros,Calls the macro after every move until G67.,G66 P_ <letters> ... G67,"P: macro program number; A, B, C...: argument letters, as for G65",,,G65,modal
+M98 / M99,Sub program call and return,Calling macros,Plain sub program call. No arguments.,M98 P_ L_ / M99,P: sub program number; L: times to repeat,M98 P2000 L4,Sub programs share variables with the caller (no new local set).,G65,sub program
+O9001-O9009,Sub program called by an M code,Calling macros,Parameters 6071-6079 hold the M code numbers that call O9001-O9009 (like M98).,Parameter 6071 = 300 -> M300 calls O9001,,,Range 1-99999999. From Kevin's variables sheet.,O9010-O9019; O9020-O9029,custom M code; parameter 6071
+O9010-O9019,Macro called by a G code,Calling macros,"Parameters 6050-6059 hold the G code numbers that call O9010-O9019 (like G65, with arguments).",Parameter 6050 = 165 -> G165 calls O9010,,,Range 1-999. G165 for the Renishaw broken tool check works this way.,G65; O9001-O9009,custom G code; parameter 6050
+O9020-O9029,Macro called by an M code with arguments,Calling macros,Parameters 6080-6089 hold M code numbers that call O9020-O9029 like G65.,,,,Range 1-99999999.,O9010-O9019,custom M code; parameter 6080
+Type I,"Argument letters, type I",Arguments,A B C I J K D E F H M Q R S T U V W X Y Z map to fixed local variables.,,,G65 P9010 X1. Y2. -> #24=1. #25=2.,G L N O P cannot be arguments. See the Variables file for the letter to # map.,Type II,argument; letter
+Type II,"Argument letters, type II",Arguments,A B C then up to 10 sets of I J K (I1 J1 K1 ... I10 J10 K10).,,,,"The first I goes to I1, the second to I2, and so on. The control picks type I or II by the letters used.",Type I,argument
+#0,Null (empty),Operators,Always empty. Test if an argument was given.,IF [#24 EQ #0] GOTO 900,,,Empty is not the same as 0.,,vacant; null; empty
+=,Assign,Operators,Stores a value in a variable.,#100 = #24 + 1.,,,,,
++ - * /,Math,Operators,"Add, subtract, multiply, divide.",#101 = [#1 + #2] / 2,,,"Use brackets [ ] for grouping, not ( ) which is a comment.",,math
+EQ NE GT GE LT LE,Compare,Operators,"Equal, not equal, greater, greater or equal, less, less or equal.",IF [#1 GT 0] GOTO 10,,,,IF,compare; condition
+AND OR XOR,Logic,Operators,"Bitwise or logical AND, OR, XOR.",IF [[#1 GT 0] AND [#2 GT 0]] GOTO 10,,,,,
+SIN COS TAN,Trig,Functions,"Sine, cosine, tangent of an angle in degrees.",#101 = SIN[30.],,,"Degrees, not radians.",ATAN,trig
+ASIN ACOS,Inverse trig,Functions,"Arc sine, arc cosine in degrees.",#101 = ACOS[#1],,,,,
+ATAN,Arc tangent,Functions,Angle from two sides.,#101 = ATAN[#2]/[#1],,,Gives 0-360 deg.,,angle
+SQRT,Square root,Functions,Square root.,#101 = SQRT[#1*#1 + #2*#2],,,,,root
+ABS,Absolute value,Functions,Drops the sign.,#101 = ABS[#1],,,,,
+ROUND,Round,Functions,Rounds to the nearest whole number.,#101 = ROUND[#1],,,In an address (X[ROUND[#1]]) it rounds to the least input increment.,FIX; FUP,round
+FIX,Round down,Functions,Drops the decimals (toward zero).,#101 = FIX[2.7] -> 2,,,,FUP,truncate
+FUP,Round up,Functions,Rounds up away from zero.,#101 = FUP[2.1] -> 3,,,,FIX,ceiling
+LN EXP,Log and exponent,Functions,"Natural log, e to the power.",#101 = LN[#1],,,,,
+BIN BCD,Number format,Functions,Convert BCD to binary and back.,#101 = BIN[#1],,,For PMC signals.,,
+ADP,Add decimal point,Functions,Treats an argument without a decimal point as a whole value.,#24 = ADP[#24],,,Use at the top of a macro so X1 and X1. read the same.,,decimal point
+GOTO n,Jump,Branching and loops,Jumps to sequence number Nn.,GOTO 100,,,,IF,jump; branch
+IF [ ] GOTO n,Conditional jump,Branching and loops,Jumps if the condition is true.,IF [#1 LT 0] GOTO 900,,,,WHILE,if; condition
+IF [ ] THEN,Conditional statement,Branching and loops,Runs one statement if true.,IF [#1 EQ #0] THEN #1 = 1.,,,,,if then
+WHILE [ ] DO m / END m,Loop,Branching and loops,"Repeats the blocks while true. m = 1, 2 or 3 (nesting levels).","#1 = 0
+WHILE [#1 LT 5] DO1
+...
+#1 = #1 + 1
+END1",,,Nest up to 3 deep. Watch for endless loops.,,loop; repeat
+#3000,Custom alarm,Alarms and messages,Stops with an alarm. Value 0-200 plus a message up to 26 characters.,#3000 = 138 (CUSTOM ALARM),,,Shows as alarm 3138 CUSTOM ALARM on the alarm screen.,#3006,alarm; error
+#3006,Stop with message,Alarms and messages,Stops like M1 and shows a message up to 26 characters.,#3006 = 1 (CHECK INSERT),,,,#3000,message; stop
+POPEN DPRNT PCLOS,Print data out,Data output,"Opens the output port, prints text and variables, closes it.","POPEN
+DPRNT[DIA*#101[44]]
+PCLOS",,,Output device is set on the control.,,print; output; DPRNT
+G65 P9862 B1,Renishaw laser: length only,Probing (Renishaw laser),Measures tool length and writes it to the tool offset.,G65 P9862 B1. T_ (Y_),"P: Renishaw macro O9862; B: mode, 1 = length only [#2]; T: tool offset number to write [#20]; Y: radial shift from the tool center, for flat and bull end mills [#25]",G65 P9862 B1. T1.,"T: offset number. Drills, taps and ball end mills: no Y. Flat and bull end mills: add Y (radial shift). From Kevin's Renishaw notes; the note shows G95 for the bull/flat line, which looks like a typo for G65.",G65 P9862 B3; G165,laser; tool length; tool setter; measure
+G65 P9862 B3,Renishaw laser: length and radius,Probing (Renishaw laser),Measures length and radius.,G65 P9862 B3. T_ D_ (Y_) Z_,"P: Renishaw macro O9862; B: mode, 3 = length and radius [#2]; T: tool offset number to write [#20]; D: radius offset number to write [#7]; Y: radial shift from the tool center [#25]; Z: axial shift up from the tip [#26]",G65 P9862 B3. T1. D1. Z.04,D: radius offset; R: nominal diameter; I: nominal radius when using cutter comp; Y: radial shift; Z: axial shift.,G65 P9862 B1,laser; radius; diameter
+Y / Z shift,Renishaw laser shift rules,Probing (Renishaw laser),Where the laser beam checks the tool.,,,,"Flat end mill: Y = radius - .020, Z = .040. Bull nose: Y = radius - corner radius - .020, Z = corner radius + .040. Tools under .093 dia: measure on center.",G65 P9862 B1; G65 P9862 B3,shift; flat; bull nose
+G165,Renishaw laser: broken tool check,Probing (Renishaw laser),Checks for a broken tool (custom G code macro).,G165 (Y_) (H_),"Y: radial shift from the tool center, for flat and bull end mills [#25]; H: broken tool tolerance, .020 if left out [#11]",G165,"Drills, taps, ball end mills: no Y. Flat end mill: Y = radius - .020; bull nose: Y = radius - corner radius - .040. H: tolerance, .020 by default; under .014 it runs a wear check instead.",G65 P9862 B1; O9010-O9019,broken tool; BTD; tool check

@@ -89,7 +89,7 @@ struct LibraryView: View {
     private var sort: LibrarySort { LibrarySort(rawValue: sortRaw) ?? .name }
 
     var body: some View {
-        NavigationStack {
+        Group {
             VStack(spacing: 12) {
                 Picker("Tool type", selection: $model.filter) {
                     ForEach(LibraryFilter.allCases) { filter in
@@ -109,8 +109,8 @@ struct LibraryView: View {
                 toolList
             }
             .background(Theme.background)
-            .navigationTitle("MasterMachinist")
-            .navigationBarTitleDisplayMode(.large)
+            .navigationTitle("My Tools")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {

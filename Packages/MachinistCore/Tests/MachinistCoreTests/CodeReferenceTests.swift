@@ -2,18 +2,25 @@ import XCTest
 @testable import MachinistCore
 
 final class CodeReferenceTests: XCTestCase {
-    /// The CSV files the app ships, read from the repository.
-    private func shipped(_ kind: CodeKind) throws -> [CodeEntry] {
-        let url = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .appendingPathComponent("../../../../App/MasterMachinist/Reference/\(kind.fileName).csv")
-            .standardizedFileURL
-        let text = try String(contentsOf: url, encoding: .utf8)
-        return try CodeReference.entries(kind: kind, csv: text)
+    private static let folder = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .appendingPathComponent("../../../../App/MasterMachinist/Reference")
+        .standardizedFileURL
+
+    private func machines() throws -> [CodeMachine] {
+        CodeMachine.parse(try String(contentsOf: Self.folder.appendingPathComponent("Machines.csv"), encoding: .utf8))
     }
 
-    private func allShipped() throws -> [CodeEntry] {
-        try CodeKind.allCases.flatMap { try shipped($0) }
+    /// One CSV file the app ships, read from the repository.
+    private func shipped(_ kind: CodeKind, machine: String = "MakinoF5") throws -> [CodeEntry] {
+        let url = Self.folder.appendingPathComponent("\(machine)_\(kind.fileName).csv")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        return try CodeReference.entries(kind: kind, csv: text, machine: machine)
+    }
+
+    private func allShipped(machine: String = "MakinoF5") throws -> [CodeEntry] {
+        let m = try XCTUnwrap(try machines().first { $0.id == machine })
+        return try m.kinds.flatMap { try shipped($0, machine: machine) }
     }
 
     func testCSVReaderHandlesQuotesCommasAndLineBreaks() {
@@ -52,25 +59,81 @@ final class CodeReferenceTests: XCTestCase {
         XCTAssertEqual(CodeSearch.normalizedCode("#100"), "#100")
     }
 
+    func testMachinesFile() throws {
+        let list = try machines()
+        XCTAssertEqual(list.map(\.id), ["MakinoF5", "MilltronicsVM", "TRL16"])
+        XCTAssertEqual(list.map(\.name), ["Makino F5", "Milltronics VM", "TRL16"])
+        XCTAssertEqual(list[0].kinds, [.gCode, .mCode, .macro, .variable])
+        XCTAssertEqual(list[1].kinds, [.gCode, .mCode, .probe])
+        XCTAssertEqual(list[2].kinds, [.gCode, .mCode])
+        XCTAssertEqual(list[1].bundleName(.probe), "MilltronicsVM_Probe")
+    }
+
     func testShippedFilesLoadWithUniqueCodes() throws {
-        for kind in CodeKind.allCases {
-            let entries = try shipped(kind)
-            XCTAssertGreaterThan(entries.count, 20, kind.fileName)
-            let codes = entries.map { CodeSearch.normalizedCode($0.code) }
-            XCTAssertEqual(Set(codes).count, codes.count, "\(kind.fileName) has a repeated code")
-            XCTAssertTrue(entries.allSatisfy { !$0.name.isEmpty }, "\(kind.fileName) has a row with no name")
+        for machine in try machines() {
+            for kind in machine.kinds {
+                let name = "\(machine.id)_\(kind.fileName)"
+                let entries = try shipped(kind, machine: machine.id)
+                XCTAssertGreaterThan(entries.count, kind == .probe ? 5 : 20, name)
+                let codes = entries.map { CodeSearch.normalizedCode($0.code) }
+                XCTAssertEqual(Set(codes).count, codes.count, "\(name) has a repeated code")
+                XCTAssertTrue(entries.allSatisfy { !$0.name.isEmpty }, "\(name) has a row with no name")
+                XCTAssertTrue(entries.allSatisfy { $0.id.hasPrefix(machine.id + "/") }, name)
+            }
         }
     }
 
     func testShippedRelatedLinksPointToRealEntries() throws {
-        let all = try allShipped()
         // A few related names are letters or words (D, H, T) rather than codes; those are allowed.
         let words: Set<String> = ["D", "H", "T", "IF", "WHILE", "ATAN", "FIX", "FUP"]
-        for entry in all where entry.kind != .variable {
-            for name in entry.related where !words.contains(name) {
-                XCTAssertNotNil(CodeSearch.resolve(name, from: entry, in: all), "\(entry.code) -> \(name)")
+        for machine in try machines() {
+            let all = try allShipped(machine: machine.id)
+            for entry in all where entry.kind != .variable {
+                for name in entry.related where !words.contains(name) {
+                    XCTAssertNotNil(CodeSearch.resolve(name, from: entry, in: all), "\(machine.id) \(entry.code) -> \(name)")
+                }
             }
         }
+    }
+
+    /// Every letter written as "X_" in a code's syntax has a line in Letters saying what it does.
+    func testEveryLetterInTheSyntaxIsExplained() throws {
+        // A word is one or two letters right before "_" (X_, XC_, AA_), not part of a longer word.
+        let regex = try NSRegularExpression(pattern: "(?<![A-Z])([A-Z]{1,2})_")
+        for machine in try machines() {
+            for entry in try allShipped(machine: machine.id) where entry.kind != .variable {
+                guard let syntax = entry.details.first(where: { $0.label.lowercased() == "syntax" })?.value else { continue }
+                let range = NSRange(syntax.startIndex..., in: syntax)
+                let needed = Set(regex.matches(in: syntax, range: range).compactMap { m in
+                    Range(m.range(at: 1), in: syntax).map { String(syntax[$0]) }
+                })
+                let explained = Set(entry.letters.flatMap { letter in
+                    letter.letter.components(separatedBy: CharacterSet(charactersIn: "/, ")).filter { (1...2).contains($0.count) }
+                })
+                let missing = needed.subtracting(explained).sorted()
+                XCTAssertTrue(missing.isEmpty, "\(machine.id) \(entry.code): no Letters line for \(missing.joined(separator: ", "))")
+            }
+        }
+    }
+
+    func testLettersParse() {
+        let letters = CodeLetter.parse("X: Hole position X; B: Mode, 3 = length and radius [#2]; I, J: Center offsets;  ; just words; A: Argument A [P1]; Q: See [note]")
+        XCTAssertEqual(letters.map(\.letter), ["X", "B", "I, J", "", "A", "Q"])
+        XCTAssertEqual(letters[4].variable, "P1")
+        XCTAssertEqual(letters[5].variable, "")
+        XCTAssertEqual(letters[5].meaning, "See [note]")
+        XCTAssertEqual(letters[1].meaning, "Mode, 3 = length and radius")
+        XCTAssertEqual(letters[1].variable, "#2")
+        XCTAssertEqual(letters[3].meaning, "just words")
+    }
+
+    func testLettersColumnIsNotADetail() throws {
+        let csv = "Code,Name,Syntax,Letters\nG83,Peck,G83 Z_ Q_,Z: Bottom; Q: Peck depth\n"
+        let e = try XCTUnwrap(try CodeReference.entries(kind: .gCode, csv: csv, machine: "M1").first)
+        XCTAssertEqual(e.id, "M1/gCode:G83")
+        XCTAssertEqual(e.machine, "M1")
+        XCTAssertEqual(e.letters.map(\.letter), ["Z", "Q"])
+        XCTAssertEqual(e.details.map(\.label), ["Syntax"])
     }
 
     func testSearchFindsCodesWithOrWithoutZeros() throws {
