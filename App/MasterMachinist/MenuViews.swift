@@ -61,16 +61,18 @@ struct MenuRow: View {
 
 /// The screens the Library list opens.
 enum LibraryRoute: String, Hashable, CaseIterable {
-    case tools, materials, machines, tapChart, drillChart
+    case tools, materials, machines, tapChart, drillChart, nxShortcuts
 }
 
-/// The Library tab: My shop (My Tools, Materials, Machines) and Charts (Tap, Drill).
+/// The Library tab: My shop (My Tools, Materials, Machines), Charts (Tap, Drill), and CAD / CAM (NX Shortcuts).
 struct LibraryHomeView: View {
     @Query private var tools: [SDTool]
     @ObservedObject private var store = FeedsStore.shared
+    @ObservedObject private var nx = NXShortcutStore.shared
     @State private var path: [LibraryRoute]
     @State private var query = ""
     @State private var chartRow: TapChartRow?
+    @State private var shortcut: NXShortcut?
     @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
 
     init(opensOnChart: Bool = false) {
@@ -84,7 +86,7 @@ struct LibraryHomeView: View {
         NavigationStack(path: $path) {
             List {
                 if searching {
-                    LibrarySearchResults(query: query, tools: tools, unit: unit, openChartRow: { chartRow = $0 })
+                    LibrarySearchResults(query: query, tools: tools, unit: unit, openChartRow: { chartRow = $0 }, openShortcut: { shortcut = $0 })
                 } else {
                     Section {
                         link(.tools, "My Tools", "wrench.and.screwdriver.fill", Theme.blue, count: tools.count)
@@ -98,6 +100,11 @@ struct LibraryHomeView: View {
                         link(.drillChart, "Drill Chart", "ruler", .pink)
                     } header: {
                         SectionTitle("Charts")
+                    }
+                    Section {
+                        link(.nxShortcuts, "NX Shortcuts", "keyboard", .cyan, count: nx.shortcuts.count)
+                    } header: {
+                        SectionTitle("CAD / CAM")
                     }
                 }
             }
@@ -113,10 +120,14 @@ struct LibraryHomeView: View {
                 case .machines: LibraryMachinesScreen().backLink("Library")
                 case .tapChart: ChartScreen().backLink("Library")
                 case .drillChart: DrillChartScreen().backLink("Library")
+                case .nxShortcuts: NXShortcutsView().backLink("Library")
                 }
             }
             .sheet(item: $chartRow) { row in
                 TapChartDetailView(row: row)
+            }
+            .sheet(item: $shortcut) { shortcut in
+                NXShortcutEditor(original: shortcut, isNew: false)
             }
         }
     }
@@ -129,13 +140,15 @@ struct LibraryHomeView: View {
     }
 }
 
-/// What the Library search bar finds: tools, materials, machines, tap chart threads, and drill sizes.
+/// What the Library search bar finds: tools, materials, machines, tap chart threads, drill sizes, and NX shortcuts.
 struct LibrarySearchResults: View {
     let query: String
     let tools: [SDTool]
     let unit: UnitSystem
     let openChartRow: (TapChartRow) -> Void
     @ObservedObject private var store = FeedsStore.shared
+    let openShortcut: (NXShortcut) -> Void
+    @ObservedObject private var nx = NXShortcutStore.shared
 
     private var needle: String { LibraryText.normalize(query.trimmingCharacters(in: .whitespaces)) }
 
@@ -169,7 +182,8 @@ struct LibrarySearchResults: View {
         let machines = foundMachines
         let threads = foundThreads
         let drills = foundDrills
-        if toolHits.isEmpty && materials.isEmpty && machines.isEmpty && threads.isEmpty && drills.isEmpty {
+        let shortcuts = Array(NXShortcutList.search(nx.shortcuts, query: query).prefix(20))
+        if toolHits.isEmpty && materials.isEmpty && machines.isEmpty && threads.isEmpty && drills.isEmpty && shortcuts.isEmpty {
             ContentUnavailableView.search(text: query)
         }
         if !toolHits.isEmpty {
@@ -235,6 +249,20 @@ struct LibrarySearchResults: View {
                 }
             } header: {
                 SectionTitle("Drill Chart")
+            }
+        }
+        if !shortcuts.isEmpty {
+            Section {
+                ForEach(shortcuts) { shortcut in
+                    Button {
+                        openShortcut(shortcut)
+                    } label: {
+                        NXShortcutRow(shortcut: shortcut)
+                    }
+                    .buttonStyle(.plain)
+                }
+            } header: {
+                SectionTitle("NX Shortcuts")
             }
         }
     }

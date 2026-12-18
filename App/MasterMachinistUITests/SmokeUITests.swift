@@ -428,6 +428,64 @@ final class SmokeUITests: XCTestCase {
         capture("22b-code-file-choices", app: app)
     }
 
+    func testNXShortcutsAddEditDelete() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        let tab = app.tabBars.buttons["Library"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+        let row = app.buttons["library-nxShortcuts"]
+        XCTAssertTrue(scrollTo(row, in: app), "No NX Shortcuts on the Library list")
+        let save = app.buttons["nx-row-Save"]
+        XCTAssertTrue(tap(row, until: save), "NX Shortcuts did not open with the defaults")
+        capture("nx-1-list", app: app)
+
+        // Search by keys.
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("ctrl+b")
+        XCTAssertTrue(app.buttons["nx-row-Hide"].waitForExistence(timeout: 5), "Search did not find Ctrl+B")
+        capture("nx-2-search", app: app)
+        endSearch(app)
+
+        // Add one.
+        app.buttons["nx-add"].tap()
+        let keys = app.textFields["nx-keys"]
+        XCTAssertTrue(keys.waitForExistence(timeout: 5), "No new shortcut form")
+        XCTAssertFalse(app.buttons["nx-save"].isEnabled, "Save should wait for keys and a command")
+        keys.tap()
+        keys.typeText("Ctrl+Shift+E")
+        let command = app.textFields["nx-command"]
+        command.tap()
+        command.typeText("Export Parasolid")
+        capture("nx-3-new", app: app)
+        app.buttons["nx-save"].tap()
+        let added = app.buttons["nx-row-Export Parasolid"]
+        XCTAssertTrue(scrollTo(added, in: app), "The new shortcut is not on the list")
+
+        // Edit it.
+        added.tap()
+        let editCommand = app.textFields["nx-command"]
+        XCTAssertTrue(editCommand.waitForExistence(timeout: 5), "No edit form")
+        replaceText(editCommand, "Export STEP")
+        capture("nx-4-edit", app: app)
+        app.buttons["nx-save"].tap()
+        let renamed = app.buttons["nx-row-Export STEP"]
+        XCTAssertTrue(scrollTo(renamed, in: app), "The edit was not saved")
+
+        // Delete it from the edit screen.
+        renamed.tap()
+        let delete = app.buttons["nx-delete"]
+        XCTAssertTrue(scrollTo(delete, in: app), "No delete button")
+        delete.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(waitForGone(renamed, timeout: 5), "The shortcut was not deleted")
+    }
+
     func testLibraryMaterialsEdit() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
