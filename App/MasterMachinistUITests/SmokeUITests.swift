@@ -706,10 +706,9 @@ final class SmokeUITests: XCTestCase {
         // 3. TRM20 (10,000 RPM) with a 1/4 in, 3 flute end mill: red.
         app.buttons["sf-machine-TRM20"].tap()
         app.buttons["sf-chip-machine"].tap()
-        clearAndType(diameter, "0.25", in: app)
-        clearAndType(app.textFields["field-Flutes"], "3", in: app)
-        hideKeyboard(app)
-        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
+        XCTAssertTrue(scrollTo(diameter, in: app), "No Diameter field")
+        typeNumber(diameter, "0.25", shows: "0.2500", in: app)
+        typeNumber(app.textFields["field-Flutes"], "3", shows: "3", in: app)
         XCTAssertEqual(rpmTile.label, "15,279")
         XCTAssertTrue(app.descendants(matching: .any)["sf-capacity"].firstMatch.waitForExistence(timeout: 5), "No red capacity card")
         app.collectionViews.firstMatch.swipeDown()
@@ -724,6 +723,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(quarter.waitForExistence(timeout: 5), "No 1/4-20 UNC size")
         quarter.tap()
         XCTAssertEqual(app.textFields["field-Pitch"].value as? String, "0.0500")
+        XCTAssertTrue(scrollTo(app.textFields["field-Tap drill"], in: app), "No Tap drill field")
         XCTAssertEqual(app.textFields["field-Tap drill"].value as? String, "0.2013")
         clearAndType(app.textFields["field-Surface speed"], "60", in: app)
         hideKeyboard(app)
@@ -739,6 +739,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(m10.waitForExistence(timeout: 5), "No M10 × 1.5 size")
         m10.tap()
         XCTAssertEqual(app.textFields["field-Pitch"].value as? String, "1.500")
+        XCTAssertTrue(scrollTo(app.textFields["field-Tap drill"], in: app), "No Tap drill field")
         XCTAssertEqual(app.textFields["field-Tap drill"].value as? String, "8.539")
         capture("sf-5-tap-metric", app: app)
 
@@ -771,6 +772,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(half.waitForExistence(timeout: 5), "No 1/2-13 UNC size")
         half.tap()
         XCTAssertEqual(app.textFields["field-Pitch"].value as? String, "0.0769")
+        XCTAssertTrue(scrollTo(app.textFields["field-Minor dia"], in: app), "No Minor dia field")
         XCTAssertEqual(app.textFields["field-Thread depth"].value as? String, "0.0472")
         XCTAssertEqual(app.textFields["field-Minor dia"].value as? String, "0.4056")
         capture("sf-7-lathe-thread", app: app)
@@ -1042,6 +1044,23 @@ final class SmokeUITests: XCTestCase {
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
         element.typeText(text)
         XCTAssertEqual(element.value as? String, text)
+    }
+
+    /// Replaces a filled number box, closes the keyboard, and checks what the box shows.
+    private func typeNumber(_ element: XCUIElement, _ text: String, shows: String, in app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        let done = app.buttons["keyboard-done"].firstMatch
+        if done.exists && done.isHittable { done.tap() }
+        for _ in 0..<2 {
+            let current = element.value as? String ?? ""
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            element.typeText(String(repeating: XCUIKeyboardKey.rightArrow.rawValue, count: current.count + 2))
+            element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
+            element.typeText(text)
+            if done.exists && done.isHittable { done.tap() } else { hideKeyboard(app) }
+            if element.value as? String == shows { return }
+        }
+        XCTAssertEqual(element.value as? String, shows)
     }
 
     private func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication) {

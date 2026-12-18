@@ -1080,8 +1080,8 @@ struct SpeedFeedNumberRow: View {
                 }
                 return
             }
-            let typedValue = ShopFormat.parseDecimal(text, locale: .current) ?? 0
-            if abs(typedValue - newValue) > 1e-9 { show(rendered) }
+            // While typing, the box keeps what was typed even when the worked-out value differs (a flute count
+            // of 0 counts as 1, a blank diameter gives no RPM). It shows the value again when typing ends.
         }
         .onChange(of: focused) { _, isFocused in
             show(isFocused && value == 0 ? "" : rendered)
