@@ -5,7 +5,7 @@ M2,End of Program,Program flow,Common,Ends the program without rewinding.,M2,,,R
 M3,Spindle CW Start,Spindle,Common,Starts the spindle clockwise at speed S.,S_ M3,S: spindle speed in RPM,S8000 M3,Start it before you approach the part; the control does not wait for full speed. No M5 needed to switch M3/M4.,M4; M5,spindle on; CW; forward
 M4,Spindle CCW Start,Spindle,Common,Starts the spindle counterclockwise.,S_ M4,S: spindle speed in RPM,,,M3; M5,spindle reverse; CCW
 M5,Spindle Stop,Spindle,Common,Stops the spindle.,M5,,,,M3,spindle stop
-M6,Automatic Tool Change,Tool change and tool data,Common,Tool change. Calls Makino's tool change program.,T_ M6,T: tool number to put in the spindle,T5 M6,"Z goes to reference, XY to the tool change position, then the change. Keep the tool clear of the part. Coolant turns off at M6.",T; M19; M474,tool change; ATC
+M6,Automatic Tool Change,Tool change and tool data,Common,Tool change. Calls Makino's tool change program.,T_ M6,T: tool number to put in the spindle,T5 M6,"On your F5, M6 runs O9001: G28 Z home, G30 X Y (tool change position), G30 Z, then the change. Keep the tool clear of the part. Coolant stops for the change (the training manual says M6 turns the coolant motor off. The M code list says coolant resumes after).",T; M19; M474,tool change; ATC
 M7,Mist Coolant/Air Blow ON,Coolant and air,Common,Mist coolant or air blow on.,M7,,,Makino post uses M07 for air blast.,M8; M9,air blast; mist
 M8,Nozzle Coolant ON,Coolant and air,Common,Flood (nozzle) coolant on.,M8,,,,M7; M9; M26,coolant on; flood
 M9,Coolant OFF,Coolant and air,Common,All coolant off.,M9,,,,M7; M8; M26,coolant off
@@ -93,7 +93,7 @@ M156,Block Skip 6 ON,Block skip,Option,,,,,,,
 M157,Block Skip 7 ON,Block skip,Option,,,,,,,
 M158,Block Skip 8 ON,Block skip,Option,,,,,,,
 M159,Block Skip 9 ON,Block skip,Option,,,,,,,
-M186,Count Sum of Machined Parts,Program flow,Common,Adds one to the machined part count.,M186,,,,#3901,part count
+M186,Count Sum of Machined Parts,Program flow,Common,Adds to the machined parts counter.,M186 T_ S_,T: how many to add. 1 if left out; S: which counter group. All M186 counters if left out,M186 T1,,#3901,part count
 M187,Dry Run ON,Override and modes,Common,Dry run on.,,,,,M188,dry run
 M188,Dry Run OFF,Override and modes,Common,Dry run off.,,,,,M187,dry run
 M198,Subprogram Call to an External I/O Device.,User I/O and other,Option,,,,,,,
@@ -105,8 +105,8 @@ M250,GI/Super-GI High Accuracy Mode,GI / Super-GI modes,Common,GI / Super-GI hig
 M251,GI/Super-GI High Performance Mode,GI / Super-GI modes,Common,GI / Super-GI high performance mode (Makino look-ahead control).,M251,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
 M252,GI/Super-GI Ultra High Accuracy Mode,GI / Super-GI modes,Common,GI / Super-GI ultra high accuracy mode (Makino look-ahead control).,M252,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
 M253,GI/Super-GI Additional Axis Contouring Mode,GI / Super-GI modes,Common,GI / Super-GI additional axis contouring mode (Makino look-ahead control).,M253,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
-M254,GI/Super-GI M254 Mode,GI / Super-GI modes,Common,GI / Super-GI m254 mode mode (Makino look-ahead control).,M254,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
-M255,GI/Super-GI M255 Mode,GI / Super-GI modes,Common,GI / Super-GI m255 mode mode (Makino look-ahead control).,M255,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
+M254,GI/Super-GI M254 Mode,GI / Super-GI modes,Common,Switches GI / Super-GI to the M254 mode. The M code list does not say more.,M254,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
+M255,GI/Super-GI M255 Mode,GI / Super-GI modes,Common,Switches GI / Super-GI to the M255 mode. The M code list does not say more.,M255,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
 M259,GI Initial Mode,GI / Super-GI modes,Common,GI initial mode (GI off / back to start state).,M259,,,,M250,SGI off
 M270,Non Contact Type Spindle Measurement,Measuring,Option,,,,,,,
 M276,Extend Stroke Change Signal OFF,User I/O and other,Option,,,,,,,
@@ -139,8 +139,8 @@ M330,Improved Spindle Reverse Orient Externally,Spindle,Option,,,,,,,
 M331,Draw Bar Probe Retract,Measuring,Option,,,,,,,
 M332,Draw Bar Probe Advance,Measuring,Option,,,,,,,
 M359,Work Info Output,Macro data output,Option,,,,,,,
-M377,Tool Measuring Laser OFF,Measuring,Option,Tool measuring laser off.,M377,,,,M378; G65 P9862 B1,laser
-M378,Tool Measuring Laser ON,Measuring,Option,Tool measuring laser on.,M378,,,,M377; G65 P9862 B1,laser
+M377,Tool Measuring Laser OFF,Measuring,Option,Turns the tool measuring laser off (closes the shutter and turns off the laser air).,M377,,,,M378; G65 P9862 B1,laser
+M378,Tool Measuring Laser ON,Measuring,Option,Turns the tool measuring laser on (opens the shutter and turns on the laser air).,M378,,,,M377; G65 P9862 B1,laser
 M389,Tailstock Pressure Change,Pallet and workpiece changer,Other machines,,,,,,,
 M390,Spindle Tool Clamp,Spindle,Common,Spindle tool clamp.,,,,,M391,
 M391,Spindle Tool Unclamp,Spindle,Common,Spindle tool unclamp.,,,,,M390,
@@ -159,14 +159,14 @@ S(pot) T(value)
 M448 (or M37, M30)",,"M448 S4 T1
 S1 T101
 S2 T102
-M448","Data kinds include 3 pot kind, 4 tool number, 102 tool type, 103 length geometry, 104 length wear, 105 radius geometry, 106 radius wear, 107-118 tool life, 119-121 SL/AC limits. Magazine set by M450. M448 S4 = M57.",M449; M450; M37,tool data; tool register; pot
+M448","Data kinds include 3 pot kind, 4 tool number, 102 tool type, 103 length geometry, 104 length wear, 105 radius geometry, 106 radius wear, 107-118 tool life, 119-121 SL/AC limits. Magazine set by M450. M448 S4 = M57. Also: 29 tool diameter (check), 129 first use, 137 H standard, 139 corner radius. Kind 102 values: 1 drill, 2 ball end mill, 3 end mill, 4 boring bar, 7 tap, 8 reamer, 9 face mill, 10 probe, 15 air turbine, 17 angle head. Sizes are in 0.0001 mm or 0.00001 in steps.",M449; M450; M37,tool data; tool register; pot
 M449,Tool Data Register Mode (Type2),Tool change and tool data,Common,"Tool data register mode, type 2: pick the pot first, then data kind and value. Good for many values on one tool.","M449 S(pot) T(cutter)
 S(data kind) T(value)
 ...
 M449",,"M449 S1 T1
 S103 T-81234
 M449",Same data kinds as M448.,M448; M450,tool data; tool register
-M450,ATC Magazine No. Setting for Tool Data Register Mode,Tool change and tool data,Common,"Sets the magazine number used by M448, M449, M57, M94.",M450 S_,S: spindle speed value,M450 S1,No S = magazine 1. Kept until reset.,M448; M449,magazine
+M450,ATC Magazine No. Setting for Tool Data Register Mode,Tool change and tool data,Common,"Sets the magazine number used by M448, M449, M57, M94.",M450 S_,"S: ATC magazine number. S0 = tools outside the magazine, S1 = magazine 1, S2 = magazine 2",M450 S1,"No S = magazine 1. Kept until reset. Use before M448, M449, M57 or M94.",M448; M449,magazine
 M451,Tool Cutter No. Setting,Tool change and tool data,Option,,,,,,,
 M457,Spindle Speed Output,Spindle,Option,,,,,,,
 M462,Pallet No. Send,Pallet and workpiece changer,Other machines,,,,,,,
@@ -184,7 +184,7 @@ M483,Machine Data Output to Macro Variable,Macro data output,Common,"Outputs mac
 #101=detail 1
 #102=detail 2
 M483
-G53",,,Results land in macro variables. Add G53 after M483 to stop read-ahead unless M483 is set non-buffered.,M474,machine data
+G53",,,"The answer lands in #110. Tool data: #100=1, #101 pot (0 = spindle, -1 = next), #102 data kind (same numbers as M448, for example 4 tool number, 129 first use), #103 cutter (1 if empty). Add G53 after M483 to stop read-ahead unless M483 is set non-buffered (NC parameter 3416 to 3420).",M474,machine data
 M486,Tailstock Retract,Pallet and workpiece changer,Other machines,,,,,,,
 M487,Tailstock Advance,Pallet and workpiece changer,Other machines,,,,,,,
 M492,Robot First Item Inspection Request,Pallet and workpiece changer,Other machines,,,,,,,
