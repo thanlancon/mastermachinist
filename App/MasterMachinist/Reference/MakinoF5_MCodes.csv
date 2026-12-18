@@ -159,34 +159,7 @@ S(pot) T(value)
 M448 (or M37, M30)",,"M448 S4 T1
 S1 T101
 S2 T102
-M448","Data kinds (S number):
-• 3 pot kind
-• 4 tool number
-• 29 tool diameter (check)
-• 102 tool type
-• 103 length geometry
-• 104 length wear
-• 105 radius geometry
-• 106 radius wear
-• 107-118 tool life
-• 119-121 SL/AC limits
-• 129 first use
-• 137 H standard
-• 139 corner radius
-
-Kind 102 values (tool type):
-• 1 drill
-• 2 ball end mill
-• 3 end mill
-• 4 boring bar
-• 7 tap
-• 8 reamer
-• 9 face mill
-• 10 probe
-• 15 air turbine
-• 17 angle head
-
-Magazine set by M450. M448 S4 = M57. Sizes are in 0.0001 mm or 0.00001 in steps.",M449; M450; M37,tool data; tool register; pot
+M448","Data kinds include 3 pot kind, 4 tool number, 102 tool type, 103 length geometry, 104 length wear, 105 radius geometry, 106 radius wear, 107-118 tool life, 119-121 SL/AC limits. Magazine set by M450. M448 S4 = M57. Also: 29 tool diameter (check), 129 first use, 137 H standard, 139 corner radius. Kind 102 values: 1 drill, 2 ball end mill, 3 end mill, 4 boring bar, 7 tap, 8 reamer, 9 face mill, 10 probe, 15 air turbine, 17 angle head. Sizes are in 0.0001 mm or 0.00001 in steps.",M449; M450; M37,tool data; tool register; pot
 M449,Tool Data Register Mode (Type2),Tool change and tool data,Common,"Tool data register mode, type 2: pick the pot first, then data kind and value. Good for many values on one tool.","M449 S(pot) T(cutter)
 S(data kind) T(value)
 ...

@@ -37,129 +37,30 @@ POPEN DPRNT PCLOS,Print data out,Data output,"Opens the output port, prints text
 DPRNT[DIA*#101[44]]
 PCLOS",,,Output device is set on the control.,,print; output; DPRNT
 O9110,Circle finish (Makino cycle),Makino cycles on your F5,Finishes the wall of a round hole or pocket in one pass with cutter comp and arc lead-in and lead-out.,G65 P9110 I_ C_ D_ F_ R_ Z_ S_ Q_ M_,"P: 9110, the program number; I: radius of the finished circle, not the diameter [#4]; C: radius of the lead-in and lead-out arc. Half of I if left out. Must be bigger than the tool radius and not bigger than I [#3]; D: cutter comp offset number. The tool radius is read from it [#7]; F: cutting feed. The plunge to Z is at half of F [#9]; R: Z of the R plane, where feeding starts. Absolute unless M1 [#18]; Z: Z of the bottom. Absolute unless M1 [#26]; M: 1 = R and Z are distances down from where the tool is, not Z values [#13]; S: feed for the lead-in and lead-out moves. 3 x F if left out [#19]; Q: 1 = cut clockwise with G42 (conventional). Left out = counterclockwise with G41 (climb) [#17]","G90 G0 X0 Y0 Z.1 (CENTER OF HOLE)
-G65 P9110 I.75 D12 F10. R.05 Z-.5","Hole diameter 1.5: I.75.
-
-Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z.
-
-Alarms:
-• 140 DATA LACK = a needed letter is missing
-• 141 OFFSET ERROR = D offset is 0 or the tool is too big
-• 142 DATA ERROR = sizes or heights do not fit (for example R below Z).
-
-Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9120; O9100,circle finish; bore finish; circular pocket wall; O9110
+G65 P9110 I.75 D12 F10. R.05 Z-.5","Hole diameter 1.5: I.75. Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z. Alarms: 140 DATA LACK = a needed letter is missing, 141 OFFSET ERROR = D offset is 0 or the tool is too big, 142 DATA ERROR = sizes or heights do not fit (for example R below Z). Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9120; O9100,circle finish; bore finish; circular pocket wall; O9110
 O9120,Circle pocket (Makino cycle),Makino cycles on your F5,"Roughs a round pocket from the center out in rings, in one or more depths.",G65 P9120 I_ D_ F_ R_ Z_ H_ S_ Q_ M_,"P: 9120, the program number; I: radius of the pocket [#4]; D: tool offset number. The tool radius is read from it. No cutter comp is used [#7]; F: cutting feed. Steps out at half of F [#9]; R: Z of the R plane, where feeding starts. Absolute unless M1 [#18]; Z: Z of the bottom. Absolute unless M1 [#26]; M: 1 = R and Z are distances down from where the tool is, not Z values [#13]; H: step over between rings. 1.2 x tool radius (60% of the diameter) if left out [#11]; S: plunge feed. Half of F if left out [#19]; Q: depth of each pass. Full depth in one pass if left out [#17]","G90 G0 X0 Y0 Z.1
-G65 P9120 I1. D12 F20. R.05 Z-.5 Q.25","It plunges straight down at the center, so use a center cutting tool or a pre-drilled hole. Last ring leaves the wall at I.
-
-Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z.
-
-Alarms:
-• 140 DATA LACK = a needed letter is missing
-• 141 OFFSET ERROR = D offset is 0 or the tool is too big
-• 142 DATA ERROR = sizes or heights do not fit (for example R below Z).
-
-Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9110; O9100,circle pocket; round pocket; rough; O9120
+G65 P9120 I1. D12 F20. R.05 Z-.5 Q.25","It plunges straight down at the center, so use a center cutting tool or a pre-drilled hole. Last ring leaves the wall at I. Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z. Alarms: 140 DATA LACK = a needed letter is missing, 141 OFFSET ERROR = D offset is 0 or the tool is too big, 142 DATA ERROR = sizes or heights do not fit (for example R below Z). Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9110; O9100,circle pocket; round pocket; rough; O9120
 O9130,Square finish (Makino cycle),Makino cycles on your F5,"Finishes the walls of a rectangular pocket in one pass with cutter comp, with or without corner radius.",G65 P9130 U_ V_ C_ I_ D_ F_ R_ Z_ S_ Q_ M_,"P: 9130, the program number; U: pocket length in X [#21]; V: pocket length in Y [#22]; C: radius of the lead-in and lead-out arc. Needed. Bigger than the tool radius and less than half of U and V [#3]; I: corner radius. Sharp (tool radius) if left out. If given, not smaller than the tool radius [#4]; D: cutter comp offset number [#7]; F: cutting feed. Plunge at half of F [#9]; R: Z of the R plane, where feeding starts. Absolute unless M1 [#18]; Z: Z of the bottom. Absolute unless M1 [#26]; M: 1 = R and Z are distances down from where the tool is, not Z values [#13]; S: feed for the lead-in and lead-out. 3 x F if left out [#19]; Q: 1 = cut clockwise with G42 (conventional). Left out = counterclockwise with G41 (climb) [#17]","G90 G0 X0 Y0 Z.1 (CENTER OF POCKET)
-G65 P9130 U3. V2. C.4 I.25 D12 F10. R.05 Z-.5","Starts and ends at the pocket center.
-
-Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z.
-
-Alarms:
-• 140 DATA LACK = a needed letter is missing
-• 141 OFFSET ERROR = D offset is 0 or the tool is too big
-• 142 DATA ERROR = sizes or heights do not fit (for example R below Z).
-
-Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9140; O9100,square finish; rectangle; pocket wall; O9130
+G65 P9130 U3. V2. C.4 I.25 D12 F10. R.05 Z-.5","Starts and ends at the pocket center. Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z. Alarms: 140 DATA LACK = a needed letter is missing, 141 OFFSET ERROR = D offset is 0 or the tool is too big, 142 DATA ERROR = sizes or heights do not fit (for example R below Z). Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9140; O9100,square finish; rectangle; pocket wall; O9130
 O9140,Square pocket (Makino cycle),Makino cycles on your F5,"Roughs a rectangular pocket from the center out, in one or more depths. It can be turned to an angle.",G65 P9140 U_ V_ I_ A_ D_ F_ R_ Z_ H_ S_ Q_ M_,"P: 9140, the program number; U: pocket length in X [#21]; V: pocket length in Y [#22]; I: corner radius. The tool radius if left out. Not more than half of U or V [#4]; A: angle the pocket is turned, degrees. 0 if left out [#1]; D: tool offset number. The tool radius is read from it [#7]; F: cutting feed. Steps over at half of F [#9]; R: Z of the R plane, where feeding starts. Absolute unless M1 [#18]; Z: Z of the bottom. Absolute unless M1 [#26]; M: 1 = R and Z are distances down from where the tool is, not Z values [#13]; H: step over. 1.2 x tool radius if left out [#11]; S: plunge feed. Half of F if left out [#19]; Q: depth of each pass. Full depth if left out. Q0 gives alarm 141 [#17]","G90 G0 X0 Y0 Z.1
-G65 P9140 U3. V2. I.25 D12 F20. R.05 Z-.5 Q.25","Plunges straight down at the center.
-
-Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z.
-
-Alarms:
-• 140 DATA LACK = a needed letter is missing
-• 141 OFFSET ERROR = D offset is 0 or the tool is too big
-• 142 DATA ERROR = sizes or heights do not fit (for example R below Z).
-
-Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9130; O9100,square pocket; rectangular pocket; rough; O9140
+G65 P9140 U3. V2. I.25 D12 F20. R.05 Z-.5 Q.25","Plunges straight down at the center. Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z. Alarms: 140 DATA LACK = a needed letter is missing, 141 OFFSET ERROR = D offset is 0 or the tool is too big, 142 DATA ERROR = sizes or heights do not fit (for example R below Z). Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9130; O9100,square pocket; rectangular pocket; rough; O9140
 O9150,"Deep hole drilling A (chip break, Makino cycle)",Makino cycles on your F5,"Peck drills with a short pull back after each peck, and a full pull back to R every S of depth.",G65 P9150 Q_ S_ F_ R_ Z_ M_,"P: 9150, the program number; Q: peck depth. Needed [#17]; S: after this much depth, pull all the way back to R to clear chips. Needed. Here S is a depth, not RPM [#19]; F: feed. Needed [#9]; R: Z of the R plane, where feeding starts. Absolute unless M1 [#18]; Z: Z of the bottom. Absolute unless M1 [#26]; M: 1 = R and Z are distances down from where the tool is, not Z values [#13]","G90 G0 X1. Y1. Z.1
-G65 P9150 Q.1 S.5 F6. R.05 Z-1.5","The short pull back is 0.2 in the active units: 0.2 mm in G21, but 0.2 in in G20. Single block is off while it runs. Ends at the start Z.
-
-Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z.
-
-Alarms:
-• 140 DATA LACK = a needed letter is missing
-• 141 OFFSET ERROR = D offset is 0 or the tool is too big
-• 142 DATA ERROR = sizes or heights do not fit (for example R below Z).
-
-Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9160; O9100,deep hole; peck; chip break; drill; O9150
+G65 P9150 Q.1 S.5 F6. R.05 Z-1.5","The short pull back is 0.2 in the active units: 0.2 mm in G21, but 0.2 in in G20. Single block is off while it runs. Ends at the start Z. Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z. Alarms: 140 DATA LACK = a needed letter is missing, 141 OFFSET ERROR = D offset is 0 or the tool is too big, 142 DATA ERROR = sizes or heights do not fit (for example R below Z). Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9160; O9100,deep hole; peck; chip break; drill; O9150
 O9160,"Deep hole drilling B (full retract, Makino cycle)",Makino cycles on your F5,"Peck drills and pulls all the way back to R after every peck. Can start pecking from a lower Z, like the bottom of a pilot hole.",G65 P9160 Q_ K_ F_ R_ Z_ M_,"P: 9160, the program number; Q: peck depth. Needed [#17]; K: Z where pecking starts, for example the bottom of a pilot hole. R if left out. Must be between R and Z [#6]; F: feed. Needed [#9]; R: Z of the R plane, where feeding starts. Absolute unless M1 [#18]; Z: Z of the bottom. Absolute unless M1 [#26]; M: 1 = R and Z are distances down from where the tool is, not Z values [#13]","G90 G0 X1. Y1. Z.1
-G65 P9160 Q.15 K-.3 F6. R.05 Z-2.","Each peck rapids back down to 0.2 above the last depth (0.2 in the active units).
-
-Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z.
-
-Alarms:
-• 140 DATA LACK = a needed letter is missing
-• 141 OFFSET ERROR = D offset is 0 or the tool is too big
-• 142 DATA ERROR = sizes or heights do not fit (for example R below Z).
-
-Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9150; O9100,deep hole; peck; full retract; pilot; O9160
+G65 P9160 Q.15 K-.3 F6. R.05 Z-2.","Each peck rapids back down to 0.2 above the last depth (0.2 in the active units). Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z. Alarms: 140 DATA LACK = a needed letter is missing, 141 OFFSET ERROR = D offset is 0 or the tool is too big, 142 DATA ERROR = sizes or heights do not fit (for example R below Z). Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9150; O9100,deep hole; peck; full retract; pilot; O9160
 O9170,Reaming (Makino cycle),Makino cycles on your F5,"Feeds in to Z and feeds back out to R, then rapids to the start.",G65 P9170 F_ S_ R_ Z_ M_,"P: 9170, the program number; F: feed going in. Needed [#9]; S: feed coming out. 2 x F if left out. Here S is a feed, not RPM [#19]; R: Z of the R plane, where feeding starts. Absolute unless M1 [#18]; Z: Z of the bottom. Absolute unless M1 [#26]; M: 1 = R and Z are distances down from where the tool is, not Z values [#13]","G90 G0 X1. Y1. Z.1
-G65 P9170 F8. S16. R.05 Z-.75","The spindle keeps turning on the way out.
-
-Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z.
-
-Alarms:
-• 140 DATA LACK = a needed letter is missing
-• 141 OFFSET ERROR = D offset is 0 or the tool is too big
-• 142 DATA ERROR = sizes or heights do not fit (for example R below Z).
-
-Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9100,ream; reamer; O9170
+G65 P9170 F8. S16. R.05 Z-.75","The spindle keeps turning on the way out. Start with the tool at the center of the feature, above the part. It goes down to R at rapid, cuts, then returns to the start Z. Alarms: 140 DATA LACK = a needed letter is missing, 141 OFFSET ERROR = D offset is 0 or the tool is too big, 142 DATA ERROR = sizes or heights do not fit (for example R below Z). Uses O9100, which overwrites #100 to #103. As stored, O9100 sets #100=99, which its own check rejects with alarm 143 NC UNIT DATA ERROR, so set #100 in O9100 for your control before using these cycles.",O9100,ream; reamer; O9170
 O9180,Bolt hole circle (Makino cycle),Makino cycles on your F5,"Goes to each hole on a bolt circle, evenly spaced.",G65 P9180 X_ Y_ I_ A_ D_ S_,"P: 9180, the program number; X: X of the circle center [#24]; Y: Y of the circle center [#25]; I: radius of the bolt circle, not the diameter [#4]; A: angle of the first hole, degrees, 0 = +X, counterclockwise. 0 if left out [#1]; D: number of holes. Here D is a count [#7]; S: program number to call with G65 at each hole. Only with G80. Here S is a program number [#19]","G81 G99 Z-.5 R.1 F8. L0
 G65 P9180 X0 Y0 I2. A45. D6
-G80","6 holes on a 4.0 bolt circle starting at 45 deg.
-
-Two ways to use it: with a canned cycle on (G81, G83 and so on, in G98 or G99 with L0 so it does not drill at the call), it moves to each hole and the cycle drills there, and S must be left out.
-
-With G80, give S and it runs G65 P(S) at each hole.
-
-Alarms:
-• 140 DATA LACK
-• 142 DATA ERROR (S given while a canned cycle is on).",O9190; O9200,bolt hole; bolt circle; PCD; holes; O9180
+G80","6 holes on a 4.0 bolt circle starting at 45 deg. Two ways to use it: with a canned cycle on (G81, G83 and so on, in G98 or G99 with L0 so it does not drill at the call), it moves to each hole and the cycle drills there, and S must be left out. With G80, give S and it runs G65 P(S) at each hole. Alarms: 140 DATA LACK, 142 DATA ERROR (S given while a canned cycle is on).",O9190; O9200,bolt hole; bolt circle; PCD; holes; O9180
 O9190,Holes on an arc (Makino cycle),Makino cycles on your F5,"Goes to holes on an arc, each one a set angle from the last.",G65 P9190 X_ Y_ I_ A_ B_ D_ S_,"P: 9190, the program number; X: X of the arc center [#24]; Y: Y of the arc center [#25]; I: radius of the arc [#4]; A: angle of the first hole, degrees, 0 = +X, counterclockwise [#1]; B: angle from one hole to the next, degrees. Minus = clockwise [#2]; D: number of holes. Here D is a count [#7]; S: program number to call with G65 at each hole. Only with G80. Here S is a program number [#19]","G81 G99 Z-.5 R.1 F8. L0
 G65 P9190 X0 Y0 I2. A0 B15. D4
-G80","Two ways to use it: with a canned cycle on (G81, G83 and so on, in G98 or G99 with L0 so it does not drill at the call), it moves to each hole and the cycle drills there, and S must be left out.
-
-With G80, give S and it runs G65 P(S) at each hole.
-
-Alarms:
-• 140 DATA LACK
-• 142 DATA ERROR (S given while a canned cycle is on).",O9180; O9200,arc holes; angle; pitch; O9190
+G80","Two ways to use it: with a canned cycle on (G81, G83 and so on, in G98 or G99 with L0 so it does not drill at the call), it moves to each hole and the cycle drills there, and S must be left out. With G80, give S and it runs G65 P(S) at each hole. Alarms: 140 DATA LACK, 142 DATA ERROR (S given while a canned cycle is on).",O9180; O9200,arc holes; angle; pitch; O9190
 O9200,"Hole grid (matrix, Makino cycle)",Makino cycles on your F5,Goes to every hole in a grid of rows and columns.,G65 P9200 X_ Y_ U_ V_ D_ H_ S_,"P: 9200, the program number; X: X of the first hole [#24]; Y: Y of the first hole [#25]; U: X spacing between holes [#21]; V: Y spacing between rows [#22]; D: holes in each row (along X). Here D is a count [#7]; H: number of rows (along Y). Here H is a count [#11]; S: program number to call with G65 at each hole. Only with G80. Here S is a program number [#19]","G81 G99 Z-.5 R.1 F8. L0
 G65 P9200 X0 Y0 U1. V.75 D5 H3
-G80","Each row starts back at the first X, one V higher.
-
-Two ways to use it: with a canned cycle on (G81, G83 and so on, in G98 or G99 with L0 so it does not drill at the call), it moves to each hole and the cycle drills there, and S must be left out.
-
-With G80, give S and it runs G65 P(S) at each hole.
-
-Alarms:
-• 140 DATA LACK
-• 142 DATA ERROR (S given while a canned cycle is on).",O9180; O9190,matrix; grid; pattern; rows; O9200
+G80","Each row starts back at the first X, one V higher. Two ways to use it: with a canned cycle on (G81, G83 and so on, in G98 or G99 with L0 so it does not drill at the call), it moves to each hole and the cycle drills there, and S must be left out. With G80, give S and it runs G65 P(S) at each hole. Alarms: 140 DATA LACK, 142 DATA ERROR (S given while a canned cycle is on).",O9180; O9190,matrix; grid; pattern; rows; O9200
 O9100,Cycle setup: tool radius and start Z,Programs on your F5,Used by the Makino cycles. Reads the tool radius from the D offset into #30 and the current Z into #33.,M98 P9100,,,"Not called by you. #100 at the top of O9100 is a code for the control type and the offset memory type (last digit: 0 = A, 1 = B, 2 = C). As stored it is 99, which gives alarm 143. Overwrites #100 to #103.",O9110; O9005,O9100; setup; tool radius
-O9001,Tool change macro (M6),Programs on your F5,Runs every time you command M6. Makino's tool change sequence.,T_ M6,T: tool number to load,T5 M6,"In order:
-1. Probe off (G65 P9533)
-2. G80
-3. Mirror image off (M23)
-4. Z home with spindle pre-orient (G28 Z0 M319)
-5. G49
-6. X and Y to the 2nd reference point (G30, the tool change position)
-7. G30 Z
-8. G40
-9. M6
-10. H1 D1
-11. M56 (tool offset data transfer)
-12. Z home
-
-The first use line (G65P9879) is in parentheses, so it is off.",O9806; O9879; M6,tool change; M6; O9001; G30
+O9001,Tool change macro (M6),Programs on your F5,Runs every time you command M6. Makino's tool change sequence.,T_ M6,T: tool number to load,T5 M6,"In order: probe off (G65 P9533), G80, mirror image off (M23), Z home with spindle pre-orient (G28 Z0 M319), G49, X and Y to the 2nd reference point (G30, the tool change position), G30 Z, G40, M6, H1 D1, M56 (tool offset data transfer), Z home. The first use line (G65P9879) is in parentheses, so it is off.",O9806; O9879; M6,tool change; M6; O9001; G30
 O9806,Tool call,Programs on your F5,"Just M6 then M99. Tool call helper, version CX19.",,,,,O9001,tool call; O9806
 O9005,Work zero set (X and Y),Programs on your F5,Makes where the spindle is right now X0 Y0 of the active work offset.,M98 P9005,,"G54
 M98 P9005","Writes the current machine X and Y into the active offset (G54 to G59, or G54.1 P). Only X and Y. Uses O9100, so the same #100 setting applies.",O9100,work zero; set zero; work offset; O9005; SE074
@@ -171,70 +72,5 @@ O9017-O9019,"GI Drilling (Makino option, encrypted)",Programs on your F5,"Makino
 O9096 / O9097,GI Drilling helpers,Programs on your F5,Readable helpers of the GI Drilling option. O9097 ends the cycle and clears its data.,,,,"O9096 clears #10 if it is -10000 or less. O9097 restores the modal G codes and feed saved in #98001-#98009, passes the letters on, and clears #98001-#98029.",O9017-O9019,GI drilling; O9096; O9097
 O9052,Offset update to the tool data page,Programs on your F5,Copies tool offsets to the Makino tool data page.,,,,Put M99 at the top (remove its parentheses) to turn the transfer off. Uses M448.,M448,offset; tool data page; O9052
 O8890,First use: your own measuring,Programs on your F5,Empty place to add your own measuring cycles for special tools. Reads the spindle tool number (M483 tool data 4) and jumps to that N number.,,,,"Called by the first use system. Add N blocks with your cycles, each ending with GOTO9999.",O9879,first use; O8890; dedicated
-O9400-O9544,Renishaw Inspection Plus (inside the GO probe),Programs on your F5,Renishaw's probe programs that O9901 uses. You do not call these yourself.,,,,"• O9400 alarms
-• O9401 results
-• O9421/9422 X and Y diameter
-• O9424 settings
-• O9426 basic measure
-• O9429 optimization
-• O9430 print
-• O9432 offsets
-• O9443 air blast
-• O9444 feature to work offset
-• O9448/9449 start and end of cycle
-• O9460 settings
-• O9461 start
-• O9462 to O9467 moves
-• O9468 RPM check
-• O9500 optimize probe
-• O9501 calibration
-• O9510 protected move
-• O9511 X Y Z measure
-• O9512 web or pocket
-• O9514 bore or boss
-• O9515/9516 inside and outside corner
-• O9517/9518 4th axis
-• O9519 bolt circle
-• O9520 stock allowance
-• O9521 XYZ
-• O9522 angled web or pocket
-• O9523 3-point bore or boss
-• O9532 probe on
-• O9533 probe off
-• O9534 feature to feature
-• O9535 SPC offset update
-• O9543 XY plane angle
-• O9544 5-point rectangle
-• O8898/O8899 start and end setup",GO probe,renishaw; inspection plus; O9500; probe programs
-O9620-O9871,Laser and probe screen programs,Programs on your F5,Renishaw laser programs and Makino's probe screen programs. Most are called by the probe and laser cycles or Makino's screens.,,,,"Laser:
-• O9860 beam alignment
-• O9861 calibration
-• O9862 tool setting
-• O9863 broken tool (spinning)
-• O9864 broken tool (solid)
-• O9865 profile
-• O9867 tool setting
-• O9868 off center
-• O9869 theoretical point
-• O9870 disc tool
-• O9871 tool check
-
-Makino laser screens:
-• O9620 calibration
-• O9621 to O9626 length and diameter set and check
-• O9630 broken tool check
-• O9631 edge check
-• O9648 screen to Renishaw letters
-• O9651 start
-
-Makino probe screens:
-• O9700 to O9702 calibration
-• O9703 3-point
-• O9710 to O9713 ID and OD
-• O9720 and O9728 XYZ
-• O9730 4th axis
-• O9731 outside corner
-• O9741 to O9745 XYZ
-• O9750 to O9754 work offset shift, replace and store
-• O9760 tolerance and remachine
-• O9791 to O9793 spare tool, unload, remachine cancel",GO probe,laser programs; makino probe screen; O9700; O9860
+O9400-O9544,Renishaw Inspection Plus (inside the GO probe),Programs on your F5,Renishaw's probe programs that O9901 uses. You do not call these yourself.,,,,"O9400 alarms, O9401 results, O9421/9422 X and Y diameter, O9424 settings, O9426 basic measure, O9429 optimization, O9430 print, O9432 offsets, O9443 air blast, O9444 feature to work offset, O9448/9449 start and end of cycle, O9460 settings, O9461 start, O9462 to O9467 moves, O9468 RPM check, O9500 optimize probe, O9501 calibration, O9510 protected move, O9511 X Y Z measure, O9512 web or pocket, O9514 bore or boss, O9515/9516 inside and outside corner, O9517/9518 4th axis, O9519 bolt circle, O9520 stock allowance, O9521 XYZ, O9522 angled web or pocket, O9523 3-point bore or boss, O9532 probe on, O9533 probe off, O9534 feature to feature, O9535 SPC offset update, O9543 XY plane angle, O9544 5-point rectangle, O8898/O8899 start and end setup.",GO probe,renishaw; inspection plus; O9500; probe programs
+O9620-O9871,Laser and probe screen programs,Programs on your F5,Renishaw laser programs and Makino's probe screen programs. Most are called by the probe and laser cycles or Makino's screens.,,,,"Laser: O9860 beam alignment, O9861 calibration, O9862 tool setting, O9863 broken tool (spinning), O9864 broken tool (solid), O9865 profile, O9867 tool setting, O9868 off center, O9869 theoretical point, O9870 disc tool, O9871 tool check. Makino laser screens: O9620 calibration, O9621 to O9626 length and diameter set and check, O9630 broken tool check, O9631 edge check, O9648 screen to Renishaw letters, O9651 start. Makino probe screens: O9700 to O9702 calibration, O9703 3-point, O9710 to O9713 ID and OD, O9720 and O9728 XYZ, O9730 4th axis, O9731 outside corner, O9741 to O9745 XYZ, O9750 to O9754 work offset shift, replace and store, O9760 tolerance and remachine, O9791 to O9793 spare tool, unload, remachine cancel.",GO probe,laser programs; makino probe screen; O9700; O9860
