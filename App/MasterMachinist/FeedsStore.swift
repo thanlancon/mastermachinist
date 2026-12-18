@@ -28,26 +28,18 @@ final class FeedsStore: ObservableObject {
     private static let machineFeedKey = "machineFeed.v1"
     private static let machineDefaultsKey = "machineDefaultsHandled.v1"
     private static let turningKey = "turning.v1"
+    private static let speedFeedKey = "speedFeed.v1"
 
     /// The Manufacturers list (Settings > Manufacturers), A to Z.
     @Published var manufacturers: [String] {
         didSet { UserDefaults.standard.set(manufacturers, forKey: Self.manufacturersKey) }
     }
 
-    /// What Machine & Feed last had picked, and the values typed there.
-    @Published var machineFeed: MachineFeedState {
+    /// What Speed & Feed last had picked, and the values typed there.
+    @Published var speedFeed: SpeedFeedState {
         didSet {
-            if let data = try? JSONEncoder().encode(machineFeed) {
-                UserDefaults.standard.set(data, forKey: Self.machineFeedKey)
-            }
-        }
-    }
-
-    /// What the Turning screen last had picked and typed.
-    @Published var turning: TurningState {
-        didSet {
-            if let data = try? JSONEncoder().encode(turning) {
-                UserDefaults.standard.set(data, forKey: Self.turningKey)
+            if let data = try? JSONEncoder().encode(speedFeed) {
+                UserDefaults.standard.set(data, forKey: Self.speedFeedKey)
             }
         }
     }
@@ -76,8 +68,8 @@ final class FeedsStore: ObservableObject {
         for index in bench.setups.indices where bench.setups[index].machineID == id {
             bench.setups[index].machineID = nil
         }
-        if machineFeed.machineID == id { machineFeed.machineID = nil }
-        if turning.machineID == id { turning.machineID = nil }
+        if speedFeed.millMachineID == id { speedFeed.millMachineID = nil }
+        if speedFeed.latheMachineID == id { speedFeed.latheMachineID = nil }
     }
 
     /// What the calculator takes from a Library tool.
@@ -119,15 +111,17 @@ final class FeedsStore: ObservableObject {
             defaults.removeObject(forKey: "feedsSubmenu")
             defaults.removeObject(forKey: Self.machineDefaultsKey)
             defaults.removeObject(forKey: Self.turningKey)
+            defaults.removeObject(forKey: Self.speedFeedKey)
         }
         book = CutMaterialBook.decode(defaults.data(forKey: Self.bookKey))
         bench = FeedsWorkbench.decode(defaults.data(forKey: Self.benchKey))
         pickedToolName = defaults.string(forKey: Self.pickedToolKey)
         manufacturers = ManufacturerList.normalized(defaults.stringArray(forKey: Self.manufacturersKey) ?? [])
-        machineFeed = defaults.data(forKey: Self.machineFeedKey)
-            .flatMap { try? JSONDecoder().decode(MachineFeedState.self, from: $0) } ?? MachineFeedState()
-        turning = defaults.data(forKey: Self.turningKey)
-            .flatMap { try? JSONDecoder().decode(TurningState.self, from: $0) } ?? TurningState()
+        speedFeed = defaults.data(forKey: Self.speedFeedKey)
+            .flatMap { try? JSONDecoder().decode(SpeedFeedState.self, from: $0) } ?? SpeedFeedState()
+        // The old Machine & Feed and Turning screens are now one Speed & Feed screen.
+        defaults.removeObject(forKey: Self.machineFeedKey)
+        defaults.removeObject(forKey: Self.turningKey)
         addDefaultMachines()
     }
 
@@ -192,29 +186,57 @@ final class FeedsStore: ObservableObject {
     }
 }
 
-/// Machine & Feed's picks (remembered between launches) and the values typed there for the current pick.
-struct MachineFeedState: Codable, Equatable {
-    var machineID: String?
-    /// Empty shows every manufacturer.
-    var manufacturer: String = ""
+/// Speed & Feed's picks and typed values (remembered between launches). Lengths inches, speeds ft/min.
+struct SpeedFeedState: Codable, Equatable {
+    var kind = SpeedFeedMachineKind.mill
+    var millMachineID: String?
+    var latheMachineID: String?
+    /// Empty shows tools from every manufacturer.
+    var manufacturer = ""
+    /// A My Tools tool (mill only).
     var toolID: UUID?
-    var materialID: UUID?
-    var manual = MachineCutManual()
+    /// One of the picked tool's own materials.
+    var toolMaterialID: UUID?
+    /// A Materials list id, used when no tool is picked, and on the lathe.
+    var bookMaterialID: String?
+    /// Tool material when no tool is picked (mill), or the insert (lathe).
+    var insert = CutToolMaterial.carbide
+    /// True once a lathe insert was picked by hand (the Tool button then shows it).
+    var latheToolPicked = false
+    var millCut = MillCut.endMill
+    var latheCut = LatheCut.turn
+    /// Typed values by "<mode>.<field>", in inch units.
+    var typed: [String: Double] = [:]
+    var thread = ThreadEntry()
+    /// Holds RPM and feed inside the machine's limits.
+    var fit = false
+
+    var machineID: String? {
+        get { kind == .mill ? millMachineID : latheMachineID }
+        set { if kind == .mill { millMachineID = newValue } else { latheMachineID = newValue } }
+    }
+
+    /// The typed-values key prefix for the current machine type and operation.
+    var mode: String { kind == .mill ? "mill.\(millCut.rawValue)" : "lathe.\(latheCut.rawValue)" }
+
+    func typed(_ field: SpeedFeedField) -> Double? { typed["\(mode).\(field.rawValue)"] }
+
+    mutating func setTyped(_ field: SpeedFeedField, _ value: Double?) {
+        typed["\(mode).\(field.rawValue)"] = value
+    }
 }
 
-/// The Turning screen's picks and inputs (remembered between launches). Lengths are inches.
-struct TurningState: Codable, Equatable {
-    var machineID: String?
-    /// False until a machine was picked (by hand or the first lathe), so "No machine" stays picked.
-    var machinePicked = false
-    /// A Materials list id.
-    var materialID = "st-1018"
-    var insert = CutToolMaterial.carbide
-    var operation = TurningOperation.rough
-    var diameter = 2.0
-    var lengthOfCut = 0.0
-    var noseRadius = 1.0 / 32
-    var manual = TurningManual()
+/// The thread fields as picked or typed. Nil means "from the size, the tool, or worked out".
+struct ThreadEntry: Codable, Equatable {
+    var standard = ThreadStandard.imperial
+    var side = ThreadSide.outside
+    var sizeID: String?
+    var major: Double?
+    var pitch: Double?
+    var percent: Double?
+    var tapDrill: Double?
+    var depth: Double?
+    var minor: Double?
 }
 
 /// Unit helpers for the Feeds screens. Values are stored in inch units and shown in the picked unit.
