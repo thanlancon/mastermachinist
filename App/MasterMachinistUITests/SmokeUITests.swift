@@ -597,6 +597,37 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(rpm.value as? String, "6000")
     }
 
+    func testTurningFitsLathe() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+
+        app.tabBars.buttons["CNC"].tap()
+        let turning = app.buttons["cnc-turning"]
+        XCTAssertTrue(turning.waitForExistence(timeout: 5), "No Turning on CNC")
+        turning.tap()
+
+        // The TRL16 (4,000 RPM) is picked; a 2 in bar of 1018 at 600 ft/min runs 1,146 RPM.
+        let rpm = app.textFields["field-RPM"]
+        XCTAssertTrue(scrollTo(rpm, in: app), "No RPM field")
+        XCTAssertEqual((rpm.value as? String ?? "").filter(\.isNumber), "1146")
+        XCTAssertFalse(app.descendants(matching: .any)["tf-limited"].exists)
+        capture("v4-cnc-7-turning", app: app)
+
+        // A 1/4 in part wants 9,167 RPM: held at the lathe's 4,000.
+        let diameter = app.textFields["field-Diameter"]
+        for _ in 0..<6 where !(diameter.exists && diameter.isHittable) {
+            app.collectionViews.firstMatch.swipeDown()
+        }
+        replaceText(diameter, "0.25")
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
+        XCTAssertTrue(scrollTo(rpm, in: app), "No RPM field")
+        XCTAssertEqual((rpm.value as? String ?? "").filter(\.isNumber), "4000")
+        XCTAssertTrue(app.descendants(matching: .any)["tf-limited"].exists, "No Limited by machine tag")
+        XCTAssertTrue(scrollTo(app.descendants(matching: .any)["tf-copy"].firstMatch, in: app), "No program lines")
+        capture("v4-cnc-8-turning-limited", app: app)
+    }
+
     /// Opens every screen drawn in the v4 layout pictures and saves a screenshot of each, named like the picture,
     /// so the build can be compared side by side with the pictures.
     func testLayoutScreens() throws {

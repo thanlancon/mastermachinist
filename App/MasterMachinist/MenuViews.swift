@@ -242,7 +242,7 @@ struct LibrarySearchResults: View {
 
 // MARK: - CNC
 
-/// The CNC tab: Speed & Feed and G-Code.
+/// The CNC tab: Speed & Feed (milling, drilling, tapping), Turning (lathe), and G-Code.
 struct CNCHomeView: View {
     var body: some View {
         NavigationStack {
@@ -254,6 +254,12 @@ struct CNCHomeView: View {
                         MenuRow(title: "Speed & Feed", symbol: "gauge.with.dots.needle.67percent", color: .green)
                     }
                     .accessibilityIdentifier("cnc-speedFeed")
+                    NavigationLink {
+                        TurningFeedScreen().backLink("CNC")
+                    } label: {
+                        MenuRow(title: "Turning", symbol: "arrow.clockwise.circle.fill", color: .teal)
+                    }
+                    .accessibilityIdentifier("cnc-turning")
                     NavigationLink {
                         GCodeMachinesView().backLink("CNC")
                     } label: {

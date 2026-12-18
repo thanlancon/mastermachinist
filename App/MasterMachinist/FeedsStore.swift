@@ -27,6 +27,7 @@ final class FeedsStore: ObservableObject {
     private static let manufacturersKey = "manufacturers.v1"
     private static let machineFeedKey = "machineFeed.v1"
     private static let machineDefaultsKey = "machineDefaultsHandled.v1"
+    private static let turningKey = "turning.v1"
 
     /// The Manufacturers list (Settings > Manufacturers), A to Z.
     @Published var manufacturers: [String] {
@@ -38,6 +39,15 @@ final class FeedsStore: ObservableObject {
         didSet {
             if let data = try? JSONEncoder().encode(machineFeed) {
                 UserDefaults.standard.set(data, forKey: Self.machineFeedKey)
+            }
+        }
+    }
+
+    /// What the Turning screen last had picked and typed.
+    @Published var turning: TurningState {
+        didSet {
+            if let data = try? JSONEncoder().encode(turning) {
+                UserDefaults.standard.set(data, forKey: Self.turningKey)
             }
         }
     }
@@ -67,6 +77,7 @@ final class FeedsStore: ObservableObject {
             bench.setups[index].machineID = nil
         }
         if machineFeed.machineID == id { machineFeed.machineID = nil }
+        if turning.machineID == id { turning.machineID = nil }
     }
 
     /// What the calculator takes from a Library tool.
@@ -107,6 +118,7 @@ final class FeedsStore: ObservableObject {
             defaults.removeObject(forKey: Self.machineFeedKey)
             defaults.removeObject(forKey: "feedsSubmenu")
             defaults.removeObject(forKey: Self.machineDefaultsKey)
+            defaults.removeObject(forKey: Self.turningKey)
         }
         book = CutMaterialBook.decode(defaults.data(forKey: Self.bookKey))
         bench = FeedsWorkbench.decode(defaults.data(forKey: Self.benchKey))
@@ -114,6 +126,8 @@ final class FeedsStore: ObservableObject {
         manufacturers = ManufacturerList.normalized(defaults.stringArray(forKey: Self.manufacturersKey) ?? [])
         machineFeed = defaults.data(forKey: Self.machineFeedKey)
             .flatMap { try? JSONDecoder().decode(MachineFeedState.self, from: $0) } ?? MachineFeedState()
+        turning = defaults.data(forKey: Self.turningKey)
+            .flatMap { try? JSONDecoder().decode(TurningState.self, from: $0) } ?? TurningState()
         addDefaultMachines()
     }
 
@@ -186,6 +200,21 @@ struct MachineFeedState: Codable, Equatable {
     var toolID: UUID?
     var materialID: UUID?
     var manual = MachineCutManual()
+}
+
+/// The Turning screen's picks and inputs (remembered between launches). Lengths are inches.
+struct TurningState: Codable, Equatable {
+    var machineID: String?
+    /// False until a machine was picked (by hand or the first lathe), so "No machine" stays picked.
+    var machinePicked = false
+    /// A Materials list id.
+    var materialID = "st-1018"
+    var insert = CutToolMaterial.carbide
+    var operation = TurningOperation.rough
+    var diameter = 2.0
+    var lengthOfCut = 0.0
+    var noseRadius = 1.0 / 32
+    var manual = TurningManual()
 }
 
 /// Unit helpers for the Feeds screens. Values are stored in inch units and shown in the picked unit.
