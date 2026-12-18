@@ -725,7 +725,9 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(app.textFields["field-Pitch"].value as? String, "0.0500")
         XCTAssertTrue(scrollTo(app.textFields["field-Tap drill"], in: app), "No Tap drill field")
         XCTAssertEqual(app.textFields["field-Tap drill"].value as? String, "0.2013")
-        clearAndType(app.textFields["field-Surface speed"], "60", in: app)
+        let speed = app.textFields["field-Surface speed"]
+        XCTAssertTrue(scrollTo(speed, in: app), "No Surface speed field")
+        clearAndType(speed, "60", in: app)
         hideKeyboard(app)
         if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
         XCTAssertEqual(rpmTile.label, "917")
@@ -1053,8 +1055,8 @@ final class SmokeUITests: XCTestCase {
         if done.exists && done.isHittable { done.tap() }
         for _ in 0..<2 {
             let current = element.value as? String ?? ""
-            element.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-            element.typeText(String(repeating: XCUIKeyboardKey.rightArrow.rawValue, count: current.count + 2))
+            // Tap at the right end so the cursor sits after the last digit, then delete back to empty.
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
             element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
             element.typeText(text)
             if done.exists && done.isHittable { done.tap() } else { hideKeyboard(app) }
