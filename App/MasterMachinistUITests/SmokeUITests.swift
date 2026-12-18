@@ -619,7 +619,7 @@ final class SmokeUITests: XCTestCase {
         for _ in 0..<6 where !(diameter.exists && diameter.isHittable) {
             app.collectionViews.firstMatch.swipeDown()
         }
-        clearAndType(diameter, "0.25", in: app)
+        replaceText(diameter, "0.25")
         if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
         XCTAssertTrue(scrollTo(rpm, in: app), "No RPM field")
         XCTAssertEqual((rpm.value as? String ?? "").filter(\.isNumber), "4000")
