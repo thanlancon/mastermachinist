@@ -620,70 +620,185 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(scrollTo(use, in: app), "No Use on Speed & Feed button")
         use.tap()
 
-        // Speed & Feed: pick the tool; its only material is picked for it.
+        // Speed & Feed: Mill, pick the tool from the Tool button; its only material is picked for it.
         app.tabBars.buttons["CNC"].tap()
         let section = app.buttons["cnc-speedFeed"]
         XCTAssertTrue(section.waitForExistence(timeout: 5), "No Speed & Feed on CNC")
         section.tap()
-        var toolPicker = app.buttons["mf-tool"]
-        if !toolPicker.waitForExistence(timeout: 3) {
-            toolPicker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tool'")).firstMatch
-        }
+        let toolChip = app.buttons["sf-chip-tool"]
+        XCTAssertTrue(toolChip.waitForExistence(timeout: 5), "No Tool button")
+        XCTAssertFalse(app.buttons["sf-tool"].exists, "The tool part should start folded")
+        toolChip.tap()
+        let toolPicker = app.buttons["sf-tool"]
         XCTAssertTrue(toolPicker.waitForExistence(timeout: 5), "No tool picker")
         toolPicker.tap()
         let half = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Half carbide'")).firstMatch
         XCTAssertTrue(half.waitForExistence(timeout: 5), "The tool is not in the picker")
         half.tap()
+        XCTAssertTrue(toolChip.waitForExistence(timeout: 5))
+        toolChip.tap()
 
-        let rpm = app.textFields["field-RPM"]
-        XCTAssertTrue(scrollTo(rpm, in: app), "No RPM field")
-        XCTAssertEqual(rpm.value as? String, "6000")
-        XCTAssertTrue(app.descendants(matching: .any)["mf-limited"].exists, "No Limited by machine tag")
-        XCTAssertEqual(app.staticTexts["ref-rpm"].label, "Material: 7,639 RPM")
+        // 7,639 RPM is past the 6,000 RPM machine: shown red, not changed.
+        let rpmTile = app.staticTexts["sf-tile-rpm"]
+        XCTAssertTrue(rpmTile.waitForExistence(timeout: 5), "No RPM tile")
+        XCTAssertEqual(rpmTile.label, "7,639")
+        let capacity = app.descendants(matching: .any)["sf-capacity"].firstMatch
+        XCTAssertTrue(capacity.waitForExistence(timeout: 5), "No capacity card")
         capture("19-machine-feed", app: app)
 
-        // Type an RPM, then reset everything to calculated.
+        // Fit to machine holds it at 6,000.
+        app.buttons["sf-fit"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'sf-tile-rpm' AND label == '6,000'")).firstMatch.waitForExistence(timeout: 5),
+                      "Fit to machine did not hold RPM at 6,000 (\(rpmTile.label))")
+        XCTAssertTrue(app.descendants(matching: .any)["sf-fitted"].firstMatch.exists, "No fitted note")
+
+        // Type an RPM; the put-back button lights up and puts it back.
+        let rpm = app.textFields["field-RPM"]
+        XCTAssertTrue(scrollTo(rpm, in: app), "No RPM field")
         replaceText(rpm, "5000")
         if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
-        XCTAssertTrue(app.buttons["recalc-rpm"].isEnabled, "The recalc button should light up after typing")
-        let reset = app.buttons["mf-reset"]
-        XCTAssertTrue(scrollTo(reset, in: app), "No Reset all button")
-        reset.tap()
-        for _ in 0..<4 where !(rpm.exists && rpm.isHittable) {
-            app.collectionViews.firstMatch.swipeDown()
-        }
+        let putBack = app.buttons["reset-rpm"]
+        XCTAssertTrue(putBack.isEnabled, "The put-back button should light up after typing")
+        putBack.tap()
         XCTAssertEqual(rpm.value as? String, "6000")
+
+        // Every title opens its info card.
+        let info = app.buttons["info-RPM"].firstMatch
+        XCTAssertTrue(scrollTo(info, in: app), "No RPM info button")
+        info.tap()
+        XCTAssertTrue(app.staticTexts["info-sheet-title"].waitForExistence(timeout: 5), "No info card")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '× 12 ÷ (3.1416 × 0.5000) = 7,639'")).firstMatch.exists, "No numbers on the info card")
+        app.buttons["info-done"].tap()
     }
 
-    func testTurningFitsLathe() throws {
+    /// The pictured Speed & Feed screens, each saved as a screenshot named like the picture.
+    func testSpeedFeedScreens() throws {
+        continueAfterFailure = true
         let app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
         app.launch()
-
         app.tabBars.buttons["CNC"].tap()
-        let turning = app.buttons["cnc-turning"]
-        XCTAssertTrue(turning.waitForExistence(timeout: 5), "No Turning on CNC")
-        turning.tap()
+        let section = app.buttons["cnc-speedFeed"]
+        XCTAssertTrue(section.waitForExistence(timeout: 5), "No Speed & Feed on CNC")
+        section.tap()
 
-        // The TRL16 (4,000 RPM) is picked; a 2 in bar of 1018 at 600 ft/min runs 1,146 RPM.
-        let rpm = app.textFields["field-RPM"]
-        XCTAssertTrue(scrollTo(rpm, in: app), "No RPM field")
-        XCTAssertEqual((rpm.value as? String ?? "").filter(\.isNumber), "1146")
-        XCTAssertFalse(app.descendants(matching: .any)["tf-limited"].exists)
-        capture("v4-cnc-7-turning", app: app)
-
-        // A 1/4 in part wants 9,167 RPM: held at the lathe's 4,000.
+        // 1. Mill, nothing picked: type the numbers.
         let diameter = app.textFields["field-Diameter"]
-        for _ in 0..<6 where !(diameter.exists && diameter.isHittable) {
-            app.collectionViews.firstMatch.swipeDown()
-        }
-        replaceText(diameter, "0.25")
+        XCTAssertTrue(diameter.waitForExistence(timeout: 5), "No Diameter field")
+        clearAndType(diameter, "0.5", in: app)
+        clearAndType(app.textFields["field-Flutes"], "4", in: app)
+        clearAndType(app.textFields["field-Surface speed"], "1000", in: app)
+        clearAndType(app.textFields["field-Chip load"], "0.004", in: app)
+        hideKeyboard(app)
         if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
-        XCTAssertTrue(scrollTo(rpm, in: app), "No RPM field")
-        XCTAssertEqual((rpm.value as? String ?? "").filter(\.isNumber), "4000")
-        XCTAssertTrue(app.descendants(matching: .any)["tf-limited"].exists, "No Limited by machine tag")
-        XCTAssertTrue(scrollTo(app.descendants(matching: .any)["tf-copy"].firstMatch, in: app), "No program lines")
-        capture("v4-cnc-8-turning-limited", app: app)
+        let rpmTile = app.staticTexts["sf-tile-rpm"]
+        // The tiles sit near the top; scroll back up to read them.
+        func rpmShown() -> String {
+            for _ in 0..<8 where !(rpmTile.exists && rpmTile.isHittable) {
+                app.collectionViews.firstMatch.swipeDown()
+            }
+            return rpmTile.label
+        }
+        XCTAssertEqual(rpmShown(), "7,639")
+        XCTAssertEqual(app.staticTexts["sf-tile-feed"].label, "122.2")
+        app.collectionViews.firstMatch.swipeDown()
+        capture("sf-1-mill-typed", app: app)
+
+        // 2. The Machine button lists mills only.
+        app.buttons["sf-chip-machine"].tap()
+        XCTAssertTrue(app.buttons["sf-machine-Makino F5"].waitForExistence(timeout: 5), "No Makino under Mill")
+        XCTAssertFalse(app.buttons["sf-machine-TRL16"].exists, "A lathe is listed under Mill")
+        capture("sf-2-mill-machines", app: app)
+
+        // 3. TRM20 (10,000 RPM) with a 1/4 in, 3 flute end mill: red.
+        app.buttons["sf-machine-TRM20"].tap()
+        app.buttons["sf-chip-machine"].tap()
+        XCTAssertTrue(scrollTo(diameter, in: app), "No Diameter field")
+        typeNumber(diameter, "0.25", shows: "0.2500", in: app)
+        typeNumber(app.textFields["field-Flutes"], "3", shows: "3", in: app)
+        XCTAssertEqual(rpmShown(), "15,279")
+        XCTAssertTrue(app.descendants(matching: .any)["sf-capacity"].firstMatch.waitForExistence(timeout: 5), "No red capacity card")
+        app.collectionViews.firstMatch.swipeDown()
+        capture("sf-3-over-machine", app: app)
+
+        // 4. Tap: imperial thread, pick 1/4-20 UNC.
+        app.buttons["sf-op-tap"].tap()
+        let size = app.buttons["sf-thread-size"]
+        XCTAssertTrue(scrollTo(size, in: app), "No thread size")
+        size.tap()
+        let quarter = app.buttons["1/4-20 UNC"]
+        XCTAssertTrue(quarter.waitForExistence(timeout: 5), "No 1/4-20 UNC size")
+        quarter.tap()
+        XCTAssertEqual(app.textFields["field-Pitch"].value as? String, "0.0500")
+        XCTAssertTrue(scrollTo(app.textFields["field-Tap drill"], in: app), "No Tap drill field")
+        XCTAssertEqual(app.textFields["field-Tap drill"].value as? String, "0.2013")
+        let speed = app.textFields["field-Surface speed"]
+        XCTAssertTrue(scrollTo(speed, in: app), "No Surface speed field")
+        clearAndType(speed, "60", in: app)
+        hideKeyboard(app)
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
+        XCTAssertEqual(rpmShown(), "917")
+        XCTAssertTrue(scrollTo(app.textFields["field-Pitch"], in: app))
+        capture("sf-4-tap-imperial", app: app)
+
+        // 5. Metric thread: M10 × 1.5.
+        let metric = app.segmentedControls["sf-thread-standard"].buttons["Metric"]
+        XCTAssertTrue(scrollTo(metric, in: app), "No Imperial | Metric switch")
+        metric.tap()
+        XCTAssertTrue(scrollTo(size, in: app), "No thread size")
+        size.tap()
+        let m10 = app.buttons["M10 × 1.5"]
+        XCTAssertTrue(m10.waitForExistence(timeout: 5), "No M10 × 1.5 size")
+        m10.tap()
+        XCTAssertEqual(app.textFields["field-Pitch"].value as? String, "1.500")
+        XCTAssertTrue(scrollTo(app.textFields["field-Tap drill"], in: app), "No Tap drill field")
+        XCTAssertEqual(app.textFields["field-Tap drill"].value as? String, "8.539")
+        capture("sf-5-tap-metric", app: app)
+
+        // 6. Lathe: TRL16 only; a 1/2-13 thread.
+        tapTab("sf-kind", "Lathe", in: app)
+        app.buttons["sf-chip-machine"].tap()
+        XCTAssertTrue(app.buttons["sf-machine-TRL16"].waitForExistence(timeout: 5), "No TRL16 under Lathe")
+        XCTAssertFalse(app.buttons["sf-machine-Makino F5"].exists, "A mill is listed under Lathe")
+        app.buttons["sf-machine-TRL16"].tap()
+        app.buttons["sf-chip-machine"].tap()
+        app.buttons["sf-op-turn"].tap()
+        let part = app.textFields["field-Part diameter"]
+        XCTAssertTrue(scrollTo(part, in: app), "No Part diameter")
+        clearAndType(part, "0.5", in: app)
+        clearAndType(app.textFields["field-Surface speed"], "600", in: app)
+        clearAndType(app.textFields["field-Feed/rev"], "0.008", in: app)
+        hideKeyboard(app)
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
+        XCTAssertEqual(rpmShown(), "4,584")
+        app.collectionViews.firstMatch.swipeDown()
+        capture("sf-6-lathe-over", app: app)
+        app.buttons["sf-fit"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'sf-tile-rpm' AND label == '4,000'")).firstMatch.waitForExistence(timeout: 5), "Lathe fit did not hold 4,000")
+
+        app.buttons["sf-op-thread"].tap()
+        let imperial = app.segmentedControls["sf-thread-standard"].buttons["Imperial"]
+        XCTAssertTrue(scrollTo(imperial, in: app), "No Imperial | Metric switch on the lathe")
+        imperial.tap()
+        XCTAssertTrue(scrollTo(size, in: app), "No thread size on the lathe")
+        size.tap()
+        let half = app.buttons["1/2-13 UNC"]
+        XCTAssertTrue(half.waitForExistence(timeout: 5), "No 1/2-13 UNC size")
+        half.tap()
+        XCTAssertEqual(app.textFields["field-Pitch"].value as? String, "0.0769")
+        XCTAssertTrue(scrollTo(app.textFields["field-Minor dia"], in: app), "No Minor dia field")
+        XCTAssertEqual(app.textFields["field-Thread depth"].value as? String, "0.0472")
+        XCTAssertEqual(app.textFields["field-Minor dia"].value as? String, "0.4056")
+        capture("sf-7-lathe-thread", app: app)
+
+        // 7. An info card.
+        app.collectionViews.firstMatch.swipeDown()
+        let info = app.buttons["info-RPM"].firstMatch
+        XCTAssertTrue(scrollTo(info, in: app), "No RPM info")
+        info.tap()
+        XCTAssertTrue(app.staticTexts["info-sheet-title"].waitForExistence(timeout: 5), "No info card")
+        capture("sf-8-info-rpm", app: app)
+        app.buttons["info-done"].tap()
     }
 
     /// Opens every screen drawn in the v4 layout pictures and saves a screenshot of each, named like the picture,
@@ -754,11 +869,16 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["cnc-speedFeed"].waitForExistence(timeout: 5))
         capture("v4-cnc-1-cnc", app: app)
         app.buttons["cnc-speedFeed"].tap()
-        let toolPicker = app.buttons["mf-tool"]
-        if toolPicker.waitForExistence(timeout: 5) {
-            toolPicker.tap()
-            let half = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1/2'")).firstMatch
-            if half.waitForExistence(timeout: 5) { half.tap() }
+        let toolChip = app.buttons["sf-chip-tool"]
+        if toolChip.waitForExistence(timeout: 5) {
+            toolChip.tap()
+            let toolPicker = app.buttons["sf-tool"]
+            if toolPicker.waitForExistence(timeout: 5) {
+                toolPicker.tap()
+                let half = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '1/2'")).firstMatch
+                if half.waitForExistence(timeout: 5) { half.tap() }
+            }
+            if toolChip.waitForExistence(timeout: 5) { toolChip.tap() }
         }
         sleep(1)
         capture("v4-cnc-2-speed-feed", app: app)
@@ -938,6 +1058,23 @@ final class SmokeUITests: XCTestCase {
         element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
         element.typeText(text)
         XCTAssertEqual(element.value as? String, text)
+    }
+
+    /// Replaces a filled number box, closes the keyboard, and checks what the box shows.
+    private func typeNumber(_ element: XCUIElement, _ text: String, shows: String, in app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 5))
+        let done = app.buttons["keyboard-done"].firstMatch
+        if done.exists && done.isHittable { done.tap() }
+        for _ in 0..<2 {
+            let current = element.value as? String ?? ""
+            // Tap at the right end so the cursor sits after the last digit, then delete back to empty.
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+            element.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))
+            element.typeText(text)
+            if done.exists && done.isHittable { done.tap() } else { hideKeyboard(app) }
+            if element.value as? String == shows { return }
+        }
+        XCTAssertEqual(element.value as? String, shows)
     }
 
     private func clearAndType(_ element: XCUIElement, _ text: String, in app: XCUIApplication) {

@@ -102,6 +102,11 @@ struct MachineEditorView: View {
 
     private var index: Int? { store.bench.machines.firstIndex { $0.id == machineID } }
 
+    private func inUse(_ machine: MachineProfile) -> Bool {
+        let state = store.speedFeed
+        return state.kind == SpeedFeedMachineKind.of(machine.type) && state.machineID == machine.id
+    }
+
     var body: some View {
         Group {
             if let index {
@@ -207,11 +212,13 @@ struct MachineEditorView: View {
                 SectionTitle("Notes")
             }
             Section {
-                Button(store.machineFeed.machineID == machine.id ? "In use on Speed & Feed" : "Use on Speed & Feed") {
-                    store.machineFeed.machineID = machine.id
+                Button(inUse(machine) ? "In use on Speed & Feed" : "Use on Speed & Feed") {
+                    let kind = SpeedFeedMachineKind.of(machine.type)
+                    store.speedFeed.kind = kind
+                    store.speedFeed.machineID = machine.id
                     store.bench.selectedMachineID = machine.id
                 }
-                .disabled(store.machineFeed.machineID == machine.id)
+                .disabled(inUse(machine))
                 if store.defaultSpec(for: machine.id) != nil {
                     Button("Restore default specs") { confirmRestore = true }
                         .accessibilityIdentifier("restore-machine-specs")
@@ -362,7 +369,7 @@ struct ManufacturersView: View {
         }
         context.saveOrReport()
         store.manufacturers = ManufacturerList.normalized(store.manufacturers.filter { $0 != old } + [next])
-        if store.machineFeed.manufacturer == old { store.machineFeed.manufacturer = next }
+        if store.speedFeed.manufacturer == old { store.speedFeed.manufacturer = next }
     }
 
     private func delete() {
@@ -373,7 +380,7 @@ struct ManufacturersView: View {
         }
         context.saveOrReport()
         store.manufacturers.removeAll { $0 == name }
-        if store.machineFeed.manufacturer == name { store.machineFeed.manufacturer = "" }
+        if store.speedFeed.manufacturer == name { store.speedFeed.manufacturer = "" }
     }
 }
 
