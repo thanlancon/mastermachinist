@@ -51,17 +51,10 @@ struct SpeedFeedScreen: View {
         let r = resolved
         let result = SpeedFeedMath.solve(input: r.input, machine: machine, fit: state.fit)
         Form {
-            UnitSwitchRow(unit: Binding(get: { unit }, set: { unitRaw = $0.rawValue }))
-            kindSection
-            chipsSection(r)
             if open.contains(.machine) { machineSection }
             if open.contains(.tool) { toolSection(r) }
             if open.contains(.material) { materialSection(r) }
-            if let result { capacitySection(result) }
-            operationSection
-            resultSection(result)
-            if r.input.isThread { threadSection(r) }
-            inputSection(r, result)
+            inputSections(r, result)
             if let result { loadSection(r, result) }
             if kind == .lathe, let result, result.rpm > 0 { programSection(r, result) }
             Section {
@@ -70,26 +63,30 @@ struct SpeedFeedScreen: View {
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
-                Text("Tap any title with ⓘ to see what it is and how it is worked out. \(ShopCopy.disclaimer)")
+                Text("Tap any name with ⓘ to see what it is and how it is worked out. \(ShopCopy.disclaimer)")
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
             }
         }
+        .listSectionSpacing(6)
+        .contentMargins(.top, 4, for: .scrollContent)
         .background(Theme.background)
         .scrollDismissesKeyboard(.interactively)
+        // The top stays put: machine type, operation, the three buttons, the red card, and RPM / Feed.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            header(r, result)
+        }
         .navigationTitle("Speed & Feed")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                MoreMenu(identifier: "sf-more") {
-                    Picker("Tools from", selection: Binding(
-                        get: { state.manufacturer },
-                        set: { store.speedFeed.manufacturer = $0 }
-                    )) {
-                        Text("All manufacturers").tag("")
-                        ForEach(store.manufacturers, id: \.self) { Text($0).tag($0) }
-                    }
-                    Button("Clear typed values") { change { $0.typed = [:]; $0.thread = ThreadEntry(standard: $0.thread.standard, side: $0.thread.side) } }
+                Picker("Units", selection: Binding(get: { unit }, set: { unitRaw = $0.rawValue })) {
+                    Text("in").tag(UnitSystem.inch)
+                    Text("mm").tag(UnitSystem.metric)
                 }
+                .pickerStyle(.segmented)
+                .frame(width: 92)
+                .accessibilityIdentifier("unit-switch")
             }
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -131,40 +128,87 @@ struct SpeedFeedScreen: View {
                              threadSide: r.threadSide, machine: machine, sources: r.sourceText)
     }
 
-    // MARK: Machine type and the three buttons
+    // MARK: The top (stays on screen)
 
-    private var kindSection: some View {
-        Section {
-            Picker("Machine type", selection: Binding(
-                get: { kind },
-                set: { newKind in
-                    change { $0.kind = newKind; $0.fit = false }
-                    open = []
-                }
-            )) {
-                ForEach(SpeedFeedMachineKind.allCases) { Text($0.title).tag($0) }
+    private func header(_ r: SpeedFeedResolved, _ result: SpeedFeedResult?) -> some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                kindButton
+                operationMenu
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("sf-kind")
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .listRowBackground(Color.clear)
-        } header: {
-            SectionTitle("Machine type")
-        }
-        .listSectionSpacing(8)
-    }
-
-    private func chipsSection(_ r: SpeedFeedResolved) -> some View {
-        Section {
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 chip(.machine, "Machine", machine.map { $0.name.isEmpty ? "Untitled" : $0.name })
                 chip(.tool, "Tool", r.toolLabel)
                 chip(.material, "Material", r.materialLabel)
             }
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .listRowBackground(Color.clear)
+            if let result { capacityCard(result) }
+            resultBar(result)
         }
-        .listSectionSpacing(8)
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
+        .background(Theme.background)
+    }
+
+    /// One button: a tap switches Mill ⇄ Lathe.
+    private var kindButton: some View {
+        Button {
+            change { next in
+                next.kind = next.kind == .mill ? .lathe : .mill
+                next.fit = false
+            }
+            open = []
+        } label: {
+            topLabel("Machine type", "\(kind.title) ⇄")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("sf-kind")
+        .accessibilityValue(kind.title)
+    }
+
+    private var operationMenu: some View {
+        Menu {
+            if kind == .mill {
+                ForEach(MillCut.allCases) { cut in
+                    Button { pick(millCut: cut) } label: {
+                        if state.millCut == cut { Label(cut.title, systemImage: "checkmark") } else { Text(cut.title) }
+                    }
+                }
+            } else {
+                ForEach(LatheCut.allCases) { cut in
+                    Button { change { $0.latheCut = cut; $0.fit = false } } label: {
+                        if state.latheCut == cut { Label(cut.title, systemImage: "checkmark") } else { Text(cut.title) }
+                    }
+                }
+            }
+        } label: {
+            topLabel("Operation", "\(kind == .mill ? state.millCut.title : state.latheCut.title) ▾")
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityIdentifier("sf-operation")
+    }
+
+    private func pick(millCut cut: MillCut) {
+        change { next in
+            guard next.millCut != cut else { return }
+            next.millCut = cut
+            next.fit = false
+            // A picked tool does one operation; another operation drops it.
+            if let tool, MillCut.of(tool.kind, tapType: tool.tapType) != cut {
+                next.toolID = nil
+                next.toolMaterialID = nil
+            }
+        }
+    }
+
+    private func topLabel(_ caption: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(caption).font(.caption2).foregroundStyle(Theme.secondary)
+            Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.blue)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func chip(_ id: Chip, _ title: String, _ value: String?) -> some View {
@@ -174,23 +218,23 @@ struct SpeedFeedScreen: View {
                 if isOpen { open.remove(id) } else { open.insert(id) }
             }
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 3) {
-                    Text(title).font(.subheadline.weight(.semibold))
-                    Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold))
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 2) {
+                    Text(title).font(.caption.weight(.semibold))
+                    Image(systemName: isOpen ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .bold))
                 }
                 .foregroundStyle(Theme.blue)
                 Text(value ?? "optional")
-                    .font(value == nil ? .caption : .footnote)
+                    .font(.caption2)
                     .foregroundStyle(value == nil ? Theme.tertiary : Theme.label)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 8)
-            .background(isOpen ? Theme.blue.opacity(0.1) : Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(isOpen ? Theme.blue : .clear, lineWidth: 1.5))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .background(isOpen ? Theme.blue.opacity(0.1) : Theme.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(isOpen ? Theme.blue : .clear, lineWidth: 1.2))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("sf-chip-\(id.rawValue)")
@@ -247,6 +291,16 @@ struct SpeedFeedScreen: View {
                 }
                 .pickerStyle(.navigationLink)
                 .accessibilityIdentifier("sf-tool")
+                if store.manufacturers.count > 1 {
+                    Picker("Tools from", selection: Binding(
+                        get: { state.manufacturer },
+                        set: { store.speedFeed.manufacturer = $0 }
+                    )) {
+                        Text("All manufacturers").tag("")
+                        ForEach(store.manufacturers, id: \.self) { Text($0).tag($0) }
+                    }
+                    .accessibilityIdentifier("sf-manufacturer")
+                }
                 if let tool {
                     ValueRow(title: "Diameter", value: "\(SpeedFeedText.length(tool.cuttingDiameterInches, unit)) \(unit.lengthUnit)")
                     if tool.kind == .endMill { ValueRow(title: "Flutes", value: "\(tool.fluteCount)") }
@@ -270,12 +324,16 @@ struct SpeedFeedScreen: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("sf-insert")
-                SpeedFeedNumberRow(field: .noseRadius, title: "Nose radius", unit: unit.lengthUnit,
-                                   value: r.input.noseRadius * lengthFactor, digits: ShopFormat.lengthDigits(unit),
-                                   source: r.sourceLabel[.noseRadius], typed: state.typed(.noseRadius) != nil,
-                                   onInfo: { info = .noseRadius },
-                                   onEdit: { value in change { $0.setTyped(.noseRadius, value / lengthFactor); $0.latheToolPicked = true } },
-                                   onReset: { change { $0.setTyped(.noseRadius, nil) } })
+                HStack(spacing: 8) {
+                    SpeedFeedCellView(cell: SpeedFeedCell(field: .noseRadius, title: "Nose radius", unit: unit.lengthUnit,
+                                                          value: r.input.noseRadius * lengthFactor, digits: ShopFormat.lengthDigits(unit),
+                                                          source: r.sourceLabel[.noseRadius], typed: state.typed(.noseRadius) != nil,
+                                                          onEdit: { value in change { $0.setTyped(.noseRadius, value / lengthFactor); $0.latheToolPicked = true } },
+                                                          onReset: { change { $0.setTyped(.noseRadius, nil) } }),
+                                      onInfo: { info = .noseRadius })
+                    Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                }
+                .gridRowStyle()
             } header: {
                 SectionTitle("Tool")
             }
@@ -391,163 +449,105 @@ struct SpeedFeedScreen: View {
         return tool.maker.isEmpty ? label : "\(label) · \(tool.maker)"
     }
 
-    // MARK: Capacity
+    // MARK: Capacity and result
 
     @ViewBuilder
-    private func capacitySection(_ result: SpeedFeedResult) -> some View {
+    private func capacityCard(_ result: SpeedFeedResult) -> some View {
         if let machine, !result.issues.isEmpty {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Over \(machine.name.isEmpty ? "machine" : machine.name) capacity", systemImage: "minus.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.red)
-                    ForEach(result.issues, id: \.reason) { issue in
-                        Text(issue.text(machineName: machine.name, unit: unit))
-                            .font(.footnote)
-                            .foregroundStyle(Color(red: 0.55, green: 0.06, blue: 0.06))
-                    }
-                    if !state.fit || state.typed(.rpm) != nil || state.typed(.feed) != nil {
-                        Button {
-                            change { $0.fit = true; $0.setTyped(.rpm, nil); $0.setTyped(.feed, nil) }
-                        } label: {
-                            Text("Fit to machine")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(.red, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.top, 4)
-                        .accessibilityIdentifier("sf-fit")
-                    }
-                }
-                .padding(.vertical, 4)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("sf-capacity")
-                .listRowBackground(Color.red.opacity(0.08))
-            }
-            .listSectionSpacing(8)
-        } else if let machine, state.fit, !result.fitted.isEmpty {
-            Section {
-                HStack(alignment: .firstTextBaseline) {
-                    Label("Fitted to \(machine.name.isEmpty ? "the machine" : machine.name): \(result.fitted.map(\.title).joined(separator: ", ")) held inside its limits.",
-                          systemImage: "checkmark.circle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(Theme.label)
-                    Spacer(minLength: 8)
-                    Button("Undo") { change { $0.fit = false } }
-                        .font(.footnote.weight(.semibold))
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("sf-unfit")
-                }
-                .accessibilityIdentifier("sf-fitted")
-            }
-            .listSectionSpacing(8)
-        }
-    }
-
-    // MARK: Operation and result
-
-    private var operationSection: some View {
-        Section {
             HStack(spacing: 6) {
-                if kind == .mill {
-                    ForEach(MillCut.allCases) { cut in
-                        opButton(cut.title, cut.rawValue, state.millCut == cut) {
-                            change { next in
-                                guard next.millCut != cut else { return }
-                                next.millCut = cut
-                                next.fit = false
-                                // A picked tool does one operation; another operation drops it.
-                                if let tool, MillCut.of(tool.kind, tapType: tool.tapType) != cut {
-                                    next.toolID = nil
-                                    next.toolMaterialID = nil
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    ForEach(LatheCut.allCases) { cut in
-                        opButton(cut.title, cut.rawValue, state.latheCut == cut) {
-                            change { $0.latheCut = cut; $0.fit = false }
-                        }
+                Image(systemName: "minus.circle.fill").foregroundStyle(.red).font(.caption)
+                VStack(alignment: .leading, spacing: 1) {
+                    ForEach(result.issues, id: \.reason) { issue in
+                        Text(issue.text(machineName: machine.name, unit: unit).replacingOccurrences(of: "max is", with: "\(machine.name.isEmpty ? "machine" : machine.name) max"))
+                            .font(.caption)
+                            .foregroundStyle(Color(red: 0.55, green: 0.06, blue: 0.06))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: 4)
+                if !state.fit || state.typed(.rpm) != nil || state.typed(.feed) != nil {
+                    Button {
+                        change { $0.fit = true; $0.setTyped(.rpm, nil); $0.setTyped(.feed, nil) }
+                    } label: {
+                        Text("Fit to machine")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.red, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sf-fit")
+                }
             }
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .listRowBackground(Color.clear)
-        } header: {
-            SectionTitle("Operation")
-        }
-        .listSectionSpacing(8)
-    }
-
-    private func opButton(_ title: String, _ id: String, _ on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.subheadline)
-                .lineLimit(1)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 6)
-                .foregroundStyle(on ? .white : Theme.label)
-                .background(on ? Theme.blue : Theme.card, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("sf-op-\(id)")
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    private func resultSection(_ result: SpeedFeedResult?) -> some View {
-        Section {
-            HStack(spacing: 8) {
-                tile(.rpm, "RPM", result.map { SpeedFeedText.rpm($0.rpm) } ?? "—",
-                     over: result.flatMap { r in r.issues.first { $0.reason == .maxRPM || $0.reason == .minRPM } }
-                        .map { "\($0.reason == .maxRPM ? "max" : "min") \(SpeedFeedText.rpm($0.limit))" })
-                tile(.feed, "Feed (\(SpeedFeedText.feedUnit(unit)))", result.map { SpeedFeedText.feed($0.feed, unit) } ?? "—",
-                     over: result.flatMap { r in r.issues.first { $0.reason == .maxIPM } }
-                        .map { "max \(SpeedFeedText.feed($0.limit, unit))" })
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(.red, lineWidth: 1.2))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("sf-capacity")
+        } else if let machine, state.fit, !result.fitted.isEmpty {
+            HStack(spacing: 6) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.caption)
+                Text("Fitted to \(machine.name.isEmpty ? "the machine" : machine.name): \(result.fitted.map(\.title).joined(separator: ", ")) held inside its limits.")
+                    .font(.caption)
+                    .lineLimit(2)
+                Spacer(minLength: 4)
+                Button("Undo") { change { $0.fit = false } }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("sf-unfit")
             }
-            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-            .listRowBackground(Color.clear)
-        } header: {
-            SectionTitle("Result")
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("sf-fitted")
         }
-        .listSectionSpacing(8)
     }
 
-    private func tile(_ field: SpeedFeedField, _ title: String, _ value: String, over: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            InfoTitle(title: title, font: .caption, color: over == nil ? Theme.secondary : .red) { info = field }
+    private func resultBar(_ result: SpeedFeedResult?) -> some View {
+        let rpmIssue = result.flatMap { r in r.issues.first { $0.reason == .maxRPM || $0.reason == .minRPM } }
+        let feedIssue = result.flatMap { r in r.issues.first { $0.reason == .maxIPM } }
+        return HStack(spacing: 0) {
+            resultCell(.rpm, "RPM", result.map { SpeedFeedText.rpm($0.rpm) } ?? "—",
+                       over: rpmIssue.map { "\($0.reason == .maxRPM ? "max" : "min") \(SpeedFeedText.rpm($0.limit))" })
+            Divider().frame(height: 34)
+            resultCell(.feed, "Feed \(SpeedFeedText.feedUnit(unit))", result.map { SpeedFeedText.feed($0.feed, unit) } ?? "—",
+                       over: feedIssue.map { "max \(SpeedFeedText.feed($0.limit, unit))" })
+            if let result, result.rpm > 0 {
+                Divider().frame(height: 34)
+                resultCell(.surfaceSpeed, "Surface \(SpeedFeedText.surfaceUnit(unit))", SpeedFeedText.surface(result.surfaceFeetPerMinute, unit), over: nil)
+            }
+        }
+        .padding(.vertical, 6)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func resultCell(_ field: SpeedFeedField, _ title: String, _ value: String, over: String?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            InfoTitle(title: title, font: .caption2, color: over == nil ? Theme.secondary : .red) { info = field }
             Text(value)
-                .font(.system(size: 28, weight: .bold))
+                .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(over == nil ? Theme.label : .red)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
                 .accessibilityIdentifier("sf-tile-\(field.rawValue)")
             if let over {
-                Text(over).font(.caption2).foregroundStyle(.red)
+                Text(over).font(.system(size: 10)).foregroundStyle(.red)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(over == nil ? Theme.card : Color.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(over == nil ? .clear : .red, lineWidth: 1.5))
+        .padding(.horizontal, 10)
     }
 
     // MARK: Thread
 
-    private func threadSection(_ r: SpeedFeedResolved) -> some View {
+    /// Imperial | Metric and, where it matters, OD | ID, side by side.
+    private func threadSwitches(_ r: SpeedFeedResolved, showSide: Bool) -> some View {
         let entry = state.thread
-        let tu = entry.standard.unit
-        let factor = tu == .metric ? ShopMath.millimetersPerInch : 1
-        let digits = ShopFormat.lengthDigits(tu)
-        let t = r.thread
-        let showSide = r.input.kind == .lathe || r.input.millCut == .threadMill
-        let showDrill = r.input.kind == .mill && r.input.millCut == .tap
-        return Section {
+        return HStack(spacing: 8) {
             Picker("Standard", selection: Binding(
                 get: { entry.standard },
                 set: { value in change { $0.thread = ThreadEntry(standard: value, side: $0.thread.side) } }
@@ -566,36 +566,46 @@ struct SpeedFeedScreen: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("sf-thread-side")
             }
-            sizeRow(r)
-            threadField(.majorDiameter, "Major dia", tu.lengthUnit, (t?.major ?? r.threadMajor) * factor, digits, typed: entry.major != nil,
-                        edit: { v in { $0.thread.major = v / factor; $0.thread.sizeID = nil } }, reset: { $0.thread.major = nil })
-            if entry.standard == .imperial {
-                threadField(.threadsPerInch, "Threads/in", "TPI", t?.threadsPerInch ?? 0, 2, fixed: false, typed: entry.pitch != nil,
-                            edit: { v in { $0.thread.pitch = v > 0 ? 1 / v : nil; $0.thread.sizeID = nil } }, reset: { $0.thread.pitch = nil })
-            }
-            threadField(.pitch, "Pitch", tu.lengthUnit, (t?.pitch ?? r.threadPitch) * factor, digits, typed: entry.pitch != nil,
-                        edit: { v in { $0.thread.pitch = v / factor; $0.thread.sizeID = nil } }, reset: { $0.thread.pitch = nil })
-            if showDrill {
-                threadField(.threadPercent, "Thread %", "%", t?.percent ?? 0, 1, fixed: false, typed: entry.percent != nil,
-                            edit: { v in { $0.thread.percent = v; $0.thread.tapDrill = nil } }, reset: { $0.thread.percent = nil })
-                threadField(.tapDrill, "Tap drill", tu.lengthUnit, (t?.tapDrill ?? 0) * factor, digits, typed: entry.tapDrill != nil,
-                            edit: { v in { $0.thread.tapDrill = v / factor; $0.thread.percent = nil } }, reset: { $0.thread.tapDrill = nil })
-                if let pair = t?.drills {
-                    ValueRow(title: "Nearest drill", value: nearestDrillText(pair, standard: entry.standard))
-                        .accessibilityIdentifier("sf-nearest-drill")
-                }
-            }
-            if showSide {
-                threadField(.threadDepth, "Thread depth", tu.lengthUnit, (t?.depth ?? 0) * factor, digits, typed: entry.depth != nil,
-                            edit: { v in { $0.thread.depth = v / factor; $0.thread.minor = nil } }, reset: { $0.thread.depth = nil })
-                threadField(.minorDiameter, "Minor dia", tu.lengthUnit, (t?.minor ?? 0) * factor, digits, typed: entry.minor != nil,
-                            edit: { v in { $0.thread.minor = v / factor; $0.thread.depth = nil } }, reset: { $0.thread.minor = nil })
-            }
-        } header: {
-            SectionTitle("Thread")
-        } footer: {
-            Text("Pick a size or type the numbers. Fields update each other; a number you type is kept. Yellow = just recalculated.")
         }
+    }
+
+    private func threadCells(_ r: SpeedFeedResolved) -> [SpeedFeedCell] {
+        let entry = state.thread
+        let tu = entry.standard.unit
+        let factor = tu == .metric ? ShopMath.millimetersPerInch : 1
+        let digits = ShopFormat.lengthDigits(tu)
+        let t = r.thread
+        let showSide = r.input.kind == .lathe || r.input.millCut == .threadMill
+        let showDrill = r.input.kind == .mill && r.input.millCut == .tap
+        var cells: [SpeedFeedCell] = []
+        func add(_ field: SpeedFeedField, _ title: String, _ unitText: String, _ value: Double, _ digits: Int, fixed: Bool = true,
+                 typed: Bool, edit: @escaping (Double) -> (inout SpeedFeedState) -> Void,
+                 reset: @escaping (inout SpeedFeedState) -> Void) {
+            cells.append(SpeedFeedCell(field: field, title: title, unit: unitText, value: value, digits: digits, fixed: fixed,
+                                       source: nil, typed: typed, flash: true,
+                                       onEdit: { v in change(edit(v)) }, onReset: { change(reset) }))
+        }
+        add(.majorDiameter, "Major dia", tu.lengthUnit, (t?.major ?? r.threadMajor) * factor, digits, typed: entry.major != nil,
+            edit: { v in { $0.thread.major = v / factor; $0.thread.sizeID = nil } }, reset: { $0.thread.major = nil })
+        if entry.standard == .imperial {
+            add(.threadsPerInch, "Threads/in", "TPI", t?.threadsPerInch ?? 0, 2, fixed: false, typed: entry.pitch != nil,
+                edit: { v in { $0.thread.pitch = v > 0 ? 1 / v : nil; $0.thread.sizeID = nil } }, reset: { $0.thread.pitch = nil })
+        }
+        add(.pitch, "Pitch", tu.lengthUnit, (t?.pitch ?? r.threadPitch) * factor, digits, typed: entry.pitch != nil,
+            edit: { v in { $0.thread.pitch = v / factor; $0.thread.sizeID = nil } }, reset: { $0.thread.pitch = nil })
+        if showDrill {
+            add(.threadPercent, "Thread %", "%", t?.percent ?? 0, 1, fixed: false, typed: entry.percent != nil,
+                edit: { v in { $0.thread.percent = v; $0.thread.tapDrill = nil } }, reset: { $0.thread.percent = nil })
+            add(.tapDrill, "Tap drill", tu.lengthUnit, (t?.tapDrill ?? 0) * factor, digits, typed: entry.tapDrill != nil,
+                edit: { v in { $0.thread.tapDrill = v / factor; $0.thread.percent = nil } }, reset: { $0.thread.tapDrill = nil })
+        }
+        if showSide {
+            add(.threadDepth, "Thread depth", tu.lengthUnit, (t?.depth ?? 0) * factor, digits, typed: entry.depth != nil,
+                edit: { v in { $0.thread.depth = v / factor; $0.thread.minor = nil } }, reset: { $0.thread.depth = nil })
+            add(.minorDiameter, "Minor dia", tu.lengthUnit, (t?.minor ?? 0) * factor, digits, typed: entry.minor != nil,
+                edit: { v in { $0.thread.minor = v / factor; $0.thread.depth = nil } }, reset: { $0.thread.minor = nil })
+        }
+        return cells
     }
 
     private func nearestDrillText(_ pair: TapDrillPair, standard: ThreadStandard) -> String {
@@ -610,12 +620,12 @@ struct SpeedFeedScreen: View {
         return "\(text(own)) · \(text(other))"
     }
 
-    private func sizeRow(_ r: SpeedFeedResolved) -> some View {
+    /// The thread size as one full-width box with a drop-down.
+    private func sizeCell(_ r: SpeedFeedResolved) -> some View {
         let sizes = ThreadMath.sizes(state.thread.standard)
         let label = r.thread?.size?.designation ?? (r.threadMajor > 0 ? "Custom" : "Pick a size")
-        return HStack {
-            InfoTitle(title: "Size") { info = .threadSize }
-            Spacer()
+        return VStack(alignment: .leading, spacing: 2) {
+            InfoTitle(title: "Size", font: .caption2, color: Theme.secondary) { info = .threadSize }
             Menu {
                 ForEach(seriesGroups(sizes), id: \.0) { title, rows in
                     Section(title) {
@@ -635,15 +645,18 @@ struct SpeedFeedScreen: View {
                 }
             } label: {
                 HStack(spacing: 4) {
-                    Text(label)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                    Text(label).font(.body.weight(.medium)).foregroundStyle(Theme.label)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.blue)
+                    Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(Theme.searchFill.opacity(0.6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Rectangle())
             }
             .accessibilityIdentifier("sf-thread-size")
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func seriesGroups(_ rows: [TapChartRow]) -> [(String, [TapChartRow])] {
@@ -657,23 +670,12 @@ struct SpeedFeedScreen: View {
         return order.map { ($0, groups[$0] ?? []) }
     }
 
-    private func threadField(_ field: SpeedFeedField, _ title: String, _ unitText: String, _ value: Double, _ digits: Int,
-                             fixed: Bool = true, typed: Bool,
-                             edit: @escaping (Double) -> (inout SpeedFeedState) -> Void,
-                             reset: @escaping (inout SpeedFeedState) -> Void) -> some View {
-        SpeedFeedNumberRow(field: field, title: title, unit: unitText, value: value, digits: digits, fixed: fixed,
-                           source: nil, typed: typed, flash: true,
-                           onInfo: { info = field },
-                           onEdit: { v in change(edit(v)) },
-                           onReset: { change(reset) })
-    }
-
-    // MARK: Inputs
+    // MARK: Inputs (two columns)
 
     private var lengthFactor: Double { unit == .metric ? ShopMath.millimetersPerInch : 1 }
     private var speedFactor: Double { unit == .metric ? ShopMath.metersPerFoot : 1 }
 
-    private func inputSection(_ r: SpeedFeedResolved, _ result: SpeedFeedResult?) -> some View {
+    private func inputCells(_ r: SpeedFeedResolved, _ result: SpeedFeedResult?) -> [SpeedFeedCell] {
         let input = r.input
         let mill = input.kind == .mill
         let lengthDigits = ShopFormat.lengthDigits(unit)
@@ -683,95 +685,186 @@ struct SpeedFeedScreen: View {
         let showDOC = (mill && input.millCut == .endMill) || (!mill && !input.isThread)
         let rpmOver = result?.isOver(.maxRPM, .minRPM) ?? false
         let feedOver = result?.isOver(.maxIPM) ?? false
-        return Section {
-            if showDiameter {
-                row(r, .diameter, mill ? "Diameter" : "Part diameter", unit.lengthUnit, input.diameter * lengthFactor, lengthDigits, scale: lengthFactor)
+        var cells: [SpeedFeedCell] = []
+        func add(_ field: SpeedFeedField, _ title: String, _ unitText: String, _ value: Double, _ digits: Int,
+                 fixed: Bool = true, scale: Double, red: Bool = false, sourceOverride: String? = nil) {
+            cells.append(SpeedFeedCell(field: field, title: title, unit: unitText, value: value, digits: digits, fixed: fixed,
+                                       source: sourceOverride ?? r.sourceLabel[field], typed: state.typed(field) != nil, red: red,
+                                       onEdit: { v in
+                                           change { next in
+                                               next.setTyped(field, scale > 0 ? v / scale : v)
+                                               if field == .feed { next.setTyped(.chipLoad, nil); next.setTyped(.feedPerRev, nil) }
+                                           }
+                                       },
+                                       onReset: { change { $0.setTyped(field, nil) } }))
+        }
+        if showDiameter {
+            add(.diameter, mill ? "Diameter" : "Part diameter", unit.lengthUnit, input.diameter * lengthFactor, lengthDigits, scale: lengthFactor)
+        }
+        if showFlutes {
+            add(.flutes, "Flutes", "", Double(input.flutes), 0, fixed: false, scale: 1)
+        }
+        add(.surfaceSpeed, "Surface speed", SpeedFeedText.surfaceUnit(unit), input.surfaceFeetPerMinute * speedFactor, 0, fixed: false, scale: speedFactor)
+        if showChip {
+            let isChip = mill && input.millCut == .endMill
+            add(isChip ? .chipLoad : .feedPerRev, isChip ? "Chip load" : "Feed/rev", unit.lengthUnit,
+                (result?.chip ?? input.chip) * lengthFactor, unit == .metric ? 3 : 4, scale: lengthFactor,
+                sourceOverride: state.fit && (result?.fitted.contains { $0 == .maxIPM || $0 == .power || $0 == .torque } ?? false) ? "lowered" : nil)
+        }
+        if showDOC {
+            add(.depthOfCut, "Depth of cut", mill ? unit.lengthUnit : "\(unit.lengthUnit)/side", input.depthOfCut * lengthFactor, lengthDigits, scale: lengthFactor)
+        }
+        if mill && input.millCut == .endMill {
+            add(.widthOfCut, "Width of cut", unit.lengthUnit, input.widthOfCut * lengthFactor, lengthDigits, scale: lengthFactor)
+        }
+        if !mill && !input.isThread {
+            add(.lengthOfCut, "Length of cut", unit.lengthUnit, input.lengthOfCut * lengthFactor, lengthDigits, scale: lengthFactor,
+                sourceOverride: input.lengthOfCut > 0 ? nil : "optional")
+        }
+        add(.rpm, "RPM", "rpm", result?.rpm ?? 0, 0, fixed: false, scale: 1, red: rpmOver)
+        if mill && !input.isThread {
+            add(.feed, "Feed", SpeedFeedText.feedUnit(unit), (result?.feed ?? 0) * lengthFactor, unit == .metric ? 0 : 1, scale: lengthFactor, red: feedOver)
+        }
+        return cells
+    }
+
+    /// Boxes two to a row; each pair is one list row so the list can scroll to it.
+    @ViewBuilder
+    private func gridRows(_ cells: [SpeedFeedCell]) -> some View {
+        let pairs = stride(from: 0, to: cells.count, by: 2).map { Array(cells[$0..<min($0 + 2, cells.count)]) }
+        ForEach(pairs, id: \.first!.id) { pair in
+            HStack(spacing: 8) {
+                ForEach(pair) { cell in
+                    SpeedFeedCellView(cell: cell, onInfo: { info = cell.field })
+                }
+                if pair.count == 1 { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
             }
-            if showFlutes {
-                row(r, .flutes, "Flutes", "", Double(input.flutes), 0, fixed: false, scale: 1)
-            }
-            row(r, .surfaceSpeed, "Surface speed", SpeedFeedText.surfaceUnit(unit), input.surfaceFeetPerMinute * speedFactor, 0, fixed: false, scale: speedFactor)
-            if showChip {
-                let isChip = mill && input.millCut == .endMill
-                row(r, isChip ? .chipLoad : .feedPerRev, isChip ? "Chip load" : "Feed/rev", unit.lengthUnit,
-                    (result?.chip ?? input.chip) * lengthFactor, unit == .metric ? 3 : 4, scale: lengthFactor,
-                    sourceOverride: state.fit && (result?.fitted.contains { $0 == .maxIPM || $0 == .power || $0 == .torque } ?? false) ? "lowered" : nil)
-            }
-            if showDOC {
-                row(r, .depthOfCut, "Depth of cut", mill ? unit.lengthUnit : "\(unit.lengthUnit)/side", input.depthOfCut * lengthFactor, lengthDigits, scale: lengthFactor)
-            }
-            if mill && input.millCut == .endMill {
-                row(r, .widthOfCut, "Width of cut", unit.lengthUnit, input.widthOfCut * lengthFactor, lengthDigits, scale: lengthFactor)
-            }
-            if !mill && !input.isThread {
-                row(r, .lengthOfCut, "Length of cut", unit.lengthUnit, input.lengthOfCut * lengthFactor, lengthDigits, scale: lengthFactor,
-                    sourceOverride: input.lengthOfCut > 0 ? nil : "optional")
-            }
-            row(r, .rpm, "RPM", "rpm", result?.rpm ?? 0, 0, fixed: false, scale: 1, red: rpmOver)
-            if mill && !input.isThread {
-                row(r, .feed, "Feed", SpeedFeedText.feedUnit(unit), (result?.feed ?? 0) * lengthFactor, unit == .metric ? 0 : 1, scale: lengthFactor, red: feedOver)
-            }
-            if input.isThread, let result {
-                ValueRow(title: "Feed = pitch × RPM", value: "\(SpeedFeedText.feed(result.feed, unit)) \(SpeedFeedText.feedUnit(unit))")
-            }
-        } header: {
-            SectionTitle("Inputs")
-        } footer: {
-            if r.anyTyped(state) {
-                Text("↻ puts a typed number back to the picked or calculated value.")
+            .gridRowStyle()
+        }
+    }
+
+    private func inputSections(_ r: SpeedFeedResolved, _ result: SpeedFeedResult?) -> some View {
+        let input = r.input
+        let showSide = input.kind == .lathe || input.millCut == .threadMill
+        let showDrill = input.kind == .mill && input.millCut == .tap
+        return Group {
+            if input.isThread {
+                Section {
+                    threadSwitches(r, showSide: showSide).gridRowStyle()
+                }
+                .listSectionSpacing(6)
+                Section {
+                    sizeCell(r).gridRowStyle()
+                    gridRows(threadCells(r) + inputCells(r, result))
+                    if showDrill, let pair = r.thread?.drills {
+                        HStack {
+                            Text("Nearest drill").font(.caption).foregroundStyle(Theme.secondary)
+                            Spacer(minLength: 8)
+                            Text(nearestDrillText(pair, standard: state.thread.standard)).font(.caption)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .gridRowStyle()
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("sf-nearest-drill")
+                    }
+                } header: {
+                    SectionTitle("Thread")
+                } footer: {
+                    footerText(r, "Pick a size or type the numbers; fields update each other. Yellow = just recalculated.")
+                }
+            } else {
+                Section {
+                    gridRows(inputCells(r, result))
+                } header: {
+                    SectionTitle("Inputs")
+                } footer: {
+                    footerText(r, nil)
+                }
             }
         }
     }
 
-    private func row(_ r: SpeedFeedResolved, _ field: SpeedFeedField, _ title: String, _ unitText: String, _ value: Double, _ digits: Int,
-                     fixed: Bool = true, scale: Double, red: Bool = false, sourceOverride: String? = nil) -> some View {
-        SpeedFeedNumberRow(field: field, title: title, unit: unitText, value: value, digits: digits, fixed: fixed,
-                           source: sourceOverride ?? r.sourceLabel[field], typed: state.typed(field) != nil, red: red,
-                           onInfo: { info = field },
-                           onEdit: { v in
-                               change { next in
-                                   next.setTyped(field, scale > 0 ? v / scale : v)
-                                   if field == .feed { next.setTyped(.chipLoad, nil); next.setTyped(.feedPerRev, nil) }
-                               }
-                           },
-                           onReset: { change { $0.setTyped(field, nil) } })
+    @ViewBuilder
+    private func footerText(_ r: SpeedFeedResolved, _ lead: String?) -> some View {
+        let typed = r.anyTyped(state)
+        if lead != nil || typed {
+            VStack(alignment: .leading, spacing: 4) {
+                if let lead { Text(lead) }
+                if typed {
+                    HStack(spacing: 4) {
+                        Text("↻ puts a typed number back.")
+                        Button("Clear all typed") {
+                            change { $0.typed = [:]; $0.thread = ThreadEntry(standard: $0.thread.standard, side: $0.thread.side) }
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("sf-clear-typed")
+                    }
+                }
+            }
+        }
     }
 
     // MARK: Load and program
 
     private func loadSection(_ r: SpeedFeedResolved, _ result: SpeedFeedResult) -> some View {
         Section {
-            if r.input.isThread {
-                ValueRow(title: "Power", value: "not checked for threads")
-            } else {
-                infoValue(.removal, "Removal", "\(SpeedFeedText.removal(result.removalRate, unit)) \(SpeedFeedText.removalUnit(unit))")
-                if let hp = result.horsepower {
-                    let over = result.isOver(.power, .torque)
-                    infoValue(.power, "Power", loadText(SpeedFeedText.power(hp, unit), result.availableHorsepower.map { SpeedFeedText.power($0, unit) }, SpeedFeedText.powerUnit(unit)), red: over)
-                    if let torque = result.torque {
-                        infoValue(.torque, "Torque", loadText(SpeedFeedText.torque(torque, unit), result.availableTorque.map { SpeedFeedText.torque($0, unit) }, SpeedFeedText.torqueUnit(unit)), red: over)
-                    }
+            Group {
+                if r.input.isThread {
+                    Text("Power is not checked for threads.").font(.caption).foregroundStyle(Theme.secondary)
                 } else {
-                    ValueRow(title: "Power", value: "pick a material")
-                }
-                if let minutes = result.cutMinutes {
-                    ValueRow(title: "Cut time", value: "\(ShopFormat.fixed(minutes, fractionDigits: 2, locale: .current)) min")
+                    let items = loadItems(result)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 10) { ForEach(items, id: \.title) { loadItem($0) } }
+                        VStack(alignment: .leading, spacing: 4) { ForEach(items, id: \.title) { loadItem($0) } }
+                    }
                 }
             }
+            .padding(.vertical, -2)
         } header: {
             SectionTitle("Load")
         }
     }
 
-    private func infoValue(_ field: SpeedFeedField, _ title: String, _ value: String, red: Bool = false) -> some View {
-        HStack {
-            InfoTitle(title: title) { info = field }
-            Spacer(minLength: 12)
-            Text(value)
-                .foregroundStyle(red ? .red : Theme.secondary)
-                .fontWeight(red ? .semibold : .regular)
-                .multilineTextAlignment(.trailing)
+    private struct LoadItem {
+        let field: SpeedFeedField?
+        let title: String
+        let value: String
+        var red = false
+    }
+
+    private func loadItems(_ result: SpeedFeedResult) -> [LoadItem] {
+        var items = [LoadItem(field: .removal, title: "Removal", value: "\(SpeedFeedText.removal(result.removalRate, unit)) \(SpeedFeedText.removalUnit(unit))")]
+        if let hp = result.horsepower {
+            let over = result.isOver(.power, .torque)
+            items.append(LoadItem(field: .power, title: "Power", value: loadText(SpeedFeedText.power(hp, unit), result.availableHorsepower.map { SpeedFeedText.power($0, unit) }, SpeedFeedText.powerUnit(unit)), red: over))
+            if let torque = result.torque {
+                items.append(LoadItem(field: .torque, title: "Torque", value: loadText(SpeedFeedText.torque(torque, unit), result.availableTorque.map { SpeedFeedText.torque($0, unit) }, SpeedFeedText.torqueUnit(unit)), red: over))
+            }
+        } else {
+            items.append(LoadItem(field: nil, title: "Power", value: "pick a material"))
         }
+        if let minutes = result.cutMinutes {
+            items.append(LoadItem(field: nil, title: "Cut time", value: "\(ShopFormat.fixed(minutes, fractionDigits: 2, locale: .current)) min"))
+        }
+        return items
+    }
+
+    private func loadItem(_ item: LoadItem) -> some View {
+        HStack(spacing: 3) {
+            if let field = item.field {
+                InfoTitle(title: item.title, font: .caption, color: Theme.secondary) { info = field }
+            } else {
+                Text(item.title).font(.caption).foregroundStyle(Theme.secondary)
+            }
+            Text(item.value)
+                .font(.caption.weight(item.red ? .semibold : .regular))
+                .foregroundStyle(item.red ? .red : Theme.label)
+                .lineLimit(1)
+        }
+        .fixedSize()
     }
 
     private func loadText(_ needed: String, _ available: String?, _ unitText: String) -> String {
@@ -788,6 +881,15 @@ struct SpeedFeedScreen: View {
         } footer: {
             Text(fixed ? "G97: fixed RPM." : "G50 clamps the top RPM, G96 holds the surface speed, G99 feeds per rev.")
         }
+    }
+}
+
+private extension View {
+    /// A list row with no card behind it, so boxes sit on the screen background.
+    func gridRowStyle() -> some View {
+        listRowInsets(EdgeInsets(top: 3, leading: 0, bottom: 3, trailing: 0))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 }
 
@@ -998,9 +1100,8 @@ struct InfoTitle: View {
     }
 }
 
-/// An input row: tappable title, a gray source label, a number box, the unit, and ↻ when the number was typed.
-/// The box turns red when the number is past the machine, and flashes yellow when it was recalculated.
-struct SpeedFeedNumberRow: View {
+/// One input box for the two-column grid.
+struct SpeedFeedCell: Identifiable {
     let field: SpeedFeedField
     let title: String
     let unit: String
@@ -1011,9 +1112,16 @@ struct SpeedFeedNumberRow: View {
     var typed = false
     var red = false
     var flash = false
-    let onInfo: () -> Void
     let onEdit: (Double) -> Void
     let onReset: () -> Void
+    var id: String { field.rawValue }
+}
+
+/// A compact box: the tappable name and where the number came from on top, the number and its unit below.
+/// A typed number gets a blue outline and ↻; a number past the machine turns red; a recalculated one flashes yellow.
+struct SpeedFeedCellView: View {
+    let cell: SpeedFeedCell
+    let onInfo: () -> Void
 
     @FocusState private var focused: Bool
     @State private var text = ""
@@ -1022,69 +1130,77 @@ struct SpeedFeedNumberRow: View {
     @State private var lit = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            InfoTitle(title: title, action: onInfo)
-            Spacer(minLength: 4)
-            if let source {
-                Text(source)
-                    .font(.caption2)
-                    .foregroundStyle(Theme.tertiary)
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 2) {
+                InfoTitle(title: cell.title, font: .caption2, color: cell.red ? .red : Theme.secondary, action: onInfo)
                     .lineLimit(1)
+                Spacer(minLength: 2)
+                if let source = cell.source, !cell.typed {
+                    Text(source)
+                        .font(.system(size: 9))
+                        .foregroundStyle(Theme.tertiary)
+                        .lineLimit(1)
+                }
+                Button(action: cell.onReset) {
+                    Image(systemName: "arrow.counterclockwise")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(cell.typed ? Theme.blue : .clear)
+                }
+                .buttonStyle(.borderless)
+                .disabled(!cell.typed)
+                .frame(width: cell.typed ? 16 : 0)
+                .accessibilityLabel("Put back \(cell.title)")
+                .accessibilityIdentifier("reset-\(cell.field.rawValue)")
             }
-            TextField("0", text: $text)
-                .keyboardType(.decimalPad)
-                .accessibilityIdentifier("field-\(title)")
-                .multilineTextAlignment(.trailing)
-                .focused($focused)
-                .foregroundStyle(red ? .red : Theme.label)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background(lit ? Color.yellow.opacity(0.3) : Theme.searchFill.opacity(0.6), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .stroke(red ? Color.red : (typed ? Theme.blue : .clear), lineWidth: 1.5))
-                .frame(maxWidth: 104)
-                .onChange(of: text) { _, newValue in
-                    if replacing {
-                        replacing = false
-                        return
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                TextField("—", text: $text)
+                    .keyboardType(.decimalPad)
+                    .font(.body.monospacedDigit())
+                    .foregroundStyle(cell.red ? .red : Theme.label)
+                    .focused($focused)
+                    .accessibilityIdentifier("field-\(cell.title)")
+                    .onChange(of: text) { _, newValue in
+                        if replacing {
+                            replacing = false
+                            return
+                        }
+                        guard focused else { return }
+                        guard let parsed = NumberEntry.editedValue(text: newValue, displayed: displayed, locale: .current) else { return }
+                        displayed = newValue
+                        guard abs(parsed - cell.value) > 1e-12 else { return }
+                        cell.onEdit(parsed)
                     }
-                    guard focused else { return }
-                    guard let parsed = NumberEntry.editedValue(text: newValue, displayed: displayed, locale: .current) else { return }
-                    displayed = newValue
-                    guard abs(parsed - value) > 1e-12 else { return }
-                    onEdit(parsed)
+                if !cell.unit.isEmpty {
+                    Text(cell.unit)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 }
-            Text(unit)
-                .font(.caption)
-                .foregroundStyle(Theme.secondary)
-                .frame(width: 40, alignment: .leading)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Button(action: onReset) {
-                Image(systemName: "arrow.counterclockwise")
-                    .font(.footnote)
-                    .foregroundStyle(typed ? Theme.blue : .clear)
             }
-            .buttonStyle(.borderless)
-            .disabled(!typed)
-            .accessibilityLabel("Put back \(title)")
-            .accessibilityIdentifier("reset-\(field.rawValue)")
         }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(lit ? Color.yellow.opacity(0.3) : (cell.red ? Color.red.opacity(0.06) : Theme.card),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .stroke(cell.red ? Color.red : (cell.typed ? Theme.blue : .clear), lineWidth: 1.3))
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
         .onAppear { show(rendered) }
-        .onChange(of: value) { old, newValue in
-            if !focused {
-                show(rendered)
-                if flash, abs(old - newValue) > 1e-9, old != 0 {
-                    lit = true
-                    withAnimation(.easeOut(duration: 1.2).delay(0.4)) { lit = false }
-                }
-                return
-            }
+        .onChange(of: cell.value) { old, newValue in
             // While typing, the box keeps what was typed even when the worked-out value differs (a flute count
             // of 0 counts as 1, a blank diameter gives no RPM). It shows the value again when typing ends.
+            guard !focused else { return }
+            show(rendered)
+            if cell.flash, abs(old - newValue) > 1e-9, old != 0 {
+                lit = true
+                withAnimation(.easeOut(duration: 1.2).delay(0.4)) { lit = false }
+            }
         }
         .onChange(of: focused) { _, isFocused in
-            show(isFocused && value == 0 ? "" : rendered)
+            show(isFocused && cell.value == 0 ? "" : rendered)
         }
     }
 
@@ -1095,9 +1211,9 @@ struct SpeedFeedNumberRow: View {
     }
 
     private var rendered: String {
-        guard value != 0 else { return "" }
-        if fixed { return ShopFormat.fixed(value, fractionDigits: digits, locale: .current) }
-        return ShopFormat.trimmed(value, maxDigits: digits, minDigits: 0, locale: .current)
+        guard cell.value != 0 else { return "" }
+        if cell.fixed { return ShopFormat.fixed(cell.value, fractionDigits: cell.digits, locale: .current) }
+        return ShopFormat.trimmed(cell.value, maxDigits: cell.digits, minDigits: 0, locale: .current)
     }
 }
 

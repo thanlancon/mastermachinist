@@ -722,7 +722,7 @@ final class SmokeUITests: XCTestCase {
         capture("sf-3-over-machine", app: app)
 
         // 4. Tap: imperial thread, pick 1/4-20 UNC.
-        app.buttons["sf-op-tap"].tap()
+        pickOperation("Tap", in: app)
         let size = app.buttons["sf-thread-size"]
         XCTAssertTrue(scrollTo(size, in: app), "No thread size")
         size.tap()
@@ -756,13 +756,16 @@ final class SmokeUITests: XCTestCase {
         capture("sf-5-tap-metric", app: app)
 
         // 6. Lathe: TRL16 only; a 1/2-13 thread.
-        tapTab("sf-kind", "Lathe", in: app)
+        let kindButton = app.buttons["sf-kind"]
+        XCTAssertTrue(kindButton.waitForExistence(timeout: 5), "No Machine type button")
+        kindButton.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'sf-kind' AND value == 'Lathe'")).firstMatch.waitForExistence(timeout: 5), "Machine type did not switch to Lathe")
         app.buttons["sf-chip-machine"].tap()
         XCTAssertTrue(app.buttons["sf-machine-TRL16"].waitForExistence(timeout: 5), "No TRL16 under Lathe")
         XCTAssertFalse(app.buttons["sf-machine-Makino F5"].exists, "A mill is listed under Lathe")
         app.buttons["sf-machine-TRL16"].tap()
         app.buttons["sf-chip-machine"].tap()
-        app.buttons["sf-op-turn"].tap()
+        pickOperation("Turn", in: app)
         let part = app.textFields["field-Part diameter"]
         XCTAssertTrue(scrollTo(part, in: app), "No Part diameter")
         clearAndType(part, "0.5", in: app)
@@ -776,7 +779,7 @@ final class SmokeUITests: XCTestCase {
         app.buttons["sf-fit"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'sf-tile-rpm' AND label == '4,000'")).firstMatch.waitForExistence(timeout: 5), "Lathe fit did not hold 4,000")
 
-        app.buttons["sf-op-thread"].tap()
+        pickOperation("Thread", in: app)
         let imperial = app.segmentedControls["sf-thread-standard"].buttons["Imperial"]
         XCTAssertTrue(scrollTo(imperial, in: app), "No Imperial | Metric switch on the lathe")
         imperial.tap()
@@ -1061,6 +1064,18 @@ final class SmokeUITests: XCTestCase {
     }
 
     /// Replaces a filled number box, closes the keyboard, and checks what the box shows.
+    /// Opens the Operation drop-down on Speed & Feed and picks a cut.
+    private func pickOperation(_ name: String, in app: XCUIApplication) {
+        let done = app.buttons["keyboard-done"].firstMatch
+        if done.exists && done.isHittable { done.tap() }
+        let menu = app.buttons["sf-operation"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "No Operation drop-down")
+        menu.tap()
+        let item = app.buttons[name].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "No \(name) in the Operation drop-down")
+        item.tap()
+    }
+
     private func typeNumber(_ element: XCUIElement, _ text: String, shows: String, in app: XCUIApplication) {
         XCTAssertTrue(element.waitForExistence(timeout: 5))
         let done = app.buttons["keyboard-done"].firstMatch
