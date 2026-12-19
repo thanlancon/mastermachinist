@@ -148,6 +148,8 @@ struct SpeedFeedScreen: View {
         .padding(.top, 4)
         .padding(.bottom, 6)
         .background(Theme.background)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sf-header")
     }
 
     /// One button: a tap switches Mill ⇄ Lathe.
@@ -182,8 +184,7 @@ struct SpeedFeedScreen: View {
                 }
             }
         } label: {
-            topLabel("Operation", "\(kind == .mill ? state.millCut.title : state.latheCut.title) ▾")
-                .frame(maxWidth: .infinity, alignment: .leading)
+            topLabel("Operation", "\(kind == .mill ? state.millCut.title : state.latheCut.title) ▾", fill: true)
         }
         .accessibilityIdentifier("sf-operation")
     }
@@ -201,11 +202,12 @@ struct SpeedFeedScreen: View {
         }
     }
 
-    private func topLabel(_ caption: String, _ value: String) -> some View {
+    private func topLabel(_ caption: String, _ value: String, fill: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(caption).font(.caption2).foregroundStyle(Theme.secondary)
             Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.blue)
         }
+        .frame(maxWidth: fill ? .infinity : nil, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))

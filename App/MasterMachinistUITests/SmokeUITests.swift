@@ -1012,8 +1012,16 @@ final class SmokeUITests: XCTestCase {
 
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         // A row can exist while it is still under the floating tab bar, where a tap would hit the tab bar.
+        // Speed & Feed keeps its top part pinned; a list row can slide under it and still count as hittable.
+        let header = app.descendants(matching: .any)["sf-header"].firstMatch
+        func underHeader() -> Bool {
+            guard header.exists, element.exists else { return false }
+            if !element.identifier.isEmpty,
+               header.descendants(matching: .any).matching(identifier: element.identifier).count > 0 { return false }
+            return element.frame.minY < header.frame.maxY + 2
+        }
         func clear() -> Bool {
-            guard element.exists, element.isHittable else { return false }
+            guard element.exists, element.isHittable, !underHeader() else { return false }
             let bar = app.tabBars.firstMatch
             guard bar.exists, bar.frame.height > 0 else { return true }
             return element.frame.maxY < bar.frame.minY - 4
@@ -1022,8 +1030,10 @@ final class SmokeUITests: XCTestCase {
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
         // Short drags, so a row near the top is not scrolled past (rows off screen are not loaded).
         for _ in 0..<40 {
-            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
-            let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            // Above the visible rows (under the pinned top): drag the other way.
+            let up = underHeader()
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.5 : 0.7))
+            let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.75 : 0.4))
             start.press(forDuration: 0.05, thenDragTo: end)
             if clear() { return true }
         }
