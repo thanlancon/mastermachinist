@@ -692,7 +692,14 @@ final class SmokeUITests: XCTestCase {
         hideKeyboard(app)
         if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
         let rpmTile = app.staticTexts["sf-tile-rpm"]
-        XCTAssertEqual(rpmTile.label, "7,639")
+        // The tiles sit near the top; scroll back up to read them.
+        func rpmShown() -> String {
+            for _ in 0..<8 where !(rpmTile.exists && rpmTile.isHittable) {
+                app.collectionViews.firstMatch.swipeDown()
+            }
+            return rpmTile.label
+        }
+        XCTAssertEqual(rpmShown(), "7,639")
         XCTAssertEqual(app.staticTexts["sf-tile-feed"].label, "122.2")
         app.collectionViews.firstMatch.swipeDown()
         capture("sf-1-mill-typed", app: app)
@@ -709,7 +716,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(scrollTo(diameter, in: app), "No Diameter field")
         typeNumber(diameter, "0.25", shows: "0.2500", in: app)
         typeNumber(app.textFields["field-Flutes"], "3", shows: "3", in: app)
-        XCTAssertEqual(rpmTile.label, "15,279")
+        XCTAssertEqual(rpmShown(), "15,279")
         XCTAssertTrue(app.descendants(matching: .any)["sf-capacity"].firstMatch.waitForExistence(timeout: 5), "No red capacity card")
         app.collectionViews.firstMatch.swipeDown()
         capture("sf-3-over-machine", app: app)
@@ -730,12 +737,15 @@ final class SmokeUITests: XCTestCase {
         clearAndType(speed, "60", in: app)
         hideKeyboard(app)
         if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
-        XCTAssertEqual(rpmTile.label, "917")
+        XCTAssertEqual(rpmShown(), "917")
         XCTAssertTrue(scrollTo(app.textFields["field-Pitch"], in: app))
         capture("sf-4-tap-imperial", app: app)
 
         // 5. Metric thread: M10 × 1.5.
-        app.segmentedControls["sf-thread-standard"].buttons["Metric"].tap()
+        let metric = app.segmentedControls["sf-thread-standard"].buttons["Metric"]
+        XCTAssertTrue(scrollTo(metric, in: app), "No Imperial | Metric switch")
+        metric.tap()
+        XCTAssertTrue(scrollTo(size, in: app), "No thread size")
         size.tap()
         let m10 = app.buttons["M10 × 1.5"]
         XCTAssertTrue(m10.waitForExistence(timeout: 5), "No M10 × 1.5 size")
@@ -760,14 +770,16 @@ final class SmokeUITests: XCTestCase {
         clearAndType(app.textFields["field-Feed/rev"], "0.008", in: app)
         hideKeyboard(app)
         if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
-        XCTAssertEqual(rpmTile.label, "4,584")
+        XCTAssertEqual(rpmShown(), "4,584")
         app.collectionViews.firstMatch.swipeDown()
         capture("sf-6-lathe-over", app: app)
         app.buttons["sf-fit"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'sf-tile-rpm' AND label == '4,000'")).firstMatch.waitForExistence(timeout: 5), "Lathe fit did not hold 4,000")
 
         app.buttons["sf-op-thread"].tap()
-        app.segmentedControls["sf-thread-standard"].buttons["Imperial"].tap()
+        let imperial = app.segmentedControls["sf-thread-standard"].buttons["Imperial"]
+        XCTAssertTrue(scrollTo(imperial, in: app), "No Imperial | Metric switch on the lathe")
+        imperial.tap()
         XCTAssertTrue(scrollTo(size, in: app), "No thread size on the lathe")
         size.tap()
         let half = app.buttons["1/2-13 UNC"]
