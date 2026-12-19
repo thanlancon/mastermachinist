@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+.swiftpm/
+Packages/MachinistCore/.build/
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+.idea/

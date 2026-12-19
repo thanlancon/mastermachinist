@@ -1,0 +1,403 @@
+Variable,Name,Group,Summary,Access,Notes,Keywords
+#1,Argument A,Local (arguments),Type I letter: A. Type II letter: A.,Read/Write,Cleared when the macro ends.,argument; letter; A
+#2,Argument B,Local (arguments),Type I letter: B. Type II letter: B.,Read/Write,Cleared when the macro ends.,argument; letter; B
+#3,Argument C,Local (arguments),Type I letter: C. Type II letter: C.,Read/Write,Cleared when the macro ends.,argument; letter; C
+#4,Argument I,Local (arguments),Type I letter: I. Type II letter: I1.,Read/Write,Cleared when the macro ends.,argument; letter; I
+#5,Argument J,Local (arguments),Type I letter: J. Type II letter: J1.,Read/Write,Cleared when the macro ends.,argument; letter; J
+#6,Argument K,Local (arguments),Type I letter: K. Type II letter: K1.,Read/Write,Cleared when the macro ends.,argument; letter; K
+#7,Argument D,Local (arguments),Type I letter: D. Type II letter: I2.,Read/Write,Cleared when the macro ends.,argument; letter; D
+#8,Argument E,Local (arguments),Type I letter: E. Type II letter: J2.,Read/Write,Cleared when the macro ends.,argument; letter; E
+#9,Argument F,Local (arguments),Type I letter: F. Type II letter: K2.,Read/Write,Cleared when the macro ends.,argument; letter; F
+#10,Local variable,Local (arguments),Type I letter: (none). Type II letter: I3.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#11,Argument H,Local (arguments),Type I letter: H. Type II letter: J3.,Read/Write,Cleared when the macro ends.,argument; letter; H
+#12,Local variable,Local (arguments),Type I letter: (none). Type II letter: K3.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#13,Argument M,Local (arguments),Type I letter: M. Type II letter: I4.,Read/Write,Cleared when the macro ends.,argument; letter; M
+#14,Local variable,Local (arguments),Type I letter: (none). Type II letter: J4.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#15,Local variable,Local (arguments),Type I letter: (none). Type II letter: K4.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#16,Local variable,Local (arguments),Type I letter: (none). Type II letter: I5.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#17,Argument Q,Local (arguments),Type I letter: Q. Type II letter: J5.,Read/Write,Cleared when the macro ends.,argument; letter; Q
+#18,Argument R,Local (arguments),Type I letter: R. Type II letter: K5.,Read/Write,Cleared when the macro ends.,argument; letter; R
+#19,Argument S,Local (arguments),Type I letter: S. Type II letter: I6.,Read/Write,Cleared when the macro ends.,argument; letter; S
+#20,Argument T,Local (arguments),Type I letter: T. Type II letter: J6.,Read/Write,Cleared when the macro ends.,argument; letter; T
+#21,Argument U,Local (arguments),Type I letter: U. Type II letter: K6.,Read/Write,Cleared when the macro ends.,argument; letter; U
+#22,Argument V,Local (arguments),Type I letter: V. Type II letter: I7.,Read/Write,Cleared when the macro ends.,argument; letter; V
+#23,Argument W,Local (arguments),Type I letter: W. Type II letter: J7.,Read/Write,Cleared when the macro ends.,argument; letter; W
+#24,Argument X,Local (arguments),Type I letter: X. Type II letter: K7.,Read/Write,Cleared when the macro ends.,argument; letter; X
+#25,Argument Y,Local (arguments),Type I letter: Y. Type II letter: I8.,Read/Write,Cleared when the macro ends.,argument; letter; Y
+#26,Argument Z,Local (arguments),Type I letter: Z. Type II letter: J8.,Read/Write,Cleared when the macro ends.,argument; letter; Z
+#27,Local variable,Local (arguments),Type I letter: (none). Type II letter: K8.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#28,Local variable,Local (arguments),Type I letter: (none). Type II letter: I9.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#29,Local variable,Local (arguments),Type I letter: (none). Type II letter: J9.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#30,Local variable,Local (arguments),Type I letter: (none). Type II letter: K9.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#31,Local variable,Local (arguments),Type I letter: (none). Type II letter: I10.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#32,Local variable,Local (arguments),Type I letter: (none). Type II letter: J10.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#33,Local variable,Local (arguments),Type I letter: (none). Type II letter: K10.,Read/Write,Cleared when the macro ends.,argument; letter; 
+#100-#149,"Common, cleared at power off",Common,Shared by all macros. Standard set.,Read/Write,#100-#199 with the option.,volatile
+#500-#549,"Common, kept at power off",Common,Shared by all macros and kept. Standard set.,Read/Write,#500-#999 with the option.,non-volatile; permanent
+#1000-#1015,PMC input bits,System,Bits 0-15 of a signal read from the PMC.,Read,,
+#1032,"PMC input, 16 bits",System,All 16 bits at once. Also the next tool after M474.,Read,,M474
+#1100-#1115,PMC output bits,System,Bits 0-15 sent from the macro to the PMC.,Write,,
+#1132,"PMC output, 16 bits",System,All 16 bits at once.,Write,,
+#1133,"PMC output, 32 bits",System,All 32 bits at once.,Write,,
+#3000,Alarm,System,Value 0-200 plus a message up to 26 characters stops with alarm 3000+value.,Write,#3000=138(CUSTOM ALARM) shows 3138 CUSTOM ALARM.,alarm
+#3001,Millisecond timer,System,Counts ms while power is on; clears at power off. Max 65535.,Read/Write,,timer
+#3002,Hour timer,System,Counts hours while cycle start lamp is on; kept at power off.,Read/Write,,timer
+#3003,Single block and M-code wait,System,"0 single block on, wait; 1 single block off, wait; 2 on, no wait; 3 off, no wait.",Write,,single block
+#3004,"Feed hold, override, exact stop",System,"0 all on. Add 1 to turn off feed hold, 2 to turn off feed override, 4 to turn off exact stop.",Write,For example 3 = feed hold and override off.,feed hold; override
+#3006,Stop with message,System,Stops like M1 with a message up to 26 characters.,Write,,message
+#3011,Date,System,"Year, month, day as YYYYMMDD.",Read,12/25/2001 reads 20011225.,date
+#3012,Time,System,"Hours, minutes, seconds as HHMMSS.",Read,"3:56:25 pm reads 155625. (Your variables sheet shows 135625 for this, which looks like a typo.)",time
+#3901,Parts made,System,Machined part count.,Read/Write,,part count
+#3902,Parts required,System,Target part count.,Read/Write,,part count
+#4001,"Active G code, group 01",Modal info,Which of G0 G1 G2 G3 G33 is active.,Read,Modal info of the block read ahead.,modal
+#4002,"Active G code, group 02",Modal info,Which of G17 G18 G19 is active.,Read,Modal info of the block read ahead.,modal
+#4003,"Active G code, group 03",Modal info,Which of G90 G91 is active.,Read,Modal info of the block read ahead.,modal
+#4005,"Active G code, group 05",Modal info,Which of G94 G95 is active.,Read,Modal info of the block read ahead.,modal
+#4006,"Active G code, group 06",Modal info,Which of G20 G21 is active.,Read,Modal info of the block read ahead.,modal
+#4007,"Active G code, group 07",Modal info,Which of G40 G41 G42 is active.,Read,Modal info of the block read ahead.,modal
+#4008,"Active G code, group 08",Modal info,Which of G43 G44 G49 is active.,Read,Modal info of the block read ahead.,modal
+#4009,"Active G code, group 09",Modal info,Which of G73 G74 G76 G80-G89 is active.,Read,Modal info of the block read ahead.,modal
+#4010,"Active G code, group 10",Modal info,Which of G98 G99 is active.,Read,Modal info of the block read ahead.,modal
+#4011,"Active G code, group 11",Modal info,Which of G50 G51 is active.,Read,Modal info of the block read ahead.,modal
+#4012,"Active G code, group 12",Modal info,Which of G65 G66 G67 is active.,Read,Modal info of the block read ahead.,modal
+#4014,"Active G code, group 14",Modal info,Which of G54-G59 is active.,Read,Modal info of the block read ahead.,modal
+#4015,"Active G code, group 15",Modal info,Which of G61-G64 is active.,Read,Modal info of the block read ahead.,modal
+#4016,"Active G code, group 16",Modal info,Which of G68 G69 is active.,Read,Modal info of the block read ahead.,modal
+#4102,Last B code,Modal info,Last commanded B code.,Read,,modal
+#4107,Last D code,Modal info,Last commanded D code.,Read,,modal
+#4109,Last F code,Modal info,Last commanded F code.,Read,,modal
+#4111,Last H code,Modal info,Last commanded H code.,Read,,modal
+#4113,Last M code,Modal info,Last commanded M code.,Read,,modal
+#4114,Last Sequence number,Modal info,Last commanded Sequence number.,Read,,modal
+#4115,Last Program number,Modal info,Last commanded Program number.,Read,,modal
+#4119,Last S code,Modal info,Last commanded S code.,Read,,modal
+#4120,Last T code,Modal info,Last commanded T code.,Read,,modal
+#4130,Active extra work offset P number,Modal info,P number of the G54.1 offset in use.,Read,,modal
+#5001-#5008,Block end point,Position,Axes 1-8 (X Y Z then 4th). Coordinates: work. Tool comp included: no. Readable while moving: yes.,Read,,position
+#5021-#5028,Current position,Position,Axes 1-8 (X Y Z then 4th). Coordinates: machine. Tool comp included: yes. Readable while moving: no.,Read,,position
+#5041-#5048,Current position,Position,Axes 1-8 (X Y Z then 4th). Coordinates: work. Tool comp included: yes. Readable while moving: no.,Read,,position
+#5061-#5068,Skip (probe) position,Position,Axes 1-8 (X Y Z then 4th). Coordinates: work. Tool comp included: yes. Readable while moving: yes.,Read,,position
+#5081-#5088,Tool offset value,Position,Axes 1-8 (X Y Z then 4th). ,Read,,position
+#5101-#5108,Servo position error,Position,Axes 1-8 (X Y Z then 4th). ,Read,,position
+#2001-#2200,Tool offsets 1-200 (old numbers),Tool offsets,Memory A: offset. Memory B/C: wear (H wear in C).,Read/Write,Same as #10001-#10200.,tool offset
+#2201-#2400,Tool offsets 1-200 geometry (old numbers),Tool offsets,Memory B: geometry. Memory C: H geometry.,Read/Write,Same as #11001-#11200.,tool offset
+#10001-#10999,Tool length wear (H) 1-999,Tool offsets,Memory C: H wear. Memory A: the only offset. Memory B: wear.,Read/Write,Tool n = #10000+n.,H wear; length wear
+#11001-#11999,Tool length geometry (H) 1-999,Tool offsets,Memory C: H geometry. Memory B: geometry.,Read/Write,Tool n = #11000+n.,H; tool length
+#12001-#12999,Tool diameter wear (D) 1-999,Tool offsets,Memory C only.,Read/Write,Tool n = #12000+n.,D wear
+#13001-#13999,Tool diameter geometry (D) 1-999,Tool offsets,Memory C only.,Read/Write,Tool n = #13000+n.,D; cutter comp
+#5201-#5204,External work offset X Y Z B,Work offsets,Shifts every work offset. G10 L2 P0.,Read/Write,Kevin's sheet labels this row 53 P0.,EXT; external offset
+#5221-#5224,G54 X Y Z B,Work offsets,"G54 work offset: X #5221, Y #5222, Z #5223, B #5224.",Read/Write,G10 L2 P1.,G54; work offset
+#5241-#5244,G55 X Y Z B,Work offsets,"G55 work offset: X #5241, Y #5242, Z #5243, B #5244.",Read/Write,G10 L2 P2.,G55; work offset
+#5261-#5264,G56 X Y Z B,Work offsets,"G56 work offset: X #5261, Y #5262, Z #5263, B #5264.",Read/Write,G10 L2 P3.,G56; work offset
+#5281-#5284,G57 X Y Z B,Work offsets,"G57 work offset: X #5281, Y #5282, Z #5283, B #5284.",Read/Write,G10 L2 P4.,G57; work offset
+#5301-#5304,G58 X Y Z B,Work offsets,"G58 work offset: X #5301, Y #5302, Z #5303, B #5304.",Read/Write,G10 L2 P5.,G58; work offset
+#5321-#5324,G59 X Y Z B,Work offsets,"G59 work offset: X #5321, Y #5322, Z #5323, B #5324.",Read/Write,G10 L2 P6.,G59; work offset
+#5521-#5524,G54.2 P1 X Y Z B,Work offsets,"Dynamic fixture offset P1: X #5521, Y #5522, Z #5523, B #5524.",Read/Write,G10 L21.,DFO; G54.2
+#5541-#5544,G54.2 P2 X Y Z B,Work offsets,"Dynamic fixture offset P2: X #5541, Y #5542, Z #5543, B #5544.",Read/Write,G10 L21.,DFO; G54.2
+#5561-#5564,G54.2 P3 X Y Z B,Work offsets,"Dynamic fixture offset P3: X #5561, Y #5562, Z #5563, B #5564.",Read/Write,G10 L21.,DFO; G54.2
+#5581-#5584,G54.2 P4 X Y Z B,Work offsets,"Dynamic fixture offset P4: X #5581, Y #5582, Z #5583, B #5584.",Read/Write,G10 L21.,DFO; G54.2
+#5601-#5604,G54.2 P5 X Y Z B,Work offsets,"Dynamic fixture offset P5: X #5601, Y #5602, Z #5603, B #5604.",Read/Write,G10 L21.,DFO; G54.2
+#5621-#5624,G54.2 P6 X Y Z B,Work offsets,"Dynamic fixture offset P6: X #5621, Y #5622, Z #5623, B #5624.",Read/Write,G10 L21.,DFO; G54.2
+#5641-#5644,G54.2 P7 X Y Z B,Work offsets,"Dynamic fixture offset P7: X #5641, Y #5642, Z #5643, B #5644.",Read/Write,G10 L21.,DFO; G54.2
+#5661-#5664,G54.2 P8 X Y Z B,Work offsets,"Dynamic fixture offset P8: X #5661, Y #5662, Z #5663, B #5664.",Read/Write,G10 L21.,DFO; G54.2
+#14001-#14004,G54.1 P1 X Y Z B,Work offsets,"Extra work offset P1: X #14001, Y #14002, Z #14003, B #14004.",Read/Write,G10 L20 P1. Same as #7001-#7004 (48-set option).,G54.1; extra offset
+#14021-#14024,G54.1 P2 X Y Z B,Work offsets,"Extra work offset P2: X #14021, Y #14022, Z #14023, B #14024.",Read/Write,G10 L20 P2. Same as #7021-#7024 (48-set option).,G54.1; extra offset
+#14041-#14044,G54.1 P3 X Y Z B,Work offsets,"Extra work offset P3: X #14041, Y #14042, Z #14043, B #14044.",Read/Write,G10 L20 P3. Same as #7041-#7044 (48-set option).,G54.1; extra offset
+#14061-#14064,G54.1 P4 X Y Z B,Work offsets,"Extra work offset P4: X #14061, Y #14062, Z #14063, B #14064.",Read/Write,G10 L20 P4. Same as #7061-#7064 (48-set option).,G54.1; extra offset
+#14081-#14084,G54.1 P5 X Y Z B,Work offsets,"Extra work offset P5: X #14081, Y #14082, Z #14083, B #14084.",Read/Write,G10 L20 P5. Same as #7081-#7084 (48-set option).,G54.1; extra offset
+#14101-#14104,G54.1 P6 X Y Z B,Work offsets,"Extra work offset P6: X #14101, Y #14102, Z #14103, B #14104.",Read/Write,G10 L20 P6. Same as #7101-#7104 (48-set option).,G54.1; extra offset
+#14121-#14124,G54.1 P7 X Y Z B,Work offsets,"Extra work offset P7: X #14121, Y #14122, Z #14123, B #14124.",Read/Write,G10 L20 P7. Same as #7121-#7124 (48-set option).,G54.1; extra offset
+#14141-#14144,G54.1 P8 X Y Z B,Work offsets,"Extra work offset P8: X #14141, Y #14142, Z #14143, B #14144.",Read/Write,G10 L20 P8. Same as #7141-#7144 (48-set option).,G54.1; extra offset
+#14161-#14164,G54.1 P9 X Y Z B,Work offsets,"Extra work offset P9: X #14161, Y #14162, Z #14163, B #14164.",Read/Write,G10 L20 P9. Same as #7161-#7164 (48-set option).,G54.1; extra offset
+#14181-#14184,G54.1 P10 X Y Z B,Work offsets,"Extra work offset P10: X #14181, Y #14182, Z #14183, B #14184.",Read/Write,G10 L20 P10. Same as #7181-#7184 (48-set option).,G54.1; extra offset
+#14201-#14204,G54.1 P11 X Y Z B,Work offsets,"Extra work offset P11: X #14201, Y #14202, Z #14203, B #14204.",Read/Write,G10 L20 P11. Same as #7201-#7204 (48-set option).,G54.1; extra offset
+#14221-#14224,G54.1 P12 X Y Z B,Work offsets,"Extra work offset P12: X #14221, Y #14222, Z #14223, B #14224.",Read/Write,G10 L20 P12. Same as #7221-#7224 (48-set option).,G54.1; extra offset
+#14241-#14244,G54.1 P13 X Y Z B,Work offsets,"Extra work offset P13: X #14241, Y #14242, Z #14243, B #14244.",Read/Write,G10 L20 P13. Same as #7241-#7244 (48-set option).,G54.1; extra offset
+#14261-#14264,G54.1 P14 X Y Z B,Work offsets,"Extra work offset P14: X #14261, Y #14262, Z #14263, B #14264.",Read/Write,G10 L20 P14. Same as #7261-#7264 (48-set option).,G54.1; extra offset
+#14281-#14284,G54.1 P15 X Y Z B,Work offsets,"Extra work offset P15: X #14281, Y #14282, Z #14283, B #14284.",Read/Write,G10 L20 P15. Same as #7281-#7284 (48-set option).,G54.1; extra offset
+#14301-#14304,G54.1 P16 X Y Z B,Work offsets,"Extra work offset P16: X #14301, Y #14302, Z #14303, B #14304.",Read/Write,G10 L20 P16. Same as #7301-#7304 (48-set option).,G54.1; extra offset
+#14321-#14324,G54.1 P17 X Y Z B,Work offsets,"Extra work offset P17: X #14321, Y #14322, Z #14323, B #14324.",Read/Write,G10 L20 P17. Same as #7321-#7324 (48-set option).,G54.1; extra offset
+#14341-#14344,G54.1 P18 X Y Z B,Work offsets,"Extra work offset P18: X #14341, Y #14342, Z #14343, B #14344.",Read/Write,G10 L20 P18. Same as #7341-#7344 (48-set option).,G54.1; extra offset
+#14361-#14364,G54.1 P19 X Y Z B,Work offsets,"Extra work offset P19: X #14361, Y #14362, Z #14363, B #14364.",Read/Write,G10 L20 P19. Same as #7361-#7364 (48-set option).,G54.1; extra offset
+#14381-#14384,G54.1 P20 X Y Z B,Work offsets,"Extra work offset P20: X #14381, Y #14382, Z #14383, B #14384.",Read/Write,G10 L20 P20. Same as #7381-#7384 (48-set option).,G54.1; extra offset
+#14401-#14404,G54.1 P21 X Y Z B,Work offsets,"Extra work offset P21: X #14401, Y #14402, Z #14403, B #14404.",Read/Write,G10 L20 P21. Same as #7401-#7404 (48-set option).,G54.1; extra offset
+#14421-#14424,G54.1 P22 X Y Z B,Work offsets,"Extra work offset P22: X #14421, Y #14422, Z #14423, B #14424.",Read/Write,G10 L20 P22. Same as #7421-#7424 (48-set option).,G54.1; extra offset
+#14441-#14444,G54.1 P23 X Y Z B,Work offsets,"Extra work offset P23: X #14441, Y #14442, Z #14443, B #14444.",Read/Write,G10 L20 P23. Same as #7441-#7444 (48-set option).,G54.1; extra offset
+#14461-#14464,G54.1 P24 X Y Z B,Work offsets,"Extra work offset P24: X #14461, Y #14462, Z #14463, B #14464.",Read/Write,G10 L20 P24. Same as #7461-#7464 (48-set option).,G54.1; extra offset
+#14481-#14484,G54.1 P25 X Y Z B,Work offsets,"Extra work offset P25: X #14481, Y #14482, Z #14483, B #14484.",Read/Write,G10 L20 P25. Same as #7481-#7484 (48-set option).,G54.1; extra offset
+#14501-#14504,G54.1 P26 X Y Z B,Work offsets,"Extra work offset P26: X #14501, Y #14502, Z #14503, B #14504.",Read/Write,G10 L20 P26. Same as #7501-#7504 (48-set option).,G54.1; extra offset
+#14521-#14524,G54.1 P27 X Y Z B,Work offsets,"Extra work offset P27: X #14521, Y #14522, Z #14523, B #14524.",Read/Write,G10 L20 P27. Same as #7521-#7524 (48-set option).,G54.1; extra offset
+#14541-#14544,G54.1 P28 X Y Z B,Work offsets,"Extra work offset P28: X #14541, Y #14542, Z #14543, B #14544.",Read/Write,G10 L20 P28. Same as #7541-#7544 (48-set option).,G54.1; extra offset
+#14561-#14564,G54.1 P29 X Y Z B,Work offsets,"Extra work offset P29: X #14561, Y #14562, Z #14563, B #14564.",Read/Write,G10 L20 P29. Same as #7561-#7564 (48-set option).,G54.1; extra offset
+#14581-#14584,G54.1 P30 X Y Z B,Work offsets,"Extra work offset P30: X #14581, Y #14582, Z #14583, B #14584.",Read/Write,G10 L20 P30. Same as #7581-#7584 (48-set option).,G54.1; extra offset
+#14601-#14604,G54.1 P31 X Y Z B,Work offsets,"Extra work offset P31: X #14601, Y #14602, Z #14603, B #14604.",Read/Write,G10 L20 P31. Same as #7601-#7604 (48-set option).,G54.1; extra offset
+#14621-#14624,G54.1 P32 X Y Z B,Work offsets,"Extra work offset P32: X #14621, Y #14622, Z #14623, B #14624.",Read/Write,G10 L20 P32. Same as #7621-#7624 (48-set option).,G54.1; extra offset
+#14641-#14644,G54.1 P33 X Y Z B,Work offsets,"Extra work offset P33: X #14641, Y #14642, Z #14643, B #14644.",Read/Write,G10 L20 P33. Same as #7641-#7644 (48-set option).,G54.1; extra offset
+#14661-#14664,G54.1 P34 X Y Z B,Work offsets,"Extra work offset P34: X #14661, Y #14662, Z #14663, B #14664.",Read/Write,G10 L20 P34. Same as #7661-#7664 (48-set option).,G54.1; extra offset
+#14681-#14684,G54.1 P35 X Y Z B,Work offsets,"Extra work offset P35: X #14681, Y #14682, Z #14683, B #14684.",Read/Write,G10 L20 P35. Same as #7681-#7684 (48-set option).,G54.1; extra offset
+#14701-#14704,G54.1 P36 X Y Z B,Work offsets,"Extra work offset P36: X #14701, Y #14702, Z #14703, B #14704.",Read/Write,G10 L20 P36. Same as #7701-#7704 (48-set option).,G54.1; extra offset
+#14721-#14724,G54.1 P37 X Y Z B,Work offsets,"Extra work offset P37: X #14721, Y #14722, Z #14723, B #14724.",Read/Write,G10 L20 P37. Same as #7721-#7724 (48-set option).,G54.1; extra offset
+#14741-#14744,G54.1 P38 X Y Z B,Work offsets,"Extra work offset P38: X #14741, Y #14742, Z #14743, B #14744.",Read/Write,G10 L20 P38. Same as #7741-#7744 (48-set option).,G54.1; extra offset
+#14761-#14764,G54.1 P39 X Y Z B,Work offsets,"Extra work offset P39: X #14761, Y #14762, Z #14763, B #14764.",Read/Write,G10 L20 P39. Same as #7761-#7764 (48-set option).,G54.1; extra offset
+#14781-#14784,G54.1 P40 X Y Z B,Work offsets,"Extra work offset P40: X #14781, Y #14782, Z #14783, B #14784.",Read/Write,G10 L20 P40. Same as #7781-#7784 (48-set option).,G54.1; extra offset
+#14801-#14804,G54.1 P41 X Y Z B,Work offsets,"Extra work offset P41: X #14801, Y #14802, Z #14803, B #14804.",Read/Write,G10 L20 P41. Same as #7801-#7804 (48-set option).,G54.1; extra offset
+#14821-#14824,G54.1 P42 X Y Z B,Work offsets,"Extra work offset P42: X #14821, Y #14822, Z #14823, B #14824.",Read/Write,G10 L20 P42. Same as #7821-#7824 (48-set option).,G54.1; extra offset
+#14841-#14844,G54.1 P43 X Y Z B,Work offsets,"Extra work offset P43: X #14841, Y #14842, Z #14843, B #14844.",Read/Write,G10 L20 P43. Same as #7841-#7844 (48-set option).,G54.1; extra offset
+#14861-#14864,G54.1 P44 X Y Z B,Work offsets,"Extra work offset P44: X #14861, Y #14862, Z #14863, B #14864.",Read/Write,G10 L20 P44. Same as #7861-#7864 (48-set option).,G54.1; extra offset
+#14881-#14884,G54.1 P45 X Y Z B,Work offsets,"Extra work offset P45: X #14881, Y #14882, Z #14883, B #14884.",Read/Write,G10 L20 P45. Same as #7881-#7884 (48-set option).,G54.1; extra offset
+#14901-#14904,G54.1 P46 X Y Z B,Work offsets,"Extra work offset P46: X #14901, Y #14902, Z #14903, B #14904.",Read/Write,G10 L20 P46. Same as #7901-#7904 (48-set option).,G54.1; extra offset
+#14921-#14924,G54.1 P47 X Y Z B,Work offsets,"Extra work offset P47: X #14921, Y #14922, Z #14923, B #14924.",Read/Write,G10 L20 P47. Same as #7921-#7924 (48-set option).,G54.1; extra offset
+#14941-#14944,G54.1 P48 X Y Z B,Work offsets,"Extra work offset P48: X #14941, Y #14942, Z #14943, B #14944.",Read/Write,G10 L20 P48. Same as #7941-#7944 (48-set option).,G54.1; extra offset
+#14961-#14964,G54.1 P49 X Y Z B,Work offsets,"Extra work offset P49: X #14961, Y #14962, Z #14963, B #14964.",Read/Write,G10 L20 P49.,G54.1; extra offset
+#14981-#14984,G54.1 P50 X Y Z B,Work offsets,"Extra work offset P50: X #14981, Y #14982, Z #14983, B #14984.",Read/Write,G10 L20 P50.,G54.1; extra offset
+#15001-#15004,G54.1 P51 X Y Z B,Work offsets,"Extra work offset P51: X #15001, Y #15002, Z #15003, B #15004.",Read/Write,G10 L20 P51.,G54.1; extra offset
+#15021-#15024,G54.1 P52 X Y Z B,Work offsets,"Extra work offset P52: X #15021, Y #15022, Z #15023, B #15024.",Read/Write,G10 L20 P52.,G54.1; extra offset
+#15041-#15044,G54.1 P53 X Y Z B,Work offsets,"Extra work offset P53: X #15041, Y #15042, Z #15043, B #15044.",Read/Write,G10 L20 P53.,G54.1; extra offset
+#15061-#15064,G54.1 P54 X Y Z B,Work offsets,"Extra work offset P54: X #15061, Y #15062, Z #15063, B #15064.",Read/Write,G10 L20 P54.,G54.1; extra offset
+#15081-#15084,G54.1 P55 X Y Z B,Work offsets,"Extra work offset P55: X #15081, Y #15082, Z #15083, B #15084.",Read/Write,G10 L20 P55.,G54.1; extra offset
+#15101-#15104,G54.1 P56 X Y Z B,Work offsets,"Extra work offset P56: X #15101, Y #15102, Z #15103, B #15104.",Read/Write,G10 L20 P56.,G54.1; extra offset
+#15121-#15124,G54.1 P57 X Y Z B,Work offsets,"Extra work offset P57: X #15121, Y #15122, Z #15123, B #15124.",Read/Write,G10 L20 P57.,G54.1; extra offset
+#15141-#15144,G54.1 P58 X Y Z B,Work offsets,"Extra work offset P58: X #15141, Y #15142, Z #15143, B #15144.",Read/Write,G10 L20 P58.,G54.1; extra offset
+#15161-#15164,G54.1 P59 X Y Z B,Work offsets,"Extra work offset P59: X #15161, Y #15162, Z #15163, B #15164.",Read/Write,G10 L20 P59.,G54.1; extra offset
+#15181-#15184,G54.1 P60 X Y Z B,Work offsets,"Extra work offset P60: X #15181, Y #15182, Z #15183, B #15184.",Read/Write,G10 L20 P60.,G54.1; extra offset
+#15201-#15204,G54.1 P61 X Y Z B,Work offsets,"Extra work offset P61: X #15201, Y #15202, Z #15203, B #15204.",Read/Write,G10 L20 P61.,G54.1; extra offset
+#15221-#15224,G54.1 P62 X Y Z B,Work offsets,"Extra work offset P62: X #15221, Y #15222, Z #15223, B #15224.",Read/Write,G10 L20 P62.,G54.1; extra offset
+#15241-#15244,G54.1 P63 X Y Z B,Work offsets,"Extra work offset P63: X #15241, Y #15242, Z #15243, B #15244.",Read/Write,G10 L20 P63.,G54.1; extra offset
+#15261-#15264,G54.1 P64 X Y Z B,Work offsets,"Extra work offset P64: X #15261, Y #15262, Z #15263, B #15264.",Read/Write,G10 L20 P64.,G54.1; extra offset
+#15281-#15284,G54.1 P65 X Y Z B,Work offsets,"Extra work offset P65: X #15281, Y #15282, Z #15283, B #15284.",Read/Write,G10 L20 P65.,G54.1; extra offset
+#15301-#15304,G54.1 P66 X Y Z B,Work offsets,"Extra work offset P66: X #15301, Y #15302, Z #15303, B #15304.",Read/Write,G10 L20 P66.,G54.1; extra offset
+#15321-#15324,G54.1 P67 X Y Z B,Work offsets,"Extra work offset P67: X #15321, Y #15322, Z #15323, B #15324.",Read/Write,G10 L20 P67.,G54.1; extra offset
+#15341-#15344,G54.1 P68 X Y Z B,Work offsets,"Extra work offset P68: X #15341, Y #15342, Z #15343, B #15344.",Read/Write,G10 L20 P68.,G54.1; extra offset
+#15361-#15364,G54.1 P69 X Y Z B,Work offsets,"Extra work offset P69: X #15361, Y #15362, Z #15363, B #15364.",Read/Write,G10 L20 P69.,G54.1; extra offset
+#15381-#15384,G54.1 P70 X Y Z B,Work offsets,"Extra work offset P70: X #15381, Y #15382, Z #15383, B #15384.",Read/Write,G10 L20 P70.,G54.1; extra offset
+#15401-#15404,G54.1 P71 X Y Z B,Work offsets,"Extra work offset P71: X #15401, Y #15402, Z #15403, B #15404.",Read/Write,G10 L20 P71.,G54.1; extra offset
+#15421-#15424,G54.1 P72 X Y Z B,Work offsets,"Extra work offset P72: X #15421, Y #15422, Z #15423, B #15424.",Read/Write,G10 L20 P72.,G54.1; extra offset
+#15441-#15444,G54.1 P73 X Y Z B,Work offsets,"Extra work offset P73: X #15441, Y #15442, Z #15443, B #15444.",Read/Write,G10 L20 P73.,G54.1; extra offset
+#15461-#15464,G54.1 P74 X Y Z B,Work offsets,"Extra work offset P74: X #15461, Y #15462, Z #15463, B #15464.",Read/Write,G10 L20 P74.,G54.1; extra offset
+#15481-#15484,G54.1 P75 X Y Z B,Work offsets,"Extra work offset P75: X #15481, Y #15482, Z #15483, B #15484.",Read/Write,G10 L20 P75.,G54.1; extra offset
+#15501-#15504,G54.1 P76 X Y Z B,Work offsets,"Extra work offset P76: X #15501, Y #15502, Z #15503, B #15504.",Read/Write,G10 L20 P76.,G54.1; extra offset
+#15521-#15524,G54.1 P77 X Y Z B,Work offsets,"Extra work offset P77: X #15521, Y #15522, Z #15523, B #15524.",Read/Write,G10 L20 P77.,G54.1; extra offset
+#15541-#15544,G54.1 P78 X Y Z B,Work offsets,"Extra work offset P78: X #15541, Y #15542, Z #15543, B #15544.",Read/Write,G10 L20 P78.,G54.1; extra offset
+#15561-#15564,G54.1 P79 X Y Z B,Work offsets,"Extra work offset P79: X #15561, Y #15562, Z #15563, B #15564.",Read/Write,G10 L20 P79.,G54.1; extra offset
+#15581-#15584,G54.1 P80 X Y Z B,Work offsets,"Extra work offset P80: X #15581, Y #15582, Z #15583, B #15584.",Read/Write,G10 L20 P80.,G54.1; extra offset
+#15601-#15604,G54.1 P81 X Y Z B,Work offsets,"Extra work offset P81: X #15601, Y #15602, Z #15603, B #15604.",Read/Write,G10 L20 P81.,G54.1; extra offset
+#15621-#15624,G54.1 P82 X Y Z B,Work offsets,"Extra work offset P82: X #15621, Y #15622, Z #15623, B #15624.",Read/Write,G10 L20 P82.,G54.1; extra offset
+#15641-#15644,G54.1 P83 X Y Z B,Work offsets,"Extra work offset P83: X #15641, Y #15642, Z #15643, B #15644.",Read/Write,G10 L20 P83.,G54.1; extra offset
+#15661-#15664,G54.1 P84 X Y Z B,Work offsets,"Extra work offset P84: X #15661, Y #15662, Z #15663, B #15664.",Read/Write,G10 L20 P84.,G54.1; extra offset
+#15681-#15684,G54.1 P85 X Y Z B,Work offsets,"Extra work offset P85: X #15681, Y #15682, Z #15683, B #15684.",Read/Write,G10 L20 P85.,G54.1; extra offset
+#15701-#15704,G54.1 P86 X Y Z B,Work offsets,"Extra work offset P86: X #15701, Y #15702, Z #15703, B #15704.",Read/Write,G10 L20 P86.,G54.1; extra offset
+#15721-#15724,G54.1 P87 X Y Z B,Work offsets,"Extra work offset P87: X #15721, Y #15722, Z #15723, B #15724.",Read/Write,G10 L20 P87.,G54.1; extra offset
+#15741-#15744,G54.1 P88 X Y Z B,Work offsets,"Extra work offset P88: X #15741, Y #15742, Z #15743, B #15744.",Read/Write,G10 L20 P88.,G54.1; extra offset
+#15761-#15764,G54.1 P89 X Y Z B,Work offsets,"Extra work offset P89: X #15761, Y #15762, Z #15763, B #15764.",Read/Write,G10 L20 P89.,G54.1; extra offset
+#15781-#15784,G54.1 P90 X Y Z B,Work offsets,"Extra work offset P90: X #15781, Y #15782, Z #15783, B #15784.",Read/Write,G10 L20 P90.,G54.1; extra offset
+#15801-#15804,G54.1 P91 X Y Z B,Work offsets,"Extra work offset P91: X #15801, Y #15802, Z #15803, B #15804.",Read/Write,G10 L20 P91.,G54.1; extra offset
+#15821-#15824,G54.1 P92 X Y Z B,Work offsets,"Extra work offset P92: X #15821, Y #15822, Z #15823, B #15824.",Read/Write,G10 L20 P92.,G54.1; extra offset
+#15841-#15844,G54.1 P93 X Y Z B,Work offsets,"Extra work offset P93: X #15841, Y #15842, Z #15843, B #15844.",Read/Write,G10 L20 P93.,G54.1; extra offset
+#15861-#15864,G54.1 P94 X Y Z B,Work offsets,"Extra work offset P94: X #15861, Y #15862, Z #15863, B #15864.",Read/Write,G10 L20 P94.,G54.1; extra offset
+#15881-#15884,G54.1 P95 X Y Z B,Work offsets,"Extra work offset P95: X #15881, Y #15882, Z #15883, B #15884.",Read/Write,G10 L20 P95.,G54.1; extra offset
+#15901-#15904,G54.1 P96 X Y Z B,Work offsets,"Extra work offset P96: X #15901, Y #15902, Z #15903, B #15904.",Read/Write,G10 L20 P96.,G54.1; extra offset
+#15921-#15924,G54.1 P97 X Y Z B,Work offsets,"Extra work offset P97: X #15921, Y #15922, Z #15923, B #15924.",Read/Write,G10 L20 P97.,G54.1; extra offset
+#15941-#15944,G54.1 P98 X Y Z B,Work offsets,"Extra work offset P98: X #15941, Y #15942, Z #15943, B #15944.",Read/Write,G10 L20 P98.,G54.1; extra offset
+#15961-#15964,G54.1 P99 X Y Z B,Work offsets,"Extra work offset P99: X #15961, Y #15962, Z #15963, B #15964.",Read/Write,G10 L20 P99.,G54.1; extra offset
+#15981-#15984,G54.1 P100 X Y Z B,Work offsets,"Extra work offset P100: X #15981, Y #15982, Z #15983, B #15984.",Read/Write,G10 L20 P100.,G54.1; extra offset
+#16001-#16004,G54.1 P101 X Y Z B,Work offsets,"Extra work offset P101: X #16001, Y #16002, Z #16003, B #16004.",Read/Write,G10 L20 P101.,G54.1; extra offset
+#16021-#16024,G54.1 P102 X Y Z B,Work offsets,"Extra work offset P102: X #16021, Y #16022, Z #16023, B #16024.",Read/Write,G10 L20 P102.,G54.1; extra offset
+#16041-#16044,G54.1 P103 X Y Z B,Work offsets,"Extra work offset P103: X #16041, Y #16042, Z #16043, B #16044.",Read/Write,G10 L20 P103.,G54.1; extra offset
+#16061-#16064,G54.1 P104 X Y Z B,Work offsets,"Extra work offset P104: X #16061, Y #16062, Z #16063, B #16064.",Read/Write,G10 L20 P104.,G54.1; extra offset
+#16081-#16084,G54.1 P105 X Y Z B,Work offsets,"Extra work offset P105: X #16081, Y #16082, Z #16083, B #16084.",Read/Write,G10 L20 P105.,G54.1; extra offset
+#16101-#16104,G54.1 P106 X Y Z B,Work offsets,"Extra work offset P106: X #16101, Y #16102, Z #16103, B #16104.",Read/Write,G10 L20 P106.,G54.1; extra offset
+#16121-#16124,G54.1 P107 X Y Z B,Work offsets,"Extra work offset P107: X #16121, Y #16122, Z #16123, B #16124.",Read/Write,G10 L20 P107.,G54.1; extra offset
+#16141-#16144,G54.1 P108 X Y Z B,Work offsets,"Extra work offset P108: X #16141, Y #16142, Z #16143, B #16144.",Read/Write,G10 L20 P108.,G54.1; extra offset
+#16161-#16164,G54.1 P109 X Y Z B,Work offsets,"Extra work offset P109: X #16161, Y #16162, Z #16163, B #16164.",Read/Write,G10 L20 P109.,G54.1; extra offset
+#16181-#16184,G54.1 P110 X Y Z B,Work offsets,"Extra work offset P110: X #16181, Y #16182, Z #16183, B #16184.",Read/Write,G10 L20 P110.,G54.1; extra offset
+#16201-#16204,G54.1 P111 X Y Z B,Work offsets,"Extra work offset P111: X #16201, Y #16202, Z #16203, B #16204.",Read/Write,G10 L20 P111.,G54.1; extra offset
+#16221-#16224,G54.1 P112 X Y Z B,Work offsets,"Extra work offset P112: X #16221, Y #16222, Z #16223, B #16224.",Read/Write,G10 L20 P112.,G54.1; extra offset
+#16241-#16244,G54.1 P113 X Y Z B,Work offsets,"Extra work offset P113: X #16241, Y #16242, Z #16243, B #16244.",Read/Write,G10 L20 P113.,G54.1; extra offset
+#16261-#16264,G54.1 P114 X Y Z B,Work offsets,"Extra work offset P114: X #16261, Y #16262, Z #16263, B #16264.",Read/Write,G10 L20 P114.,G54.1; extra offset
+#16281-#16284,G54.1 P115 X Y Z B,Work offsets,"Extra work offset P115: X #16281, Y #16282, Z #16283, B #16284.",Read/Write,G10 L20 P115.,G54.1; extra offset
+#16301-#16304,G54.1 P116 X Y Z B,Work offsets,"Extra work offset P116: X #16301, Y #16302, Z #16303, B #16304.",Read/Write,G10 L20 P116.,G54.1; extra offset
+#16321-#16324,G54.1 P117 X Y Z B,Work offsets,"Extra work offset P117: X #16321, Y #16322, Z #16323, B #16324.",Read/Write,G10 L20 P117.,G54.1; extra offset
+#16341-#16344,G54.1 P118 X Y Z B,Work offsets,"Extra work offset P118: X #16341, Y #16342, Z #16343, B #16344.",Read/Write,G10 L20 P118.,G54.1; extra offset
+#16361-#16364,G54.1 P119 X Y Z B,Work offsets,"Extra work offset P119: X #16361, Y #16362, Z #16363, B #16364.",Read/Write,G10 L20 P119.,G54.1; extra offset
+#16381-#16384,G54.1 P120 X Y Z B,Work offsets,"Extra work offset P120: X #16381, Y #16382, Z #16383, B #16384.",Read/Write,G10 L20 P120.,G54.1; extra offset
+#16401-#16404,G54.1 P121 X Y Z B,Work offsets,"Extra work offset P121: X #16401, Y #16402, Z #16403, B #16404.",Read/Write,G10 L20 P121.,G54.1; extra offset
+#16421-#16424,G54.1 P122 X Y Z B,Work offsets,"Extra work offset P122: X #16421, Y #16422, Z #16423, B #16424.",Read/Write,G10 L20 P122.,G54.1; extra offset
+#16441-#16444,G54.1 P123 X Y Z B,Work offsets,"Extra work offset P123: X #16441, Y #16442, Z #16443, B #16444.",Read/Write,G10 L20 P123.,G54.1; extra offset
+#16461-#16464,G54.1 P124 X Y Z B,Work offsets,"Extra work offset P124: X #16461, Y #16462, Z #16463, B #16464.",Read/Write,G10 L20 P124.,G54.1; extra offset
+#16481-#16484,G54.1 P125 X Y Z B,Work offsets,"Extra work offset P125: X #16481, Y #16482, Z #16483, B #16484.",Read/Write,G10 L20 P125.,G54.1; extra offset
+#16501-#16504,G54.1 P126 X Y Z B,Work offsets,"Extra work offset P126: X #16501, Y #16502, Z #16503, B #16504.",Read/Write,G10 L20 P126.,G54.1; extra offset
+#16521-#16524,G54.1 P127 X Y Z B,Work offsets,"Extra work offset P127: X #16521, Y #16522, Z #16523, B #16524.",Read/Write,G10 L20 P127.,G54.1; extra offset
+#16541-#16544,G54.1 P128 X Y Z B,Work offsets,"Extra work offset P128: X #16541, Y #16542, Z #16543, B #16544.",Read/Write,G10 L20 P128.,G54.1; extra offset
+#16561-#16564,G54.1 P129 X Y Z B,Work offsets,"Extra work offset P129: X #16561, Y #16562, Z #16563, B #16564.",Read/Write,G10 L20 P129.,G54.1; extra offset
+#16581-#16584,G54.1 P130 X Y Z B,Work offsets,"Extra work offset P130: X #16581, Y #16582, Z #16583, B #16584.",Read/Write,G10 L20 P130.,G54.1; extra offset
+#16601-#16604,G54.1 P131 X Y Z B,Work offsets,"Extra work offset P131: X #16601, Y #16602, Z #16603, B #16604.",Read/Write,G10 L20 P131.,G54.1; extra offset
+#16621-#16624,G54.1 P132 X Y Z B,Work offsets,"Extra work offset P132: X #16621, Y #16622, Z #16623, B #16624.",Read/Write,G10 L20 P132.,G54.1; extra offset
+#16641-#16644,G54.1 P133 X Y Z B,Work offsets,"Extra work offset P133: X #16641, Y #16642, Z #16643, B #16644.",Read/Write,G10 L20 P133.,G54.1; extra offset
+#16661-#16664,G54.1 P134 X Y Z B,Work offsets,"Extra work offset P134: X #16661, Y #16662, Z #16663, B #16664.",Read/Write,G10 L20 P134.,G54.1; extra offset
+#16681-#16684,G54.1 P135 X Y Z B,Work offsets,"Extra work offset P135: X #16681, Y #16682, Z #16683, B #16684.",Read/Write,G10 L20 P135.,G54.1; extra offset
+#16701-#16704,G54.1 P136 X Y Z B,Work offsets,"Extra work offset P136: X #16701, Y #16702, Z #16703, B #16704.",Read/Write,G10 L20 P136.,G54.1; extra offset
+#16721-#16724,G54.1 P137 X Y Z B,Work offsets,"Extra work offset P137: X #16721, Y #16722, Z #16723, B #16724.",Read/Write,G10 L20 P137.,G54.1; extra offset
+#16741-#16744,G54.1 P138 X Y Z B,Work offsets,"Extra work offset P138: X #16741, Y #16742, Z #16743, B #16744.",Read/Write,G10 L20 P138.,G54.1; extra offset
+#16761-#16764,G54.1 P139 X Y Z B,Work offsets,"Extra work offset P139: X #16761, Y #16762, Z #16763, B #16764.",Read/Write,G10 L20 P139.,G54.1; extra offset
+#16781-#16784,G54.1 P140 X Y Z B,Work offsets,"Extra work offset P140: X #16781, Y #16782, Z #16783, B #16784.",Read/Write,G10 L20 P140.,G54.1; extra offset
+#16801-#16804,G54.1 P141 X Y Z B,Work offsets,"Extra work offset P141: X #16801, Y #16802, Z #16803, B #16804.",Read/Write,G10 L20 P141.,G54.1; extra offset
+#16821-#16824,G54.1 P142 X Y Z B,Work offsets,"Extra work offset P142: X #16821, Y #16822, Z #16823, B #16824.",Read/Write,G10 L20 P142.,G54.1; extra offset
+#16841-#16844,G54.1 P143 X Y Z B,Work offsets,"Extra work offset P143: X #16841, Y #16842, Z #16843, B #16844.",Read/Write,G10 L20 P143.,G54.1; extra offset
+#16861-#16864,G54.1 P144 X Y Z B,Work offsets,"Extra work offset P144: X #16861, Y #16862, Z #16863, B #16864.",Read/Write,G10 L20 P144.,G54.1; extra offset
+#16881-#16884,G54.1 P145 X Y Z B,Work offsets,"Extra work offset P145: X #16881, Y #16882, Z #16883, B #16884.",Read/Write,G10 L20 P145.,G54.1; extra offset
+#16901-#16904,G54.1 P146 X Y Z B,Work offsets,"Extra work offset P146: X #16901, Y #16902, Z #16903, B #16904.",Read/Write,G10 L20 P146.,G54.1; extra offset
+#16921-#16924,G54.1 P147 X Y Z B,Work offsets,"Extra work offset P147: X #16921, Y #16922, Z #16923, B #16924.",Read/Write,G10 L20 P147.,G54.1; extra offset
+#16941-#16944,G54.1 P148 X Y Z B,Work offsets,"Extra work offset P148: X #16941, Y #16942, Z #16943, B #16944.",Read/Write,G10 L20 P148.,G54.1; extra offset
+#16961-#16964,G54.1 P149 X Y Z B,Work offsets,"Extra work offset P149: X #16961, Y #16962, Z #16963, B #16964.",Read/Write,G10 L20 P149.,G54.1; extra offset
+#16981-#16984,G54.1 P150 X Y Z B,Work offsets,"Extra work offset P150: X #16981, Y #16982, Z #16983, B #16984.",Read/Write,G10 L20 P150.,G54.1; extra offset
+#17001-#17004,G54.1 P151 X Y Z B,Work offsets,"Extra work offset P151: X #17001, Y #17002, Z #17003, B #17004.",Read/Write,G10 L20 P151.,G54.1; extra offset
+#17021-#17024,G54.1 P152 X Y Z B,Work offsets,"Extra work offset P152: X #17021, Y #17022, Z #17023, B #17024.",Read/Write,G10 L20 P152.,G54.1; extra offset
+#17041-#17044,G54.1 P153 X Y Z B,Work offsets,"Extra work offset P153: X #17041, Y #17042, Z #17043, B #17044.",Read/Write,G10 L20 P153.,G54.1; extra offset
+#17061-#17064,G54.1 P154 X Y Z B,Work offsets,"Extra work offset P154: X #17061, Y #17062, Z #17063, B #17064.",Read/Write,G10 L20 P154.,G54.1; extra offset
+#17081-#17084,G54.1 P155 X Y Z B,Work offsets,"Extra work offset P155: X #17081, Y #17082, Z #17083, B #17084.",Read/Write,G10 L20 P155.,G54.1; extra offset
+#17101-#17104,G54.1 P156 X Y Z B,Work offsets,"Extra work offset P156: X #17101, Y #17102, Z #17103, B #17104.",Read/Write,G10 L20 P156.,G54.1; extra offset
+#17121-#17124,G54.1 P157 X Y Z B,Work offsets,"Extra work offset P157: X #17121, Y #17122, Z #17123, B #17124.",Read/Write,G10 L20 P157.,G54.1; extra offset
+#17141-#17144,G54.1 P158 X Y Z B,Work offsets,"Extra work offset P158: X #17141, Y #17142, Z #17143, B #17144.",Read/Write,G10 L20 P158.,G54.1; extra offset
+#17161-#17164,G54.1 P159 X Y Z B,Work offsets,"Extra work offset P159: X #17161, Y #17162, Z #17163, B #17164.",Read/Write,G10 L20 P159.,G54.1; extra offset
+#17181-#17184,G54.1 P160 X Y Z B,Work offsets,"Extra work offset P160: X #17181, Y #17182, Z #17183, B #17184.",Read/Write,G10 L20 P160.,G54.1; extra offset
+#17201-#17204,G54.1 P161 X Y Z B,Work offsets,"Extra work offset P161: X #17201, Y #17202, Z #17203, B #17204.",Read/Write,G10 L20 P161.,G54.1; extra offset
+#17221-#17224,G54.1 P162 X Y Z B,Work offsets,"Extra work offset P162: X #17221, Y #17222, Z #17223, B #17224.",Read/Write,G10 L20 P162.,G54.1; extra offset
+#17241-#17244,G54.1 P163 X Y Z B,Work offsets,"Extra work offset P163: X #17241, Y #17242, Z #17243, B #17244.",Read/Write,G10 L20 P163.,G54.1; extra offset
+#17261-#17264,G54.1 P164 X Y Z B,Work offsets,"Extra work offset P164: X #17261, Y #17262, Z #17263, B #17264.",Read/Write,G10 L20 P164.,G54.1; extra offset
+#17281-#17284,G54.1 P165 X Y Z B,Work offsets,"Extra work offset P165: X #17281, Y #17282, Z #17283, B #17284.",Read/Write,G10 L20 P165.,G54.1; extra offset
+#17301-#17304,G54.1 P166 X Y Z B,Work offsets,"Extra work offset P166: X #17301, Y #17302, Z #17303, B #17304.",Read/Write,G10 L20 P166.,G54.1; extra offset
+#17321-#17324,G54.1 P167 X Y Z B,Work offsets,"Extra work offset P167: X #17321, Y #17322, Z #17323, B #17324.",Read/Write,G10 L20 P167.,G54.1; extra offset
+#17341-#17344,G54.1 P168 X Y Z B,Work offsets,"Extra work offset P168: X #17341, Y #17342, Z #17343, B #17344.",Read/Write,G10 L20 P168.,G54.1; extra offset
+#17361-#17364,G54.1 P169 X Y Z B,Work offsets,"Extra work offset P169: X #17361, Y #17362, Z #17363, B #17364.",Read/Write,G10 L20 P169.,G54.1; extra offset
+#17381-#17384,G54.1 P170 X Y Z B,Work offsets,"Extra work offset P170: X #17381, Y #17382, Z #17383, B #17384.",Read/Write,G10 L20 P170.,G54.1; extra offset
+#17401-#17404,G54.1 P171 X Y Z B,Work offsets,"Extra work offset P171: X #17401, Y #17402, Z #17403, B #17404.",Read/Write,G10 L20 P171.,G54.1; extra offset
+#17421-#17424,G54.1 P172 X Y Z B,Work offsets,"Extra work offset P172: X #17421, Y #17422, Z #17423, B #17424.",Read/Write,G10 L20 P172.,G54.1; extra offset
+#17441-#17444,G54.1 P173 X Y Z B,Work offsets,"Extra work offset P173: X #17441, Y #17442, Z #17443, B #17444.",Read/Write,G10 L20 P173.,G54.1; extra offset
+#17461-#17464,G54.1 P174 X Y Z B,Work offsets,"Extra work offset P174: X #17461, Y #17462, Z #17463, B #17464.",Read/Write,G10 L20 P174.,G54.1; extra offset
+#17481-#17484,G54.1 P175 X Y Z B,Work offsets,"Extra work offset P175: X #17481, Y #17482, Z #17483, B #17484.",Read/Write,G10 L20 P175.,G54.1; extra offset
+#17501-#17504,G54.1 P176 X Y Z B,Work offsets,"Extra work offset P176: X #17501, Y #17502, Z #17503, B #17504.",Read/Write,G10 L20 P176.,G54.1; extra offset
+#17521-#17524,G54.1 P177 X Y Z B,Work offsets,"Extra work offset P177: X #17521, Y #17522, Z #17523, B #17524.",Read/Write,G10 L20 P177.,G54.1; extra offset
+#17541-#17544,G54.1 P178 X Y Z B,Work offsets,"Extra work offset P178: X #17541, Y #17542, Z #17543, B #17544.",Read/Write,G10 L20 P178.,G54.1; extra offset
+#17561-#17564,G54.1 P179 X Y Z B,Work offsets,"Extra work offset P179: X #17561, Y #17562, Z #17563, B #17564.",Read/Write,G10 L20 P179.,G54.1; extra offset
+#17581-#17584,G54.1 P180 X Y Z B,Work offsets,"Extra work offset P180: X #17581, Y #17582, Z #17583, B #17584.",Read/Write,G10 L20 P180.,G54.1; extra offset
+#17601-#17604,G54.1 P181 X Y Z B,Work offsets,"Extra work offset P181: X #17601, Y #17602, Z #17603, B #17604.",Read/Write,G10 L20 P181.,G54.1; extra offset
+#17621-#17624,G54.1 P182 X Y Z B,Work offsets,"Extra work offset P182: X #17621, Y #17622, Z #17623, B #17624.",Read/Write,G10 L20 P182.,G54.1; extra offset
+#17641-#17644,G54.1 P183 X Y Z B,Work offsets,"Extra work offset P183: X #17641, Y #17642, Z #17643, B #17644.",Read/Write,G10 L20 P183.,G54.1; extra offset
+#17661-#17664,G54.1 P184 X Y Z B,Work offsets,"Extra work offset P184: X #17661, Y #17662, Z #17663, B #17664.",Read/Write,G10 L20 P184.,G54.1; extra offset
+#17681-#17684,G54.1 P185 X Y Z B,Work offsets,"Extra work offset P185: X #17681, Y #17682, Z #17683, B #17684.",Read/Write,G10 L20 P185.,G54.1; extra offset
+#17701-#17704,G54.1 P186 X Y Z B,Work offsets,"Extra work offset P186: X #17701, Y #17702, Z #17703, B #17704.",Read/Write,G10 L20 P186.,G54.1; extra offset
+#17721-#17724,G54.1 P187 X Y Z B,Work offsets,"Extra work offset P187: X #17721, Y #17722, Z #17723, B #17724.",Read/Write,G10 L20 P187.,G54.1; extra offset
+#17741-#17744,G54.1 P188 X Y Z B,Work offsets,"Extra work offset P188: X #17741, Y #17742, Z #17743, B #17744.",Read/Write,G10 L20 P188.,G54.1; extra offset
+#17761-#17764,G54.1 P189 X Y Z B,Work offsets,"Extra work offset P189: X #17761, Y #17762, Z #17763, B #17764.",Read/Write,G10 L20 P189.,G54.1; extra offset
+#17781-#17784,G54.1 P190 X Y Z B,Work offsets,"Extra work offset P190: X #17781, Y #17782, Z #17783, B #17784.",Read/Write,G10 L20 P190.,G54.1; extra offset
+#17801-#17804,G54.1 P191 X Y Z B,Work offsets,"Extra work offset P191: X #17801, Y #17802, Z #17803, B #17804.",Read/Write,G10 L20 P191.,G54.1; extra offset
+#17821-#17824,G54.1 P192 X Y Z B,Work offsets,"Extra work offset P192: X #17821, Y #17822, Z #17823, B #17824.",Read/Write,G10 L20 P192.,G54.1; extra offset
+#17841-#17844,G54.1 P193 X Y Z B,Work offsets,"Extra work offset P193: X #17841, Y #17842, Z #17843, B #17844.",Read/Write,G10 L20 P193.,G54.1; extra offset
+#17861-#17864,G54.1 P194 X Y Z B,Work offsets,"Extra work offset P194: X #17861, Y #17862, Z #17863, B #17864.",Read/Write,G10 L20 P194.,G54.1; extra offset
+#17881-#17884,G54.1 P195 X Y Z B,Work offsets,"Extra work offset P195: X #17881, Y #17882, Z #17883, B #17884.",Read/Write,G10 L20 P195.,G54.1; extra offset
+#17901-#17904,G54.1 P196 X Y Z B,Work offsets,"Extra work offset P196: X #17901, Y #17902, Z #17903, B #17904.",Read/Write,G10 L20 P196.,G54.1; extra offset
+#17921-#17924,G54.1 P197 X Y Z B,Work offsets,"Extra work offset P197: X #17921, Y #17922, Z #17923, B #17924.",Read/Write,G10 L20 P197.,G54.1; extra offset
+#17941-#17944,G54.1 P198 X Y Z B,Work offsets,"Extra work offset P198: X #17941, Y #17942, Z #17943, B #17944.",Read/Write,G10 L20 P198.,G54.1; extra offset
+#17961-#17964,G54.1 P199 X Y Z B,Work offsets,"Extra work offset P199: X #17961, Y #17962, Z #17963, B #17964.",Read/Write,G10 L20 P199.,G54.1; extra offset
+#17981-#17984,G54.1 P200 X Y Z B,Work offsets,"Extra work offset P200: X #17981, Y #17982, Z #17983, B #17984.",Read/Write,G10 L20 P200.,G54.1; extra offset
+#18001-#18004,G54.1 P201 X Y Z B,Work offsets,"Extra work offset P201: X #18001, Y #18002, Z #18003, B #18004.",Read/Write,G10 L20 P201.,G54.1; extra offset
+#18021-#18024,G54.1 P202 X Y Z B,Work offsets,"Extra work offset P202: X #18021, Y #18022, Z #18023, B #18024.",Read/Write,G10 L20 P202.,G54.1; extra offset
+#18041-#18044,G54.1 P203 X Y Z B,Work offsets,"Extra work offset P203: X #18041, Y #18042, Z #18043, B #18044.",Read/Write,G10 L20 P203.,G54.1; extra offset
+#18061-#18064,G54.1 P204 X Y Z B,Work offsets,"Extra work offset P204: X #18061, Y #18062, Z #18063, B #18064.",Read/Write,G10 L20 P204.,G54.1; extra offset
+#18081-#18084,G54.1 P205 X Y Z B,Work offsets,"Extra work offset P205: X #18081, Y #18082, Z #18083, B #18084.",Read/Write,G10 L20 P205.,G54.1; extra offset
+#18101-#18104,G54.1 P206 X Y Z B,Work offsets,"Extra work offset P206: X #18101, Y #18102, Z #18103, B #18104.",Read/Write,G10 L20 P206.,G54.1; extra offset
+#18121-#18124,G54.1 P207 X Y Z B,Work offsets,"Extra work offset P207: X #18121, Y #18122, Z #18123, B #18124.",Read/Write,G10 L20 P207.,G54.1; extra offset
+#18141-#18144,G54.1 P208 X Y Z B,Work offsets,"Extra work offset P208: X #18141, Y #18142, Z #18143, B #18144.",Read/Write,G10 L20 P208.,G54.1; extra offset
+#18161-#18164,G54.1 P209 X Y Z B,Work offsets,"Extra work offset P209: X #18161, Y #18162, Z #18163, B #18164.",Read/Write,G10 L20 P209.,G54.1; extra offset
+#18181-#18184,G54.1 P210 X Y Z B,Work offsets,"Extra work offset P210: X #18181, Y #18182, Z #18183, B #18184.",Read/Write,G10 L20 P210.,G54.1; extra offset
+#18201-#18204,G54.1 P211 X Y Z B,Work offsets,"Extra work offset P211: X #18201, Y #18202, Z #18203, B #18204.",Read/Write,G10 L20 P211.,G54.1; extra offset
+#18221-#18224,G54.1 P212 X Y Z B,Work offsets,"Extra work offset P212: X #18221, Y #18222, Z #18223, B #18224.",Read/Write,G10 L20 P212.,G54.1; extra offset
+#18241-#18244,G54.1 P213 X Y Z B,Work offsets,"Extra work offset P213: X #18241, Y #18242, Z #18243, B #18244.",Read/Write,G10 L20 P213.,G54.1; extra offset
+#18261-#18264,G54.1 P214 X Y Z B,Work offsets,"Extra work offset P214: X #18261, Y #18262, Z #18263, B #18264.",Read/Write,G10 L20 P214.,G54.1; extra offset
+#18281-#18284,G54.1 P215 X Y Z B,Work offsets,"Extra work offset P215: X #18281, Y #18282, Z #18283, B #18284.",Read/Write,G10 L20 P215.,G54.1; extra offset
+#18301-#18304,G54.1 P216 X Y Z B,Work offsets,"Extra work offset P216: X #18301, Y #18302, Z #18303, B #18304.",Read/Write,G10 L20 P216.,G54.1; extra offset
+#18321-#18324,G54.1 P217 X Y Z B,Work offsets,"Extra work offset P217: X #18321, Y #18322, Z #18323, B #18324.",Read/Write,G10 L20 P217.,G54.1; extra offset
+#18341-#18344,G54.1 P218 X Y Z B,Work offsets,"Extra work offset P218: X #18341, Y #18342, Z #18343, B #18344.",Read/Write,G10 L20 P218.,G54.1; extra offset
+#18361-#18364,G54.1 P219 X Y Z B,Work offsets,"Extra work offset P219: X #18361, Y #18362, Z #18363, B #18364.",Read/Write,G10 L20 P219.,G54.1; extra offset
+#18381-#18384,G54.1 P220 X Y Z B,Work offsets,"Extra work offset P220: X #18381, Y #18382, Z #18383, B #18384.",Read/Write,G10 L20 P220.,G54.1; extra offset
+#18401-#18404,G54.1 P221 X Y Z B,Work offsets,"Extra work offset P221: X #18401, Y #18402, Z #18403, B #18404.",Read/Write,G10 L20 P221.,G54.1; extra offset
+#18421-#18424,G54.1 P222 X Y Z B,Work offsets,"Extra work offset P222: X #18421, Y #18422, Z #18423, B #18424.",Read/Write,G10 L20 P222.,G54.1; extra offset
+#18441-#18444,G54.1 P223 X Y Z B,Work offsets,"Extra work offset P223: X #18441, Y #18442, Z #18443, B #18444.",Read/Write,G10 L20 P223.,G54.1; extra offset
+#18461-#18464,G54.1 P224 X Y Z B,Work offsets,"Extra work offset P224: X #18461, Y #18462, Z #18463, B #18464.",Read/Write,G10 L20 P224.,G54.1; extra offset
+#18481-#18484,G54.1 P225 X Y Z B,Work offsets,"Extra work offset P225: X #18481, Y #18482, Z #18483, B #18484.",Read/Write,G10 L20 P225.,G54.1; extra offset
+#18501-#18504,G54.1 P226 X Y Z B,Work offsets,"Extra work offset P226: X #18501, Y #18502, Z #18503, B #18504.",Read/Write,G10 L20 P226.,G54.1; extra offset
+#18521-#18524,G54.1 P227 X Y Z B,Work offsets,"Extra work offset P227: X #18521, Y #18522, Z #18523, B #18524.",Read/Write,G10 L20 P227.,G54.1; extra offset
+#18541-#18544,G54.1 P228 X Y Z B,Work offsets,"Extra work offset P228: X #18541, Y #18542, Z #18543, B #18544.",Read/Write,G10 L20 P228.,G54.1; extra offset
+#18561-#18564,G54.1 P229 X Y Z B,Work offsets,"Extra work offset P229: X #18561, Y #18562, Z #18563, B #18564.",Read/Write,G10 L20 P229.,G54.1; extra offset
+#18581-#18584,G54.1 P230 X Y Z B,Work offsets,"Extra work offset P230: X #18581, Y #18582, Z #18583, B #18584.",Read/Write,G10 L20 P230.,G54.1; extra offset
+#18601-#18604,G54.1 P231 X Y Z B,Work offsets,"Extra work offset P231: X #18601, Y #18602, Z #18603, B #18604.",Read/Write,G10 L20 P231.,G54.1; extra offset
+#18621-#18624,G54.1 P232 X Y Z B,Work offsets,"Extra work offset P232: X #18621, Y #18622, Z #18623, B #18624.",Read/Write,G10 L20 P232.,G54.1; extra offset
+#18641-#18644,G54.1 P233 X Y Z B,Work offsets,"Extra work offset P233: X #18641, Y #18642, Z #18643, B #18644.",Read/Write,G10 L20 P233.,G54.1; extra offset
+#18661-#18664,G54.1 P234 X Y Z B,Work offsets,"Extra work offset P234: X #18661, Y #18662, Z #18663, B #18664.",Read/Write,G10 L20 P234.,G54.1; extra offset
+#18681-#18684,G54.1 P235 X Y Z B,Work offsets,"Extra work offset P235: X #18681, Y #18682, Z #18683, B #18684.",Read/Write,G10 L20 P235.,G54.1; extra offset
+#18701-#18704,G54.1 P236 X Y Z B,Work offsets,"Extra work offset P236: X #18701, Y #18702, Z #18703, B #18704.",Read/Write,G10 L20 P236.,G54.1; extra offset
+#18721-#18724,G54.1 P237 X Y Z B,Work offsets,"Extra work offset P237: X #18721, Y #18722, Z #18723, B #18724.",Read/Write,G10 L20 P237.,G54.1; extra offset
+#18741-#18744,G54.1 P238 X Y Z B,Work offsets,"Extra work offset P238: X #18741, Y #18742, Z #18743, B #18744.",Read/Write,G10 L20 P238.,G54.1; extra offset
+#18761-#18764,G54.1 P239 X Y Z B,Work offsets,"Extra work offset P239: X #18761, Y #18762, Z #18763, B #18764.",Read/Write,G10 L20 P239.,G54.1; extra offset
+#18781-#18784,G54.1 P240 X Y Z B,Work offsets,"Extra work offset P240: X #18781, Y #18782, Z #18783, B #18784.",Read/Write,G10 L20 P240.,G54.1; extra offset
+#18801-#18804,G54.1 P241 X Y Z B,Work offsets,"Extra work offset P241: X #18801, Y #18802, Z #18803, B #18804.",Read/Write,G10 L20 P241.,G54.1; extra offset
+#18821-#18824,G54.1 P242 X Y Z B,Work offsets,"Extra work offset P242: X #18821, Y #18822, Z #18823, B #18824.",Read/Write,G10 L20 P242.,G54.1; extra offset
+#18841-#18844,G54.1 P243 X Y Z B,Work offsets,"Extra work offset P243: X #18841, Y #18842, Z #18843, B #18844.",Read/Write,G10 L20 P243.,G54.1; extra offset
+#18861-#18864,G54.1 P244 X Y Z B,Work offsets,"Extra work offset P244: X #18861, Y #18862, Z #18863, B #18864.",Read/Write,G10 L20 P244.,G54.1; extra offset
+#18881-#18884,G54.1 P245 X Y Z B,Work offsets,"Extra work offset P245: X #18881, Y #18882, Z #18883, B #18884.",Read/Write,G10 L20 P245.,G54.1; extra offset
+#18901-#18904,G54.1 P246 X Y Z B,Work offsets,"Extra work offset P246: X #18901, Y #18902, Z #18903, B #18904.",Read/Write,G10 L20 P246.,G54.1; extra offset
+#18921-#18924,G54.1 P247 X Y Z B,Work offsets,"Extra work offset P247: X #18921, Y #18922, Z #18923, B #18924.",Read/Write,G10 L20 P247.,G54.1; extra offset
+#18941-#18944,G54.1 P248 X Y Z B,Work offsets,"Extra work offset P248: X #18941, Y #18942, Z #18943, B #18944.",Read/Write,G10 L20 P248.,G54.1; extra offset
+#18961-#18964,G54.1 P249 X Y Z B,Work offsets,"Extra work offset P249: X #18961, Y #18962, Z #18963, B #18964.",Read/Write,G10 L20 P249.,G54.1; extra offset
+#18981-#18984,G54.1 P250 X Y Z B,Work offsets,"Extra work offset P250: X #18981, Y #18982, Z #18983, B #18984.",Read/Write,G10 L20 P250.,G54.1; extra offset
+#19001-#19004,G54.1 P251 X Y Z B,Work offsets,"Extra work offset P251: X #19001, Y #19002, Z #19003, B #19004.",Read/Write,G10 L20 P251.,G54.1; extra offset
+#19021-#19024,G54.1 P252 X Y Z B,Work offsets,"Extra work offset P252: X #19021, Y #19022, Z #19023, B #19024.",Read/Write,G10 L20 P252.,G54.1; extra offset
+#19041-#19044,G54.1 P253 X Y Z B,Work offsets,"Extra work offset P253: X #19041, Y #19042, Z #19043, B #19044.",Read/Write,G10 L20 P253.,G54.1; extra offset
+#19061-#19064,G54.1 P254 X Y Z B,Work offsets,"Extra work offset P254: X #19061, Y #19062, Z #19063, B #19064.",Read/Write,G10 L20 P254.,G54.1; extra offset
+#19081-#19084,G54.1 P255 X Y Z B,Work offsets,"Extra work offset P255: X #19081, Y #19082, Z #19083, B #19084.",Read/Write,G10 L20 P255.,G54.1; extra offset
+#19101-#19104,G54.1 P256 X Y Z B,Work offsets,"Extra work offset P256: X #19101, Y #19102, Z #19103, B #19104.",Read/Write,G10 L20 P256.,G54.1; extra offset
+#19121-#19124,G54.1 P257 X Y Z B,Work offsets,"Extra work offset P257: X #19121, Y #19122, Z #19123, B #19124.",Read/Write,G10 L20 P257.,G54.1; extra offset
+#19141-#19144,G54.1 P258 X Y Z B,Work offsets,"Extra work offset P258: X #19141, Y #19142, Z #19143, B #19144.",Read/Write,G10 L20 P258.,G54.1; extra offset
+#19161-#19164,G54.1 P259 X Y Z B,Work offsets,"Extra work offset P259: X #19161, Y #19162, Z #19163, B #19164.",Read/Write,G10 L20 P259.,G54.1; extra offset
+#19181-#19184,G54.1 P260 X Y Z B,Work offsets,"Extra work offset P260: X #19181, Y #19182, Z #19183, B #19184.",Read/Write,G10 L20 P260.,G54.1; extra offset
+#19201-#19204,G54.1 P261 X Y Z B,Work offsets,"Extra work offset P261: X #19201, Y #19202, Z #19203, B #19204.",Read/Write,G10 L20 P261.,G54.1; extra offset
+#19221-#19224,G54.1 P262 X Y Z B,Work offsets,"Extra work offset P262: X #19221, Y #19222, Z #19223, B #19224.",Read/Write,G10 L20 P262.,G54.1; extra offset
+#19241-#19244,G54.1 P263 X Y Z B,Work offsets,"Extra work offset P263: X #19241, Y #19242, Z #19243, B #19244.",Read/Write,G10 L20 P263.,G54.1; extra offset
+#19261-#19264,G54.1 P264 X Y Z B,Work offsets,"Extra work offset P264: X #19261, Y #19262, Z #19263, B #19264.",Read/Write,G10 L20 P264.,G54.1; extra offset
+#19281-#19284,G54.1 P265 X Y Z B,Work offsets,"Extra work offset P265: X #19281, Y #19282, Z #19283, B #19284.",Read/Write,G10 L20 P265.,G54.1; extra offset
+#19301-#19304,G54.1 P266 X Y Z B,Work offsets,"Extra work offset P266: X #19301, Y #19302, Z #19303, B #19304.",Read/Write,G10 L20 P266.,G54.1; extra offset
+#19321-#19324,G54.1 P267 X Y Z B,Work offsets,"Extra work offset P267: X #19321, Y #19322, Z #19323, B #19324.",Read/Write,G10 L20 P267.,G54.1; extra offset
+#19341-#19344,G54.1 P268 X Y Z B,Work offsets,"Extra work offset P268: X #19341, Y #19342, Z #19343, B #19344.",Read/Write,G10 L20 P268.,G54.1; extra offset
+#19361-#19364,G54.1 P269 X Y Z B,Work offsets,"Extra work offset P269: X #19361, Y #19362, Z #19363, B #19364.",Read/Write,G10 L20 P269.,G54.1; extra offset
+#19381-#19384,G54.1 P270 X Y Z B,Work offsets,"Extra work offset P270: X #19381, Y #19382, Z #19383, B #19384.",Read/Write,G10 L20 P270.,G54.1; extra offset
+#19401-#19404,G54.1 P271 X Y Z B,Work offsets,"Extra work offset P271: X #19401, Y #19402, Z #19403, B #19404.",Read/Write,G10 L20 P271.,G54.1; extra offset
+#19421-#19424,G54.1 P272 X Y Z B,Work offsets,"Extra work offset P272: X #19421, Y #19422, Z #19423, B #19424.",Read/Write,G10 L20 P272.,G54.1; extra offset
+#19441-#19444,G54.1 P273 X Y Z B,Work offsets,"Extra work offset P273: X #19441, Y #19442, Z #19443, B #19444.",Read/Write,G10 L20 P273.,G54.1; extra offset
+#19461-#19464,G54.1 P274 X Y Z B,Work offsets,"Extra work offset P274: X #19461, Y #19462, Z #19463, B #19464.",Read/Write,G10 L20 P274.,G54.1; extra offset
+#19481-#19484,G54.1 P275 X Y Z B,Work offsets,"Extra work offset P275: X #19481, Y #19482, Z #19483, B #19484.",Read/Write,G10 L20 P275.,G54.1; extra offset
+#19501-#19504,G54.1 P276 X Y Z B,Work offsets,"Extra work offset P276: X #19501, Y #19502, Z #19503, B #19504.",Read/Write,G10 L20 P276.,G54.1; extra offset
+#19521-#19524,G54.1 P277 X Y Z B,Work offsets,"Extra work offset P277: X #19521, Y #19522, Z #19523, B #19524.",Read/Write,G10 L20 P277.,G54.1; extra offset
+#19541-#19544,G54.1 P278 X Y Z B,Work offsets,"Extra work offset P278: X #19541, Y #19542, Z #19543, B #19544.",Read/Write,G10 L20 P278.,G54.1; extra offset
+#19561-#19564,G54.1 P279 X Y Z B,Work offsets,"Extra work offset P279: X #19561, Y #19562, Z #19563, B #19564.",Read/Write,G10 L20 P279.,G54.1; extra offset
+#19581-#19584,G54.1 P280 X Y Z B,Work offsets,"Extra work offset P280: X #19581, Y #19582, Z #19583, B #19584.",Read/Write,G10 L20 P280.,G54.1; extra offset
+#19601-#19604,G54.1 P281 X Y Z B,Work offsets,"Extra work offset P281: X #19601, Y #19602, Z #19603, B #19604.",Read/Write,G10 L20 P281.,G54.1; extra offset
+#19621-#19624,G54.1 P282 X Y Z B,Work offsets,"Extra work offset P282: X #19621, Y #19622, Z #19623, B #19624.",Read/Write,G10 L20 P282.,G54.1; extra offset
+#19641-#19644,G54.1 P283 X Y Z B,Work offsets,"Extra work offset P283: X #19641, Y #19642, Z #19643, B #19644.",Read/Write,G10 L20 P283.,G54.1; extra offset
+#19661-#19664,G54.1 P284 X Y Z B,Work offsets,"Extra work offset P284: X #19661, Y #19662, Z #19663, B #19664.",Read/Write,G10 L20 P284.,G54.1; extra offset
+#19681-#19684,G54.1 P285 X Y Z B,Work offsets,"Extra work offset P285: X #19681, Y #19682, Z #19683, B #19684.",Read/Write,G10 L20 P285.,G54.1; extra offset
+#19701-#19704,G54.1 P286 X Y Z B,Work offsets,"Extra work offset P286: X #19701, Y #19702, Z #19703, B #19704.",Read/Write,G10 L20 P286.,G54.1; extra offset
+#19721-#19724,G54.1 P287 X Y Z B,Work offsets,"Extra work offset P287: X #19721, Y #19722, Z #19723, B #19724.",Read/Write,G10 L20 P287.,G54.1; extra offset
+#19741-#19744,G54.1 P288 X Y Z B,Work offsets,"Extra work offset P288: X #19741, Y #19742, Z #19743, B #19744.",Read/Write,G10 L20 P288.,G54.1; extra offset
+#19761-#19764,G54.1 P289 X Y Z B,Work offsets,"Extra work offset P289: X #19761, Y #19762, Z #19763, B #19764.",Read/Write,G10 L20 P289.,G54.1; extra offset
+#19781-#19784,G54.1 P290 X Y Z B,Work offsets,"Extra work offset P290: X #19781, Y #19782, Z #19783, B #19784.",Read/Write,G10 L20 P290.,G54.1; extra offset
+#19801-#19804,G54.1 P291 X Y Z B,Work offsets,"Extra work offset P291: X #19801, Y #19802, Z #19803, B #19804.",Read/Write,G10 L20 P291.,G54.1; extra offset
+#19821-#19824,G54.1 P292 X Y Z B,Work offsets,"Extra work offset P292: X #19821, Y #19822, Z #19823, B #19824.",Read/Write,G10 L20 P292.,G54.1; extra offset
+#19841-#19844,G54.1 P293 X Y Z B,Work offsets,"Extra work offset P293: X #19841, Y #19842, Z #19843, B #19844.",Read/Write,G10 L20 P293.,G54.1; extra offset
+#19861-#19864,G54.1 P294 X Y Z B,Work offsets,"Extra work offset P294: X #19861, Y #19862, Z #19863, B #19864.",Read/Write,G10 L20 P294.,G54.1; extra offset
+#19881-#19884,G54.1 P295 X Y Z B,Work offsets,"Extra work offset P295: X #19881, Y #19882, Z #19883, B #19884.",Read/Write,G10 L20 P295.,G54.1; extra offset
+#19901-#19904,G54.1 P296 X Y Z B,Work offsets,"Extra work offset P296: X #19901, Y #19902, Z #19903, B #19904.",Read/Write,G10 L20 P296.,G54.1; extra offset
+#19921-#19924,G54.1 P297 X Y Z B,Work offsets,"Extra work offset P297: X #19921, Y #19922, Z #19923, B #19924.",Read/Write,G10 L20 P297.,G54.1; extra offset
+#19941-#19944,G54.1 P298 X Y Z B,Work offsets,"Extra work offset P298: X #19941, Y #19942, Z #19943, B #19944.",Read/Write,G10 L20 P298.,G54.1; extra offset
+#19961-#19964,G54.1 P299 X Y Z B,Work offsets,"Extra work offset P299: X #19961, Y #19962, Z #19963, B #19964.",Read/Write,G10 L20 P299.,G54.1; extra offset
+#19981-#19984,G54.1 P300 X Y Z B,Work offsets,"Extra work offset P300: X #19981, Y #19982, Z #19983, B #19984.",Read/Write,G10 L20 P300.,G54.1; extra offset
+#98001-#98029,GI Drilling data,GI Drilling (your F5),Used by the Makino GI Drilling option (O9017-O9019) while it runs. #98001-#98009 hold the modal G codes and feed to restore.,Read/Write,Cleared by O9097 when the cycle ends. Do not use these in your own programs.,GI drilling; O9097; 98000

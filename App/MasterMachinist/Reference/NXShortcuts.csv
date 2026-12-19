@@ -1,0 +1,85 @@
+Group,Keys,Command,Notes
+File,Ctrl+N,New,Start a new part or file.
+File,Ctrl+O,Open,Open a part.
+File,Ctrl+S,Save,Save the work part.
+File,Ctrl+Shift+A,Save As,Save the work part under a new name.
+File,Ctrl+P,Plot,Plot or print the drawing.
+File,Ctrl+U,Execute NX Open,Run an NX Open program.
+File,Ctrl+G,Execute Grip,Run a GRIP program.
+File,Ctrl+Shift+G,Debug Grip,Run a GRIP program in debug mode.
+Edit,Ctrl+Z,Undo,Undo the last change.
+Edit,Ctrl+Y,Redo,Redo the change you undid.
+Edit,Ctrl+X,Cut,
+Edit,Ctrl+C,Copy,
+Edit,Ctrl+V,Paste,
+Edit,Ctrl+D,Delete,Delete the selected objects. The Delete key works too.
+Edit,Ctrl+A,Select All,
+Edit,Ctrl+T,Move Object,Move or copy the selected objects.
+Edit,Ctrl+J,Object Display,"Change color, layer, line type, and translucency of selected objects."
+Show and hide,Ctrl+B,Hide,Hide the selected objects.
+Show and hide,Ctrl+Shift+K,Show,Pick hidden objects to show again.
+Show and hide,Ctrl+Shift+U,Show All,Show every hidden object.
+Show and hide,Ctrl+Shift+B,Invert Shown and Hidden,Hide what is shown and show what is hidden.
+Show and hide,Ctrl+W,Show and Hide,"Show or hide by type (solids, sheets, curves, sketches...)."
+Show and hide,Ctrl+Shift+I,Immediate Hide,Each object you pick hides right away.
+Selection,Shift+F,Top priority: Feature,Clicks pick features first.
+Selection,Shift+G,Top priority: Face,Clicks pick faces first.
+Selection,Shift+B,Top priority: Body,Clicks pick bodies first.
+Selection,Shift+E,Top priority: Edge,Clicks pick edges first.
+Selection,Shift+C,Top priority: Component,Clicks pick components first (assemblies).
+View,Ctrl+F,Fit,Fit the whole part in the view.
+View,F6,Zoom,Drag a box to zoom.
+View,F7,Rotate,Drag to rotate the view.
+View,F5,Refresh,Redraw the screen.
+View,F8,Snap View,Snap to the nearest standard view. Hold the middle mouse while rotating and press F8.
+View,Ctrl+F8,Reset Orientation,
+View,Ctrl+H,Edit Section,Cut a section view through the part.
+View,Ctrl+Shift+F,Fit All Views,Fit every view in the layout.
+View,Ctrl+Shift+N,New Layout,
+View,Ctrl+Shift+O,Open Layout,
+View,Ctrl+Shift+H,High Quality Image,
+View,Ctrl+F2,Set Rotation Reference,Pick the point the view rotates about.
+View,Ctrl+F3,Clear Rotation Reference,
+View,F3,Show or Hide Dialog,Hide the open dialog to see the part. Press again to bring it back.
+View,F11,Maximize Resource Bar Tab,
+Orient view,Home,Trimetric,
+Orient view,End,Isometric,
+Orient view,Ctrl+Alt+T,Top,
+Orient view,Ctrl+Alt+F,Front,
+Orient view,Ctrl+Alt+R,Right,
+Orient view,Ctrl+Alt+L,Left,
+Orient view,Shift+F8,Normal to Sketch,Look straight at the sketch plane.
+Sketch,Z,Profile,Lines and arcs in one string.
+Sketch,L,Line,
+Sketch,A,Arc,
+Sketch,O,Circle,
+Sketch,R,Rectangle,
+Sketch,F,Fillet,
+Sketch,T,Quick Trim,
+Sketch,E,Quick Extend,
+Sketch,D,Rapid Dimension,
+Sketch,C,Geometric Constraints,
+Sketch,Ctrl+Q,Finish Sketch,
+Modeling,X,Extrude,
+Modeling,W,WCS Display,Show or hide the work coordinate system.
+Modeling,Ctrl+E,Expressions,Edit part expressions (dimensions and formulas).
+Modeling,Ctrl+L,Layer Settings,
+Modeling,Ctrl+I,Object Information,Show information about the selected object.
+Modeling,Ctrl+Shift+S,Information Window,
+Applications,Ctrl+M,Modeling,
+Applications,Ctrl+Alt+M,Manufacturing,Switch to CAM.
+Applications,Ctrl+Shift+D,Drafting,
+Applications,Ctrl+Shift+M,Sheet Metal,
+Applications,Ctrl+Alt+S,Shape Studio,
+Applications,Ctrl+Alt+I,Inspection,
+Tools,F4,Repeat Command,Open the list of recent commands.
+Tools,Ctrl+1,Customize,Add buttons and change shortcut keys.
+Tools,Alt+F8,Play Journal,
+Tools,Alt+F11,Edit Journal,
+Tools,Ctrl+Shift+R,Record Macro,
+Tools,Ctrl+Shift+P,Play Macro,
+Preferences,Ctrl+2,User Interface,
+Preferences,Ctrl+Shift+V,Visualization,
+Preferences,Ctrl+Shift+T,Selection,
+Preferences,Ctrl+Shift+J,Object,
+Help,F1,Contextual Help,Help for the open dialog or command.
