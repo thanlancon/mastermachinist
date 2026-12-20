@@ -19,7 +19,12 @@ final class SmokeUITests: XCTestCase {
         clearAndType(name, "Half inch EM", in: app)
         clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
         // A new end mill starts with 4 flutes. This one is a 2 flute.
-        replaceText(app.textFields["field-Flutes"], "2")
+        hideKeyboard(app)
+        let flutes = app.textFields["field-Flutes"]
+        XCTAssertTrue(flutes.waitForExistence(timeout: 5))
+        flutes.tap()
+        flutes.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        flutes.typeText("2")
         hideKeyboard(app)
         capture("02-end-mill-editor", app: app)
         let saveTool = app.buttons["save-tool"]
