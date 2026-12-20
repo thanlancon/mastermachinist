@@ -138,6 +138,7 @@ struct RootView: View {
             if UnitSystem(rawValue: unitRaw) == nil {
                 unitRaw = preference.defaultUnit.rawValue
             }
+            HiddenDigitsCleanup.runOnce(context: context, book: FeedsStore.shared.book, unit: UnitSystem(rawValue: unitRaw) ?? .inch)
         }
         .onChange(of: unitRaw) { _, newValue in
             // Backups and new tools still read the Settings default, so keep it the same as the app-wide choice.
@@ -148,5 +149,34 @@ struct RootView: View {
                 context.saveOrReport()
             }
         }
+    }
+}
+
+/// Before 1.33, speeds filled from the Materials list were saved unrounded (an IPR of 0.003536 showed as 0.0035,
+/// and the IPM used the hidden digits). Once, round the saved values that are still those untouched defaults.
+enum HiddenDigitsCleanup {
+    static let key = "hiddenDigitsCleanup.v1"
+
+    @MainActor
+    static func runOnce(context: ModelContext, book: CutMaterialBook, unit: UnitSystem) {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: key) else { return }
+        defaults.set(true, forKey: key)
+        guard let rows = try? context.fetch(FetchDescriptor<SDMaterial>()) else { return }
+        var changed = false
+        for row in rows {
+            guard let tool = row.tool,
+                  let source = ToolSpeedDefaultsMath.source(id: row.sourceMaterialID, name: row.name, in: book),
+                  let exact = ToolSpeedDefaultsMath.exactDefaults(kind: tool.kind, diameterInches: tool.cuttingDiameterInches,
+                                                                  flutes: tool.fluteCount, pitchInches: tool.pitchInches,
+                                                                  toolMaterial: tool.toolMaterial, material: source.values)
+            else { continue }
+            var snapshot = row.snapshot()
+            if ToolSpeedDefaultsMath.roundUntouchedDefaults(&snapshot, exact: exact, unit: unit) {
+                row.apply(snapshot)
+                changed = true
+            }
+        }
+        if changed { context.saveOrReport() }
     }
 }

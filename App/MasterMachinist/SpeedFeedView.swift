@@ -44,7 +44,7 @@ struct SpeedFeedScreen: View {
     }
 
     private var resolved: SpeedFeedResolved {
-        SpeedFeedResolved(state: state, tool: tool, toolMaterial: toolMaterial, bookMaterial: bookMaterial, book: store.book)
+        SpeedFeedResolved(state: state, tool: tool, toolMaterial: toolMaterial, bookMaterial: bookMaterial, book: store.book, unit: unit)
     }
 
     var body: some View {
@@ -928,7 +928,10 @@ struct SpeedFeedResolved {
     private var materialChip = 0.0
     private var docText = ""
 
-    init(state: SpeedFeedState, tool: SDTool?, toolMaterial: SDMaterial?, bookMaterial: CutMaterial?, book: CutMaterialBook) {
+    init(state: SpeedFeedState, tool: SDTool?, toolMaterial: SDMaterial?, bookMaterial: CutMaterial?, book: CutMaterialBook,
+         unit: UnitSystem = .inch) {
+        // Filled-in values are rounded to the digits shown, so the result is what the numbers on screen give.
+        let shown = { (inches: Double) in ShownNumber.length(inches, unit) }
         var i = SpeedFeedInput(kind: state.kind, millCut: state.millCut, latheCut: state.latheCut)
         let mill = state.kind == .mill
 
@@ -982,8 +985,8 @@ struct SpeedFeedResolved {
             set(.feedPerRev, 0, label: "material", text: where_)
             if tool.kind == .endMill {
                 let d = i.diameter
-                i.depthOfCut = material.depthOfCutInches > 0 ? material.depthOfCutInches : d * ToolSpeedDefaultsMath.millOperation.depthFraction
-                i.widthOfCut = material.widthOfCutInches > 0 ? material.widthOfCutInches : d * ToolSpeedDefaultsMath.millOperation.widthFraction
+                i.depthOfCut = material.depthOfCutInches > 0 ? material.depthOfCutInches : shown(d * ToolSpeedDefaultsMath.millOperation.depthFraction)
+                i.widthOfCut = material.widthOfCutInches > 0 ? material.widthOfCutInches : shown(d * ToolSpeedDefaultsMath.millOperation.widthFraction)
                 set(.depthOfCut, 0, label: material.depthOfCutInches > 0 ? "material" : "default",
                     text: material.depthOfCutInches > 0 ? where_ : "Default: 1 × D (the material has no depth of cut).")
                 set(.widthOfCut, 0, label: material.widthOfCutInches > 0 ? "material" : "default",
@@ -1004,20 +1007,20 @@ struct SpeedFeedResolved {
                 let kind: ToolKind = state.millCut == .drill ? .drill : (state.millCut == .tap ? .tap : .endMill)
                 if let defaults = ToolSpeedDefaultsMath.defaults(kind: kind, diameterInches: d > 0 ? d : 0.5,
                                                                  flutes: max(1, state.typed(.flutes).map { Int($0) } ?? i.flutes),
-                                                                 pitchInches: i.pitch, toolMaterial: toolMat, material: v) {
+                                                                 pitchInches: i.pitch, toolMaterial: toolMat, material: v, unit: unit) {
                     i.surfaceFeetPerMinute = defaults.surfaceFeetPerMinute
                     i.chip = defaults.chipInches
                     if kind == .endMill, d > 0 {
-                        i.depthOfCut = d * ToolSpeedDefaultsMath.millOperation.depthFraction
-                        i.widthOfCut = d * ToolSpeedDefaultsMath.millOperation.widthFraction
+                        i.depthOfCut = shown(d * ToolSpeedDefaultsMath.millOperation.depthFraction)
+                        i.widthOfCut = shown(d * ToolSpeedDefaultsMath.millOperation.widthFraction)
                         set(.depthOfCut, 0, label: "default", text: "Default: 1 × D.")
                         set(.widthOfCut, 0, label: "default", text: "Default: 0.4 × D.")
                     }
                 }
             } else {
-                i.surfaceFeetPerMinute = toolMat == .carbide ? v.turnCarbideSFM : v.turnHSSSFM
-                i.chip = v.turnFeed
-                i.depthOfCut = TurningOperation.rough.depthOfCut
+                i.surfaceFeetPerMinute = ShownNumber.surface(toolMat == .carbide ? v.turnCarbideSFM : v.turnHSSSFM, unit)
+                i.chip = shown(v.turnFeed)
+                i.depthOfCut = shown(TurningOperation.rough.depthOfCut)
                 set(.depthOfCut, 0, label: "default", text: "Default: 0.100 in per side, a roughing pass.")
             }
             set(.surfaceSpeed, 0, label: "material", text: where_)

@@ -377,7 +377,7 @@ public enum SpeedFeedMath {
                 noFeedLimit.maxIPM = 0
                 used = TurningMath.solve(input: turning, machine: noFeedLimit, manual: manual) ?? free
                 if machine.maxIPM > 0, input.pitch > 0, used.feedRate > machine.maxIPM {
-                    manual.rpm = machine.maxIPM / input.pitch
+                    manual.rpm = (machine.maxIPM / input.pitch).rounded(.down)
                     used = TurningMath.solve(input: turning, machine: noFeedLimit, manual: manual) ?? used
                     used.limitedBy.append(.maxIPM)
                 }

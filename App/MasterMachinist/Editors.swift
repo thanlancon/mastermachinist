@@ -578,7 +578,7 @@ final class MaterialEditorModel: ObservableObject {
     /// The Materials list values for this tool's size and tool material, or nil when the tool has no size yet.
     func defaults(for values: CutMaterialValues) -> ToolSpeedDefaults? {
         ToolSpeedDefaultsMath.defaults(kind: kind, diameterInches: diameterInches, flutes: flutes,
-                                       pitchInches: pitchInches, toolMaterial: toolMaterial, material: values)
+                                       pitchInches: pitchInches, toolMaterial: toolMaterial, material: values, unit: unit)
     }
 
     /// Puts back the default speed, feed, DOC, WOC, and peck. Name, notes, and thread % stay.

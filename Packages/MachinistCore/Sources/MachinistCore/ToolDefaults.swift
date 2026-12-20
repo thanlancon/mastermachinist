@@ -22,12 +22,68 @@ public struct ToolSpeedDefaults: Equatable, Sendable {
     }
 }
 
+extension ToolSpeedDefaults {
+    /// The same values rounded to what the screens show in `unit`: surface speed to a whole sfm (or m/min),
+    /// chip and lengths to 4 decimals in inches (3 in mm). A filled-in value then works out exactly like
+    /// typing the number on screen, with no hidden decimals.
+    public func shown(in unit: UnitSystem) -> ToolSpeedDefaults {
+        ToolSpeedDefaults(
+            surfaceFeetPerMinute: ShownNumber.surface(surfaceFeetPerMinute, unit),
+            chipInches: ShownNumber.length(chipInches, unit),
+            depthOfCutInches: depthOfCutInches.map { ShownNumber.length($0, unit) },
+            widthOfCutInches: widthOfCutInches.map { ShownNumber.length($0, unit) },
+            peckInches: peckInches.map { ShownNumber.length($0, unit) }
+        )
+    }
+}
+
+/// Rounds a worked-out value to the digits the screens show, so what you see is what is used.
+public enum ShownNumber {
+    /// Inches in, inches out: rounded to 4 decimals in inches, or to 3 decimals of a millimetre.
+    public static func length(_ inches: Double, _ unit: UnitSystem) -> Double {
+        guard inches.isFinite else { return inches }
+        switch unit {
+        case .inch:
+            return (inches * 10_000).rounded() / 10_000
+        case .metric:
+            let mm = (UnitConversion.millimeters(inches: inches) * 1000).rounded() / 1000
+            return UnitConversion.inches(millimeters: mm)
+        }
+    }
+
+    /// ft/min in, ft/min out: a whole sfm, or a whole m/min.
+    public static func surface(_ sfm: Double, _ unit: UnitSystem) -> Double {
+        guard sfm.isFinite else { return sfm }
+        switch unit {
+        case .inch:
+            return sfm.rounded()
+        case .metric:
+            return UnitConversion.surfaceFeetPerMinute(metersPerMinute: UnitConversion.metersPerMinute(surfaceFeetPerMinute: sfm).rounded())
+        }
+    }
+}
+
 public enum ToolSpeedDefaultsMath {
     /// The operation a Library end mill starts from.
     public static let millOperation = MillOperation.profiling
 
     /// Nil when the tool has no size yet. Surface speed is 0 when the material has no speed for this tool material.
+    /// Values are rounded to what the screens show in `unit` (see `ToolSpeedDefaults.shown(in:)`).
     public static func defaults(
+        kind: ToolKind,
+        diameterInches: Double,
+        flutes: Int,
+        pitchInches: Double,
+        toolMaterial: CutToolMaterial,
+        material: CutMaterialValues,
+        unit: UnitSystem = .inch
+    ) -> ToolSpeedDefaults? {
+        exactDefaults(kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches,
+                      toolMaterial: toolMaterial, material: material)?.shown(in: unit)
+    }
+
+    /// The defaults as worked out, before rounding (what versions before 1.33 saved).
+    public static func exactDefaults(
         kind: ToolKind,
         diameterInches: Double,
         flutes: Int,
@@ -75,5 +131,25 @@ public enum ToolSpeedDefaultsMath {
         let wanted = LibraryText.normalize(name.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !wanted.isEmpty else { return nil }
         return book.materials.first { LibraryText.normalize($0.values.name) == wanted }
+    }
+
+    /// Saved values that are still the unrounded Materials list defaults (filled before 1.33) are rounded to what
+    /// the screens show, so the numbers on screen give the RPM and feed. Values the user typed are left alone.
+    /// True when something changed.
+    @discardableResult
+    public static func roundUntouchedDefaults(_ material: inout MaterialSnapshot, exact: ToolSpeedDefaults, unit: UnitSystem) -> Bool {
+        let shown = exact.shown(in: unit)
+        var changed = false
+        func fix(_ value: inout Double, _ exactValue: Double?, _ shownValue: Double?, tolerance: Double) {
+            guard let exactValue, let shownValue, value != 0, abs(value - exactValue) <= tolerance, value != shownValue else { return }
+            value = shownValue
+            changed = true
+        }
+        fix(&material.surfaceFeetPerMinute, exact.surfaceFeetPerMinute, shown.surfaceFeetPerMinute, tolerance: 1e-6)
+        fix(&material.chipInches, exact.chipInches, shown.chipInches, tolerance: 1e-9)
+        fix(&material.depthOfCutInches, exact.depthOfCutInches, shown.depthOfCutInches, tolerance: 1e-9)
+        fix(&material.widthOfCutInches, exact.widthOfCutInches, shown.widthOfCutInches, tolerance: 1e-9)
+        fix(&material.peckInches, exact.peckInches, shown.peckInches, tolerance: 1e-9)
+        return changed
     }
 }

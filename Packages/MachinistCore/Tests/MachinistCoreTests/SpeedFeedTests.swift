@@ -16,7 +16,7 @@ final class SpeedFeedTests: XCTestCase {
 
     func testOverMachineIsReportedNotChanged() throws {
         let r = try XCTUnwrap(SpeedFeedMath.solve(input: endMill, machine: trm20))
-        XCTAssertEqual(r.rpm, 1000 * 12 / (Double.pi * 0.25), accuracy: 1e-6)
+        XCTAssertEqual(r.rpm, 15279)
         XCTAssertEqual(r.feed, r.rpm * 3 * 0.004, accuracy: 1e-6)
         XCTAssertEqual(r.issues.map(\.reason), [.maxRPM, .maxIPM])
         XCTAssertTrue(r.isOver(.maxRPM))
@@ -43,7 +43,7 @@ final class SpeedFeedTests: XCTestCase {
     func testTapFeedIsPitchTimesRPM() throws {
         let tap = SpeedFeedInput(kind: .mill, millCut: .tap, diameter: 0.25, surfaceFeetPerMinute: 60, pitch: 0.05)
         let r = try XCTUnwrap(SpeedFeedMath.solve(input: tap, machine: nil))
-        XCTAssertEqual(r.rpm, 916.73, accuracy: 0.01)
+        XCTAssertEqual(r.rpm, 917)
         XCTAssertEqual(r.feed, r.rpm * 0.05, accuracy: 1e-9)
         XCTAssertNil(r.horsepower)
     }
@@ -52,7 +52,7 @@ final class SpeedFeedTests: XCTestCase {
         let trl16 = MachineProfile(name: "TRL16", limits: MachineLimits(maxRPM: 4000, maxHorsepower: 15), type: .lathe)
         let turn = SpeedFeedInput(kind: .lathe, latheCut: .turn, diameter: 0.5, surfaceFeetPerMinute: 600, chip: 0.008, depthOfCut: 0.05)
         let free = try XCTUnwrap(SpeedFeedMath.solve(input: turn, machine: trl16))
-        XCTAssertEqual(free.rpm, 4583.66, accuracy: 0.01)
+        XCTAssertEqual(free.rpm, 4584)
         XCTAssertEqual(free.issues.map(\.reason), [.maxRPM])
         let fit = try XCTUnwrap(SpeedFeedMath.solve(input: turn, machine: trl16, fit: true))
         XCTAssertEqual(fit.rpm, 4000)

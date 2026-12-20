@@ -647,7 +647,8 @@ final class CoreTests: XCTestCase {
         let mill = try XCTUnwrap(ToolSpeedDefaultsMath.defaults(kind: .endMill, diameterInches: 0.5, flutes: 3, pitchInches: 0, toolMaterial: .carbide, material: aluminum))
         XCTAssertEqual(mill.surfaceFeetPerMinute, 1000)
         let thinning = 0.5 / (2 * (0.2 * 0.5 - 0.2 * 0.2).squareRoot())
-        XCTAssertEqual(mill.chipInches, 0.004 * thinning, accuracy: 1e-9)
+        // Rounded to the 4 decimals shown.
+        XCTAssertEqual(mill.chipInches, (0.004 * thinning * 10_000).rounded() / 10_000, accuracy: 1e-12)
         XCTAssertEqual(mill.widthOfCutInches ?? 0, 0.2, accuracy: 1e-12)
         XCTAssertEqual(mill.depthOfCutInches ?? 0, 0.5, accuracy: 1e-12)
         XCTAssertEqual(CuttingMath.derive(kind: .endMill, diameterInches: 0.5, flutes: 3, pitchInches: 0,

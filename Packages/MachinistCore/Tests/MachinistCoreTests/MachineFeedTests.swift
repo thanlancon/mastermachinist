@@ -7,14 +7,14 @@ final class MachineFeedTests: XCTestCase {
                                           surfaceFeetPerMinute: 1000, chip: 0.004,
                                           depthOfCut: 0.5, widthOfCut: 0.25, unitPower: 0.3)
 
-    private var freeRPM: Double { 1000 * 12 / (Double.pi * 0.5) }
+    private var freeRPM: Double { (1000 * 12 / (Double.pi * 0.5)).rounded() }
 
     func testNoMachineUsesToolValues() throws {
         let r = try XCTUnwrap(MachineFeedMath.solve(input: endMill, machine: nil))
         XCTAssertEqual(r.rpm, freeRPM, accuracy: 1e-9)
         XCTAssertEqual(r.chip, 0.004, accuracy: 1e-12)
         XCTAssertEqual(r.feedRate, freeRPM * 0.012, accuracy: 1e-9)
-        XCTAssertEqual(r.materialRPM, r.rpm, accuracy: 1e-9)
+        XCTAssertEqual(r.materialRPM, r.rpm)
         XCTAssertTrue(r.limitedBy.isEmpty)
         XCTAssertEqual(try XCTUnwrap(r.horsepower), 0.125 * r.feedRate * 0.3, accuracy: 1e-9)
         XCTAssertNil(r.availableHorsepower)
