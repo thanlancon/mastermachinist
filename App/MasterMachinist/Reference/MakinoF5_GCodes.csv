@@ -1,0 +1,128 @@
+Code,Name,Group,Modal Group,Summary,Syntax,Letters,Example,Notes,Related,Keywords,Availability
+G0,Rapid positioning,Motion,01,Moves at rapid to the commanded point. Not for cutting.,G0 X_ Y_ Z_,X Y Z: end point,G0 G90 G54 X0. Y0.,Axes may not move in a straight line at rapid (dog-leg). Clear the part before rapid moves in X/Y.,G1,rapid; position; traverse,Standard
+G1,Linear feed move,Motion,01,Cuts in a straight line at feed rate F.,G1 X_ Y_ Z_ F_,X Y Z: end point; F: feed,G1 Z-.25 F20.,F is modal; it stays until changed.,G0; G2; G3,linear; feed; straight line; cut,Standard
+G2,"Circular move, clockwise",Motion,01,Cuts an arc clockwise in the active plane.,G2 X_ Y_ I_ J_ F_ or G2 X_ Y_ R_ F_,X Y: arc end point; I J K: arc center from the start point (incremental); R: radius; F: feed,G17 G2 X1. Y0. I.5 J0. F15.,"R+ = arc of 180 deg or less, R- = more than 180 deg. Use I J K for a full circle (R cannot do 360 deg). Clockwise is judged looking down the plane's third axis.",G3; G17; G18; G19,arc; circle; circular interpolation; CW; radius,Standard
+G3,"Circular move, counterclockwise",Motion,01,Cuts an arc counterclockwise in the active plane.,G3 X_ Y_ I_ J_ F_ or G3 X_ Y_ R_ F_,X Y: arc end point; I J K: arc center from the start point (incremental); R: radius; F: feed,G3 X0. Y1. I0. J.5 F15.,Same rules as G2 for R and full circles.,G2; G17,arc; circle; circular interpolation; CCW; radius,Standard
+G2.1,"Circular threading B, CW",Motion,01,"Circular threading move, clockwise.",,,,In the Makino G code table but marked not available on Pro5 (the newest control in that table).,G3.1,thread,Not on Pro5
+G3.1,"Circular threading B, CCW",Motion,01,"Circular threading move, counterclockwise.",,,,In the Makino G code table but marked not available on Pro5 (the newest control in that table).,G2.1,thread,Not on Pro5
+G2.2,"Involute interpolation, CW",Motion,01,"Moves along an involute curve, clockwise.",,,,Option.,G3.2,involute; gear,Option
+G3.2,"Involute interpolation, CCW",Motion,01,"Moves along an involute curve, counterclockwise.",,,,Option.,G2.2,involute; gear,Option
+G4,Dwell,Motion,00,Pauses for a set time before the next block.,G4 X_ or G4 P_,X: seconds (decimal allowed); P: milliseconds (no decimal),G4 X1.5 (wait 1.5 s),One-shot. P1000 = 1 second.,G82; G89,dwell; pause; wait; delay,Standard
+G7,Hypothetical axis interpolation,Motion,00,Interpolation using a virtual axis.,,,,Option.,,virtual axis,Option
+G7.1,Cylindrical interpolation,Motion,21,Programs a rotary axis as if the cylinder were rolled out flat.,G7.1 C_ (radius) ... G7.1 C0,"C or rotary address: cylinder radius, 0 cancels",,Needs a rotary axis. Option.,,cylinder; rotary; wrap,Option
+G9,"Exact stop, one block",Feed and corner modes,00,Slows to a full stop at the end of this block only.,G9 G1 X_ Y_,X: end point X; Y: end point Y (the block stops exactly here before the next block),G9 G1 X2. F20.,Gives a sharp corner on one move. G61 does it for every block.,G61; G64,exact stop; sharp corner,Standard
+G10 L2,Set work offset (G54-G59),Data setting,00,Writes a work offset from the program.,G10 L2 P_ X_ Y_ Z_ B_,"P: 0 = external offset, 1 = G54 ... 6 = G59; X Y Z B: values",G10 L2 P1 X-12.5 Y-8.25 Z-15.,"G90 writes the value, G91 adds to it.",G54; G10 L20,work offset; set offset; WCS,Standard
+G10 L20,Set extra work offset (G54.1),Data setting,00,Writes an extra work offset G54.1 P1-P300 from the program.,G10 L20 P_ X_ Y_ Z_ B_,P: extra offset number; X Y Z B: values,G10 L20 P7 X0. Y0. Z-10.,"G90 writes, G91 adds.",G54.1; G10 L2,extra offsets; additional WCS,Standard
+G10 L21,Set dynamic fixture offset (G54.2),Data setting,00,Writes a G54.2 dynamic fixture offset (DFO) from the program.,G10 L21 P_ X_ Y_ Z_ B_,P: DFO number; X Y Z B: values,,Per Kevin's variables sheet.,G54.2,DFO; dynamic fixture offset,Standard
+G10 L10,Set tool length geometry (H),Data setting,00,Writes a tool length geometry offset.,G10 L10 P_ R_,P: H number; R: value,G10 L10 P5 R-8.1234,"G90 writes, G91 adds.",G43; G10 L11,tool length; H offset; set offset,Standard
+G10 L11,Set tool length wear (H),Data setting,00,Writes a tool length wear offset.,G10 L11 P_ R_,P: H number; R: value,G10 L11 P5 R-.002,"G91 G10 L11 adds to the wear, handy for size adjustment.",G10 L10,tool length wear; H wear,Standard
+G10 L12,Set tool diameter/radius geometry (D),Data setting,00,Writes a cutter comp geometry offset.,G10 L12 P_ R_,P: D number; R: value,G10 L12 P5 R.25,Radius or diameter depends on the machine setting.,G41; G42; G10 L13,cutter comp; D offset; radius,Standard
+G10 L13,Set tool diameter/radius wear (D),Data setting,00,Writes a cutter comp wear offset.,G10 L13 P_ R_,P: D number; R: value,G10 L13 P5 R-.001,,G10 L12,cutter comp wear; D wear,Standard
+G10.6,Tool retract escape data,Data setting,00,Sets the retract move used after a stop.,,,,Option.,,retract,Not on Pro5
+G11,Data setting mode cancel,Data setting,00,Ends G10 parameter-setting mode.,G11,,,,G10 L2,parameter,Standard
+G12.1,Polar coordinate interpolation on,"Rotation, scaling, mirror, polar",21,Turns on polar coordinate interpolation (linear + rotary).,G12.1 ... G13.1,,,Option.,G13.1,polar interpolation,Option
+G13.1,Polar coordinate interpolation off,"Rotation, scaling, mirror, polar",21,Cancels G12.1.,G13.1,,,,G12.1,polar interpolation,Option
+G15,Polar coordinates off,"Rotation, scaling, mirror, polar",17,Cancels polar coordinate input.,G15,,,,G16,polar,Option
+G16,Polar coordinates on,"Rotation, scaling, mirror, polar",17,X = radius and Y = angle in the active plane.,G16 X(radius) Y(angle),X: radius; Y: angle in degrees,"G17 G90 G16
+G81 X2. Y0. Z-.5 R.1 F10.
+Y45.
+Y90.
+G80 G15",Center is the work zero in G90. Handy for bolt circles.,G15,polar; bolt circle; radius angle,Option
+G17,XY plane,Planes and units,02,"Selects the XY plane for arcs, cutter comp and drilling.",G17,,,Power-on default on mills.,G18; G19; G2,plane; XY,Standard
+G18,ZX plane,Planes and units,02,Selects the ZX plane.,G18,,,,G17; G19,plane; XZ; ZX,Standard
+G19,YZ plane,Planes and units,02,Selects the YZ plane.,G19,,,,G17; G18,plane; YZ,Standard
+G20,Inch input,Planes and units,06,All values in the program are inches.,G20,,,"Put it at the program start, alone in its block, before any coordinates.",G21,inch; units,Standard
+G21,Metric input,Planes and units,06,All values in the program are millimeters.,G21,,,"Put it at the program start, alone in its block.",G20,metric; mm; units,Standard
+G22,Stroke check on,Other,04,Turns on the stored stroke limit area.,G22 X_ Y_ Z_ I_ J_ K_,"X, Y, Z: one corner of the no-go box (machine coordinates); I, J, K: the opposite corner",,Option.,G23,stroke limit,Option
+G23,Stroke check off,Other,04,Turns off G22.,G23,,,,G22,stroke limit,Option
+G25,Spindle speed fluctuation detect off,Other,24,Turns off spindle speed fluctuation detection.,G25,,,Option.,G26,spindle,Option
+G26,Spindle speed fluctuation detect on,Other,24,Alarms if spindle speed drifts.,G26,,,Option.,G25,spindle,Option
+G27,Reference point return check,Reference return,00,Moves to a point and checks it is the reference point.,G27 X_ Y_ Z_,"X, Y, Z: reference position to check (machine coordinates)",,,G28,reference; home check,Standard
+G28,Return to reference point (home),Reference return,00,Moves through an intermediate point to machine zero.,G91 G28 Z0.,"Axes named go home, the values are the intermediate point","G91 G28 Z0.
+G91 G28 X0. Y0.","Use G91 with 0 so it goes straight home. With G90 the values are an intermediate point in work coordinates, which can crash. Cancel cutter comp first.",G30; G53; G91,home; reference return; machine zero,Standard
+G29,Return from reference point,Reference return,00,Moves from home through the G28 intermediate point to a target.,G29 X_ Y_ Z_,"X, Y, Z: point to go to after coming back from the reference point",,Rarely used.,G28,,Standard
+G30,Return to 2nd/3rd/4th reference point,Reference return,00,Moves to the 2nd reference point (tool change position) or 3rd/4th.,G91 G30 P2 Z0.,P2/P3/P4: which point (P2 if left out),G91 G30 Z0.,,G28,tool change position; second reference,Option
+G30.1,Floating reference point return,Reference return,00,Returns to the floating reference point.,,,,,G30,,Not on Pro5
+G31,Skip (probe move),Other,00,Feeds until the probe signal; stops and stores the position.,G31 X_ Y_ Z_ F_,"X, Y, Z: end point of the skip move; F: feed rate",G31 Z-1. F20.,Skip position is stored in #5061-#5068. Used inside probing macros.,#5061,probe; skip; measure,Option
+G33,Thread cutting,Motion,01,Single-point threading move.,,,,Option.,,thread,Option
+G37,Automatic tool length measurement,Tool length and cutter comp,00,Fanuc tool length measure function.,,,,Not on the Makino table's controls; Makino uses its own tool length measuring M codes and macros.,,tool length measure,Not on Pro5
+G39,Cutter comp corner arc,Tool length and cutter comp,00,Inserts a corner arc in cutter comp.,,,,Option.,G41; G42,corner,Option
+G40,Cutter comp cancel,Tool length and cutter comp,07,Turns off cutter radius compensation.,G40,,G40 G1 X3. Y3.,"Cancel on a move off the part, not on the finish wall. Cancel before G28.",G41; G42,cutter comp cancel; CRC off,Standard
+G41,Cutter comp left,Tool length and cutter comp,07,Offsets the tool to the left of the path (climb milling with a right-hand cutter).,G41 D_ G1 X_ Y_,"D: offset number holding the cutter radius; X, Y: first move that puts the comp on",G41 D5 G1 X0. Y.5 F20.,Turn on with a straight move longer than the tool radius. No two blocks in a row without XY moves while active.,G40; G42; D,cutter comp; CRC; radius comp; climb,Standard
+G42,Cutter comp right,Tool length and cutter comp,07,Offsets the tool to the right of the path (conventional milling).,G42 D_ G1 X_ Y_,"D: offset number holding the cutter radius; X, Y: first move that puts the comp on",G42 D5 G1 X0. Y.5 F20.,Same rules as G41.,G40; G41,cutter comp; CRC; conventional,Standard
+G40.1,Normal direction control cancel,Tool length and cutter comp,19,Cancels normal direction control.,,,,Option.,G41.1,,Option
+G41.1,Normal direction control left,Tool length and cutter comp,19,"Normal direction control on, left: a rotary axis keeps the tool square to the path.",,,,Option.,G40.1,,Option
+G42.1,Normal direction control right,Tool length and cutter comp,19,"Normal direction control on, right.",,,,Option.,G40.1,,Option
+G43,"Tool length comp, plus",Tool length and cutter comp,08,Turns on tool length offset H.,G43 H_ Z_,H: offset number (usually = tool number); Z: first Z position,G43 H5 Z1.,Program it with a Z move to a safe height. H number should match the tool.,G49; H; G44,tool length; TLO; H offset,Standard
+G44,"Tool length comp, minus",Tool length and cutter comp,08,Subtracts the H offset.,G44 H_ Z_,H: tool length offset number (subtracted); Z: first Z position,,Makino training manual says: never use.,G43,,Standard
+G45,"Tool offset, single increase",Tool length and cutter comp,00,Old-style tool position offset.,,,,For CNCs before 1980. Do not use.,,,Option
+G46,"Tool offset, single decrease",Tool length and cutter comp,00,Old-style tool position offset.,,,,Do not use.,,,Option
+G47,"Tool offset, double increase",Tool length and cutter comp,00,Old-style tool position offset.,,,,Do not use.,,,Option
+G48,"Tool offset, double decrease",Tool length and cutter comp,00,Old-style tool position offset.,,,,Do not use.,,,Option
+G49,Tool length comp cancel,Tool length and cutter comp,08,Turns off tool length offset.,G49,,"G91 G28 Z0.
+G49",Makino post: put G49 after the G28 Z block.,G43,cancel tool length,Standard
+G50,Scaling off,"Rotation, scaling, mirror, polar",11,Cancels scaling.,G50,,,,G51,scale,Option
+G51,Scaling on,"Rotation, scaling, mirror, polar",11,Scales the program about a center point.,G51 X_ Y_ Z_ P_ (or I J K),X Y Z: center; P: scale factor (or I J K per axis),"G51 X0 Y0 P2000 (2x, depends on parameter)",Scale factor units depend on a parameter. Cancel before G28.,G50,scale; enlarge; shrink,Option
+G50.1,Programmable mirror cancel,"Rotation, scaling, mirror, polar",18,Cancels G51.1.,G50.1 X_ Y_,"X, Y: the axes to stop mirroring (any value)",,,G51.1,mirror,Option
+G51.1,Programmable mirror image,"Rotation, scaling, mirror, polar",18,Mirrors the named axes about a line.,G51.1 X_ Y_,X Y: mirror line position,G51.1 X0.,Flips arc and cutter comp direction.,G50.1; M21; M22,mirror,Option
+G52,Local coordinate system,Coordinates and work offsets,00,Shifts zero inside the current work offset.,G52 X_ Y_ Z_,"X, Y, Z: shift from the current work zero (X0 Y0 Z0 cancels)","G52 X2. Y1.
+...
+G52 X0 Y0 Z0",Cancel with G52 X0 Y0 Z0.,G54; G92,shift; local; sub zero,Standard
+G53,Machine coordinates (one block),Coordinates and work offsets,00,Moves in machine coordinates for one block.,G53 X_ Y_ Z_,"X, Y, Z: machine positions to rapid to (this block only)",G53 Z0.,"Needs G90. Offsets ignored for this block. Also used as a dummy block to stop read-ahead (see M474, M483).",G28; G54,machine coordinate; MCS,Standard
+G54,Work offset 1,Coordinates and work offsets,14,Selects work coordinate system 1.,G54,,G90 G54 G0 X0. Y0.,Values set on the offset page or by G10 L2 P1. Variables #5221-#5224.,G55; G10 L2,work offset; WCS; fixture offset,Standard
+G55,Work offset 2,Coordinates and work offsets,14,Selects work coordinate system 2.,G55,,,Variables #5241-#5244.,G54,work offset; WCS,Standard
+G56,Work offset 3,Coordinates and work offsets,14,Selects work coordinate system 3.,G56,,,Variables #5261-#5264.,G54,work offset; WCS,Standard
+G57,Work offset 4,Coordinates and work offsets,14,Selects work coordinate system 4.,G57,,,Variables #5281-#5284.,G54,work offset; WCS,Standard
+G58,Work offset 5,Coordinates and work offsets,14,Selects work coordinate system 5.,G58,,,Variables #5301-#5304.,G54,work offset; WCS,Standard
+G59,Work offset 6,Coordinates and work offsets,14,Selects work coordinate system 6.,G59,,,Variables #5321-#5324.,G54,work offset; WCS,Standard
+G54.1,Extra work offsets P1-P300,Coordinates and work offsets,14,Selects an extra work offset.,G54.1 P_,P: 1-48 (or 1-300 with that option),G54.1 P12 G0 X0. Y0.,Variables: see Variables file. G10 L20 sets them.,G54; G10 L20,additional work offsets; extra WCS,Option
+G54.2,Dynamic fixture offset,Coordinates and work offsets,23,Selects a dynamic fixture offset (follows a rotary table).,G54.2 P_,P: 1-8,,Variables #5521 up (Kevin's sheet).,G10 L21,DFO; rotary fixture,Not listed
+G60,Single direction positioning,Motion,00,Approaches the point from one direction to remove backlash.,G60 X_ Y_,"X, Y: end point, reached from one direction only",,,,backlash,Option
+G61,Exact stop mode,Feed and corner modes,15,"Every block stops fully before the next. Sharp corners, slower.",G61,,,Cancel with G64.,G9; G64,exact stop; sharp corners,Standard
+G62,Automatic corner override,Feed and corner modes,15,Slows feed on inside corners in cutter comp.,G62,,,,G64,corner slowdown,Standard
+G63,Tapping mode,Feed and corner modes,15,Feed override and feed hold off (for tapping).,G63,,,,G64,tap,Standard
+G64,Cutting mode,Feed and corner modes,15,Normal continuous cutting; blocks blend. Default.,G64,,,,G61,cutting mode; continuous,Standard
+G65,Macro call (one shot),Macro and sub calls,00,Calls a macro program once and passes arguments.,G65 P_ L_ A_ B_ ...,"P: macro program number; L: repeat count; A, B, C...: arguments, land in #1-#33",G65 P9862 B1. T1.,Argument letters map to local variables; see the Variables file.,G66; M98; G67,macro; custom macro; call,Standard
+G66,Modal macro call,Macro and sub calls,12,Calls the macro after every move block until G67.,G66 P_ A_ B_ ...,"P: macro program number; L: repeat count; A, B, C...: arguments, land in #1-#33 (called after every move until G67)","G66 P9100 Z-.5 R.1
+X1. Y1.
+X2.
+G67",,G67; G65,modal macro,Standard
+G66.1,Modal macro call B,Macro and sub calls,12,Calls the macro on every block until G67.,G66.1 P_ ...,"P: macro program number; A, B, C...: arguments for each block until G67",,,G67,,Option
+G67,Modal macro call cancel,Macro and sub calls,12,Cancels G66 / G66.1.,G67,,,,G66,,Standard
+G68,Coordinate rotation on,"Rotation, scaling, mirror, polar",16,Rotates the program around a center point.,G68 X_ Y_ R_,X Y: center; R: angle in degrees (+ = CCW),"G68 X0 Y0 R30.
+...
+G69",Turn on before cutter comp; first move after G68 should be absolute (both axes).,G69,rotate; rotation,Option
+G69,Coordinate rotation off,"Rotation, scaling, mirror, polar",16,Cancels G68.,G69,,,Cancel before G28 and tool change.,G68,rotate,Option
+G72.1,Rotation copy,"Rotation, scaling, mirror, polar",00,Repeats a sub program rotated around a point.,G72.1 P_ L_ X_ Y_ R_,P: sub program; L: copies; X Y: center; R: angle,,,G72.2,copy; repeat,Option
+G72.2,Parallel copy,"Rotation, scaling, mirror, polar",00,Repeats a sub program shifted.,G72.2 P_ L_ I_ J_,P: sub program; L: copies; I J: shift,,,G72.1,copy; repeat,Option
+G73,High speed peck drilling,Canned cycles,09,"Peck drill with a short chip-break retract, not a full retract.",G98/G99 G73 X_ Y_ Z_ R_ Q_ F_ L_,"X Y: hole; Z: bottom; R: rapid plane; Q: peck depth; F: feed; L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling",G99 G73 X1. Y1. Z-.75 R.1 Q.1 F10.,Retract amount is a parameter. Good for shallow holes; use G83 for deep holes.,G83; G80,peck; chip break; drill,Standard
+G74,Left hand tapping,Canned cycles,09,"Taps a left-hand thread (spindle CCW in, CW out).",G98/G99 G74 X_ Y_ Z_ R_ F_ L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate, F = RPM x pitch (left-hand thread); L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling","M135 S500
+G99 G74 X1. Y1. Z-.5 R.2 F25.",Use M135 before it for rigid tapping.,G84; M135,tap; left hand,Standard
+G76,Fine boring,Canned cycles,09,"Bores, orients the spindle, shifts off the wall by Q, then rapids out. No drag mark.",G98/G99 G76 X_ Y_ Z_ R_ Q_ P_ F_ L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate; Q: shift away from the wall before pulling out (positive); L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling; P: dwell at the bottom, in .001 second (P1000 = 1 second)",G99 G76 X0 Y0 Z-1. R.1 Q.005 F4.,Set the boring bar tip facing the right way for the orient shift or it will gouge.,G87; M19,bore; fine bore; orient,Standard
+G80,Canned cycle cancel,Canned cycles,09,"Cancels any drilling, tapping or boring cycle.",G80,,,Also cancel before tool change.,G81,cancel cycle,Standard
+G81,Drilling,Canned cycles,09,"Feeds to Z, rapids out.",G98/G99 G81 X_ Y_ Z_ R_ F_ L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate; L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling","G99 G81 X1. Y1. Z-.25 R.1 F12.
+X2.
+G80",,G82; G83,drill; spot,Standard
+G82,Drilling with dwell,Canned cycles,09,"Feeds to Z, dwells P, rapids out. For spot, counterbore, countersink.",G98/G99 G82 X_ Y_ Z_ R_ P_ F_ L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate; P: dwell at the bottom in milliseconds; L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling",G99 G82 X1. Y1. Z-.1 R.1 P200 F8.,,G81,spot drill; counterbore; countersink; dwell,Standard
+G83,Peck drilling (full retract),Canned cycles,09,"Drills in pecks of Q, pulling out to R after each peck.",G98/G99 G83 X_ Y_ Z_ R_ Q_ F_ L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate; Q: peck depth each time in (positive); L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling",G99 G83 X1. Y1. Z-1.25 R.1 Q.25 F8.,Best for deep holes and chip clearing.,G73; G80,peck; deep hole; drill,Standard
+G84,Right hand tapping,Canned cycles,09,"Taps a right-hand thread (CW in, reverses out).",G98/G99 G84 X_ Y_ Z_ R_ F_ (Q_) L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate = RPM x pitch; Q: peck depth for peck tapping (optional); L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling","M135 S500
+G99 G84 X1. Y1. Z-.5 R.2 F25. (1/2-20)
+G80",Put M135 with S in a block before G84 for rigid tap. Feed override and feed hold are ignored while tapping.,G74; M135,tap; rigid tap; thread,Standard
+G84.2,Right hand rigid tapping,Canned cycles,09,Right hand rigid tapping.,,,,In the Makino G code table but marked not available on Pro5. On your F5 use M135 with G84.,G84,,Not on Pro5
+G84.3,Left hand rigid tapping,Canned cycles,09,Left hand rigid tapping.,,,,In the Makino G code table but marked not available on Pro5. On your F5 use M135 with G74.,G74,,Not on Pro5
+G85,"Boring, feed in and out",Canned cycles,09,Feeds to Z and feeds back out to R. For reaming.,G98/G99 G85 X_ Y_ Z_ R_ F_ L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate; L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling",G99 G85 X0 Y0 Z-.75 R.1 F6.,,G86; G89,ream; bore,Standard
+G86,"Boring, spindle stop at bottom",Canned cycles,09,"Feeds to Z, stops spindle, rapids out.",G98/G99 G86 X_ Y_ Z_ R_ F_ L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate; L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling",,Leaves a drag line.,G76,bore,Standard
+G87,Back boring,Canned cycles,09,"Orients, shifts, goes below the part, bores up from the back.",G98 G87 X_ Y_ Z_ R_ Q_ P_ F_ L_,"X, Y: hole position; R: start point below the part; Z: top of the back bore; Q: shift to clear the hole (positive); F: feed rate; L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling; P: dwell at the bottom, in .001 second (P1000 = 1 second)",,Check tool orientation and clearances carefully.,G76; M19,back bore,Standard
+G88,Boring with program stop,Canned cycles,09,"Feeds to Z, dwells, stops; operator retracts manually.",G98/G99 G88 X_ Y_ Z_ R_ P_ F_ L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate; P: dwell at the bottom in milliseconds; L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling",,,,bore,Standard
+G89,"Boring with dwell, feed out",Canned cycles,09,"Feeds to Z, dwells P, feeds out.",G98/G99 G89 X_ Y_ Z_ R_ P_ F_ L_,"X, Y: hole position; Z: hole bottom; R: R plane (rapid-to point above the hole); F: feed rate; P: dwell at the bottom in milliseconds; L: number of repeats, L1 to L9999 (first hole in G91). L0 = store the cycle without drilling",,,G85,bore; dwell,Standard
+G90,Absolute mode,Planes and units,03,Positions are from work zero.,G90,,,,G91,absolute,Standard
+G91,Incremental mode,Planes and units,03,Positions are distances from the current point.,G91,,G91 G28 Z0.,Remember to go back to G90.,G90,incremental,Standard
+G92,Set position register,Coordinates and work offsets,00,Tells the control the current position is X Y Z (shifts all offsets).,G92 X_ Y_ Z_,"X, Y, Z: the value the current position becomes",,Avoid with work offsets; easy to lose position.,G52; G54,preset,Standard
+G92.1,Work coordinate preset,Coordinates and work offsets,00,Resets work coordinate shifts.,,,,,G92,,Standard
+G93,Inverse time feed,Feed and corner modes,05,F = 1 / minutes per block. Used with rotary moves.,G93 G1 X_ A_ F_,X: end point; A: end angle; F: 1 / time in minutes for the move,,Option.,G94,inverse time; rotary,Option
+G94,Feed per minute,Feed and corner modes,05,F in inch/min or mm/min. Default.,G94,,,,G95,IPM; feed per minute,Standard
+G95,Feed per revolution,Feed and corner modes,05,F in inch/rev or mm/rev.,G95,,,,G94,IPR; feed per rev,Standard
+G96,Constant surface speed,Other,13,Constant surface speed control.,,,,Marked not available on Pro5 in the Makino G code table.,G97,,Not on Pro5
+G97,Constant surface speed cancel,Other,13,Cancels constant surface speed control.,,,,Marked not available on Pro5 in the Makino G code table.,G96,,Not on Pro5
+G98,Canned cycle return to start level,Canned cycles,10,"After each hole, returns to the Z where the cycle started.",G98 G81 ...,,,Use to clear clamps between holes.,G99,initial level; retract,Standard
+G99,Canned cycle return to R level,Canned cycles,10,"After each hole, returns to R. Faster.",G99 G81 ...,,,,G98,R plane; retract,Standard
