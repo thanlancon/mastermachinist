@@ -101,12 +101,15 @@ public enum ToolKind: String, Codable, Sendable, CaseIterable {
     case tap
     case drill
     case endMill
+    /// Lathe tools: surface speed and feed per revolution. RPM comes from the part diameter, not the tool.
+    case turning
 
     public var title: String {
         switch self {
         case .tap: return "Tap"
         case .drill: return "Drill"
         case .endMill: return "End Mill"
+        case .turning: return "Turning"
         }
     }
 }
@@ -161,6 +164,10 @@ public enum CuttingMath {
             result.rpm = ShopMath.wholeRPM(exact)
         }
         result.metersPerMinute = UnitConversion.metersPerMinute(surfaceFeetPerMinute: max(sfm, 0))
+        if kind == .turning, inputs.chipInches > 0, inputs.chipInches.isFinite {
+            result.inchesPerRevolution = inputs.chipInches
+            result.millimetersPerRevolution = UnitConversion.millimeters(inches: inputs.chipInches)
+        }
         guard let rpm = result.rpm else { return result }
         let chip = inputs.chipInches
         switch kind {
@@ -179,6 +186,10 @@ public enum CuttingMath {
             result.rigidTapInchesPerMinute = Double(rpm) * pitchInches
             result.inchesPerMinute = result.rigidTapInchesPerMinute
             result.inchesPerRevolution = pitchInches
+        case .turning:
+            guard chip >= 0, chip.isFinite else { return result }
+            result.inchesPerRevolution = chip
+            result.inchesPerMinute = Double(rpm) * chip
         }
         if let ipm = result.inchesPerMinute {
             result.millimetersPerMinute = UnitConversion.millimetersPerMinute(inchesPerMinute: ipm)
@@ -240,7 +251,7 @@ public enum CuttingMath {
                 guard flutes > 0 else { return current }
                 let ipt = ipm / (Double(rpm) * Double(flutes))
                 return CuttingInputs(surfaceFeetPerMinute: current.surfaceFeetPerMinute, chipInches: ipt)
-            case .drill:
+            case .drill, .turning:
                 let ipr = ipm / Double(rpm)
                 return CuttingInputs(surfaceFeetPerMinute: current.surfaceFeetPerMinute, chipInches: ipr)
             case .tap:

@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import MachinistCore
 
-/// A tool in the Library. Schema V5 (1.19). Every value is the tool's own copy; nothing links to a chart.
+/// A tool in the Library. Schema V6 (1.32): kind text holds an NX tool type, and specs hold its sizes. Every value is the tool's own copy; nothing links to a chart.
 /// DOC, WOC, and peck live on each material. A tap saves a thread percent, and its drills are worked out from it.
 @Model
 final class SDTool {
@@ -28,15 +28,21 @@ final class SDTool {
     var threadPercent: Double = 75
     /// HSS or carbide (V5). Picks which speeds the Materials list fills in.
     var toolMaterialRaw: String = "carbide"
+    /// Sizes beyond diameter, flutes, and angle (V6), as JSON. Empty when none are entered.
+    var specsRaw: String = ""
     var createdAt: Date
     var updatedAt: Date
 
     @Relationship(deleteRule: .cascade, inverse: \SDMaterial.tool)
     var materials: [SDMaterial]
 
-    init(id: UUID = UUID(), kind: ToolKind = .endMill, name: String = "") {
+    convenience init(id: UUID = UUID(), kind: ToolKind, name: String = "") {
+        self.init(id: id, type: ToolType.base(kind), name: name)
+    }
+
+    init(id: UUID = UUID(), type: ToolType = .endMill, name: String = "") {
         self.id = id
-        self.kindRaw = kind.rawValue
+        self.kindRaw = type.rawValue
         self.name = name
         self.toolNumber = ""
         self.maker = ""
@@ -44,10 +50,10 @@ final class SDTool {
         self.isFavorite = false
         self.unitOverrideRaw = ""
         self.diameterInches = 0
-        self.fluteCount = kind == .endMill ? 4 : 0
+        self.fluteCount = type.startingFlutes
         self.coating = ""
-        self.pointAngleDegrees = 118
-        self.tapTypeRaw = TapType.straight.rawValue
+        self.pointAngleDegrees = type.startingAngle
+        self.tapTypeRaw = type == .threadMill ? TapType.threadMill.rawValue : TapType.straight.rawValue
         self.threadSize = ""
         self.threadSeriesRaw = ""
         self.majorDiameterInches = 0
@@ -59,9 +65,31 @@ final class SDTool {
         self.materials = []
     }
 
+    /// The NX tool type. A tap saved as a thread milling tap (before 1.32) shows as a Thread mill.
+    var toolType: ToolType {
+        get {
+            let type = ToolType(rawValue: kindRaw) ?? .endMill
+            return type == .tap && tapTypeRaw == TapType.threadMill.rawValue ? .threadMill : type
+        }
+        set {
+            kindRaw = newValue.rawValue
+            if newValue == .threadMill {
+                tapTypeRaw = TapType.threadMill.rawValue
+            } else if newValue == .tap, tapTypeRaw == TapType.threadMill.rawValue {
+                tapTypeRaw = TapType.straight.rawValue
+            }
+        }
+    }
+
+    /// How speeds and feeds are worked out. Setting a kind keeps the type when it already fits.
     var kind: ToolKind {
-        get { ToolKind(rawValue: kindRaw) ?? .endMill }
-        set { kindRaw = newValue.rawValue }
+        get { toolType.kind }
+        set { if toolType.kind != newValue { toolType = ToolType.base(newValue) } }
+    }
+
+    var specs: ToolSpecs {
+        get { ToolSpecs(stored: specsRaw) }
+        set { specsRaw = newValue.stored }
     }
 
     var tapType: TapType {
@@ -86,7 +114,11 @@ final class SDTool {
     }
 
     var cuttingDiameterInches: Double {
-        kind == .tap ? majorDiameterInches : diameterInches
+        switch toolType {
+        case .tap: return majorDiameterInches
+        case .threadMill: return diameterInches > 0 ? diameterInches : majorDiameterInches
+        default: return kind == .turning ? 0 : diameterInches
+        }
     }
 
     var unitOverride: UnitSystem? {
@@ -101,7 +133,7 @@ final class SDTool {
         }
         return ToolSnapshot(
             id: id,
-            kind: kind,
+            type: toolType,
             name: name,
             toolNumber: toolNumber,
             maker: maker,
@@ -119,6 +151,7 @@ final class SDTool {
             majorDiameterInches: majorDiameterInches,
             pitchInches: pitchInches,
             threadPercent: threadPercent,
+            specs: specs,
             createdAt: Timestamp.string(createdAt),
             updatedAt: Timestamp.string(updatedAt),
             materials: rows.map { $0.snapshot() }
@@ -127,7 +160,6 @@ final class SDTool {
 
     func apply(_ snapshot: ToolSnapshot) {
         id = snapshot.id
-        kind = snapshot.kind
         name = snapshot.name
         toolNumber = snapshot.toolNumber
         maker = snapshot.maker
@@ -140,6 +172,8 @@ final class SDTool {
         toolMaterial = snapshot.toolMaterial
         pointAngleDegrees = snapshot.pointAngleDegrees
         tapType = snapshot.tapType
+        toolType = snapshot.type == .tap && snapshot.tapType == .threadMill ? .threadMill : snapshot.type
+        specs = snapshot.specs
         threadSize = snapshot.threadSize
         threadSeries = snapshot.threadSeries
         majorDiameterInches = snapshot.majorDiameterInches

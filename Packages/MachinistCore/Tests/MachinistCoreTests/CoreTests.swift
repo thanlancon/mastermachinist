@@ -437,7 +437,7 @@ final class CoreTests: XCTestCase {
         tap.majorDiameterInches = 0.25
         tap.pitchInches = 0.05
         tap.threadPercent = 78.5
-        tap.tapType = .threadMill
+        tap.type = .threadMill
         let original = LibrarySnapshot(
             exportedAt: "2026-12-04T00:00:00Z",
             defaultUnit: .inch,

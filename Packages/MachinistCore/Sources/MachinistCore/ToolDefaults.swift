@@ -35,6 +35,7 @@ public enum ToolSpeedDefaultsMath {
         toolMaterial: CutToolMaterial,
         material: CutMaterialValues
     ) -> ToolSpeedDefaults? {
+        if kind == .turning { return turning(toolMaterial: toolMaterial, material: material) }
         guard diameterInches > 0, diameterInches.isFinite else { return nil }
         let d = diameterInches
         switch kind {
@@ -55,7 +56,17 @@ public enum ToolSpeedDefaultsMath {
             let setup = CutSetup(toolType: .tap, toolMaterial: toolMaterial, diameter: d, flutes: 1, pitch: pitchInches)
             guard let result = FeedsSpeedsMath.calculate(setup: setup, material: material) else { return nil }
             return ToolSpeedDefaults(surfaceFeetPerMinute: result.targetSFM, chipInches: 0)
+        case .turning:
+            return turning(toolMaterial: toolMaterial, material: material)
         }
+    }
+
+    /// Lathe tools: the Materials list turning speed for the insert, its turning feed per revolution,
+    /// and 0.100 in depth of cut. Surface speed is 0 when the material has no turning speed.
+    public static func turning(toolMaterial: CutToolMaterial, material: CutMaterialValues) -> ToolSpeedDefaults {
+        let sfm = toolMaterial == .hss ? material.turnHSSSFM : material.turnCarbideSFM
+        return ToolSpeedDefaults(surfaceFeetPerMinute: max(0, sfm), chipInches: sfm > 0 ? max(0, material.turnFeed) : 0,
+                                 depthOfCutInches: sfm > 0 ? 0.1 : nil)
     }
 
     /// The Materials list entry a saved material came from: by its saved id, else by the same name.

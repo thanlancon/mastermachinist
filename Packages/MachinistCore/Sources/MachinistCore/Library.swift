@@ -172,7 +172,19 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
 /// Depth of cut, width of cut, and peck live on each material, not on the tool.
 public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var id: UUID
-    public var kind: ToolKind
+    /// One of the NX tool types (1.32). Saved under "kind"; older files hold only endMill, drill, or tap.
+    public var type: ToolType {
+        didSet {
+            if type == .threadMill { tapType = .threadMill } else if type == .tap, tapType == .threadMill { tapType = .straight }
+        }
+    }
+    /// How speeds and feeds are worked out for this tool. Setting a kind keeps the type when it already fits.
+    public var kind: ToolKind {
+        get { type.kind }
+        set { if type.kind != newValue { type = ToolType.base(newValue) } }
+    }
+    /// Sizes beyond diameter, flutes, and angle, such as corner radius or insert shape.
+    public var specs: ToolSpecs
     public var name: String
     public var toolNumber: String
     public var maker: String
@@ -201,7 +213,8 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
 
     public init(
         id: UUID,
-        kind: ToolKind,
+        kind: ToolKind = .endMill,
+        type: ToolType? = nil,
         name: String,
         toolNumber: String = "",
         maker: String = "",
@@ -219,12 +232,14 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         majorDiameterInches: Double = 0,
         pitchInches: Double = 0,
         threadPercent: Double = TapChart.cutTargetPercent,
+        specs: ToolSpecs = ToolSpecs(),
         createdAt: String = "",
         updatedAt: String = "",
         materials: [MaterialSnapshot] = []
     ) {
         self.id = id
-        self.kind = kind
+        self.type = type ?? ToolType.base(kind)
+        self.specs = specs
         self.name = name
         self.toolNumber = toolNumber
         self.maker = maker
@@ -242,13 +257,20 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         self.majorDiameterInches = majorDiameterInches
         self.pitchInches = pitchInches
         self.threadPercent = threadPercent
+        if self.type == .threadMill { self.tapType = .threadMill }
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.materials = materials
     }
 
+    /// The diameter RPM is worked out from: the tap's major, a thread mill's cutter (else its major),
+    /// nothing for lathe tools (the part sets the RPM), and the tool diameter for the rest.
     public var cuttingDiameterInches: Double {
-        kind == .tap ? majorDiameterInches : diameterInches
+        switch type {
+        case .tap: return majorDiameterInches
+        case .threadMill: return diameterInches > 0 ? diameterInches : majorDiameterInches
+        default: return kind == .turning ? 0 : diameterInches
+        }
     }
 
     /// Worked out from the pitch. Not stored.
@@ -276,6 +298,7 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         case id, kind, name, toolNumber, maker, notes, isFavorite, unitOverride
         case diameterInches, fluteCount, coating, toolMaterial, pointAngleDegrees
         case tapType, threadSize, threadSeries, majorDiameterInches, pitchInches, threadPercent
+        case specs
         case createdAt, updatedAt, materials
     }
 
@@ -290,7 +313,8 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
         id = try values.decode(UUID.self, forKey: .id)
-        kind = try values.decode(ToolKind.self, forKey: .kind)
+        type = try values.decode(ToolType.self, forKey: .kind)
+        specs = try values.decodeIfPresent(ToolSpecs.self, forKey: .specs) ?? ToolSpecs()
         name = try values.decodeIfPresent(String.self, forKey: .name) ?? ""
         toolNumber = try values.decodeIfPresent(String.self, forKey: .toolNumber) ?? ""
         maker = try values.decodeIfPresent(String.self, forKey: .maker) ?? ""
@@ -303,6 +327,8 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         toolMaterial = try values.decodeIfPresent(CutToolMaterial.self, forKey: .toolMaterial) ?? .carbide
         pointAngleDegrees = try values.decodeIfPresent(Double.self, forKey: .pointAngleDegrees) ?? 118
         tapType = try values.decodeIfPresent(TapType.self, forKey: .tapType) ?? .straight
+        if type == .tap, tapType == .threadMill { type = .threadMill }
+        if type == .threadMill { tapType = .threadMill }
         if let size = try values.decodeIfPresent(String.self, forKey: .threadSize) {
             threadSize = size
             threadSeries = try values.decodeIfPresent(ThreadSeries.self, forKey: .threadSeries)
@@ -343,7 +369,7 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(id, forKey: .id)
-        try values.encode(kind, forKey: .kind)
+        try values.encode(type, forKey: .kind)
         try values.encode(name, forKey: .name)
         if !toolNumber.isEmpty { try values.encode(toolNumber, forKey: .toolNumber) }
         if !maker.isEmpty { try values.encode(maker, forKey: .maker) }
@@ -356,6 +382,7 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         if toolMaterial != .carbide { try values.encode(toolMaterial, forKey: .toolMaterial) }
         if kind == .drill || pointAngleDegrees != 118 { try values.encode(pointAngleDegrees, forKey: .pointAngleDegrees) }
         if tapType != .straight { try values.encode(tapType, forKey: .tapType) }
+        if !specs.isEmpty { try values.encode(specs, forKey: .specs) }
         if !threadSize.isEmpty || threadSeries != nil {
             try values.encode(threadSize, forKey: .threadSize)
             try values.encodeIfPresent(threadSeries, forKey: .threadSeries)
@@ -391,7 +418,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public static let formatID = "mastermachinist.library"
     /// 3 (1.7): thread percent instead of a saved tap drill, tap type, and DOC, WOC, and peck per material.
     /// 2 (1.5): tap drill and thread type, no form taps, no chart edits. Versions 1 and 2 still read.
-    public static let formatVersion = 3
+    /// 4 (1.32): NX tool types and their sizes (specs).
+    public static let formatVersion = 4
     public static let readableVersions = 1...formatVersion
 
     public var format: String
@@ -530,13 +558,17 @@ public enum LibraryText {
         func size(_ inches: Double) -> String {
             ShopFormat.length(inches, unit: unit, locale: locale) + " " + unit.lengthUnit
         }
-        switch tool.kind {
-        case .endMill:
-            if tool.diameterInches > 0 { parts.append(size(tool.diameterInches)) }
+        switch tool.type {
+        case .threadMill:
+            let thread = tool.threadName
+            if !thread.isEmpty, thread != tool.name { parts.append(thread) }
+            if tool.diameterInches > 0 { parts.append("Ø " + size(tool.diameterInches)) }
             if tool.fluteCount > 0 { parts.append(tool.fluteCount == 1 ? "1 flute" : "\(tool.fluteCount) flutes") }
-        case .drill:
-            if tool.diameterInches > 0 { parts.append(size(tool.diameterInches)) }
-        case .tap:
+        default:
+            if tool.kind != .tap {
+                parts.append(contentsOf: specParts(tool, unit: unit, locale: locale, limit: 4))
+                break
+            }
             parts.append(tool.tapType.title)
             let thread = tool.threadName
             if !thread.isEmpty, thread != tool.name { parts.append(thread) }
@@ -548,6 +580,31 @@ public enum LibraryText {
         }
         parts.append(count == 1 ? "1 material" : "\(count) materials")
         return parts.joined(separator: " · ")
+    }
+
+    /// Up to `limit` entered sizes, such as "0.5000 in", "4 flutes", "Corner R 0.0300 in", or "C 80°".
+    public static func specParts(_ tool: ToolSnapshot, unit: UnitSystem, locale: Locale = Locale(identifier: "en_US_POSIX"), limit: Int = 4) -> [String] {
+        var parts: [String] = []
+        for field in tool.type.fields {
+            if parts.count >= limit { break }
+            if field.key == .holder { continue }
+            let value = tool.display(field, unit: unit, locale: locale)
+            guard !value.isEmpty else { continue }
+            switch field.format {
+            case .count:
+                let count = Int(tool.number(field.key))
+                let word = field.title.lowercased()
+                parts.append(count == 1 ? "1 \(word.hasSuffix("s") ? String(word.dropLast()) : word)" : "\(count) \(word)")
+            case .length:
+                let sized = value + " " + unit.lengthUnit
+                parts.append(field.key == .diameter ? (field.title == ToolFieldKey.diameter.title ? sized : "\(field.title) \(sized)") : "\(field.title) \(sized)")
+            case .angle:
+                parts.append(value)
+            case .text, .choice:
+                parts.append(field.key == .hand ? "\(value) hand" : value)
+            }
+        }
+        return parts
     }
 
     /// True when `lhs` comes before `rhs` in the given order. Ties fall back to the name.
@@ -586,8 +643,10 @@ public enum LibraryText {
         if trimmed.isEmpty { return true }
         var parts = [
             tool.name, tool.toolNumber, tool.maker, tool.notes, tool.threadName,
-            tool.coating,
+            tool.coating, tool.type.title, tool.type.sectionTitle,
         ]
+        if !tool.toolNumber.isEmpty { parts.append("T" + tool.toolNumber) }
+        parts.append(contentsOf: tool.specs.texts.values)
         if tool.kind == .tap {
             parts.append(tool.tapType.title)
             if let drills = tool.tapDrills { parts.append(contentsOf: drills.both.map(\.drill.name)) }
@@ -640,6 +699,8 @@ public enum LibraryText {
             if tool.fluteCount < 1 { issues.append("Enter at least one flute.") }
         case .drill:
             if tool.diameterInches <= 0 { issues.append("Enter a diameter greater than zero.") }
+        case .turning:
+            if tool.type.needsDiameter, tool.diameterInches <= 0 { issues.append("Enter a diameter greater than zero.") }
         case .tap:
             if tool.majorDiameterInches <= 0 || tool.pitchInches <= 0 {
                 issues.append("Enter the major diameter and pitch.")
@@ -742,11 +803,11 @@ public enum BackupCodec {
         "material_doc_in", "material_woc_in", "material_peck_in", "material_thread_percent",
         "material_notes", "sort_index",
         "created_at", "updated_at", "default_unit",
-        "tool_material", "material_source",
+        "tool_material", "material_source", "specs",
     ]
 
     public static func encodeCSV(_ snapshot: LibrarySnapshot) -> String {
-        var lines = ["# MasterMachinist CSV version 3. Lengths are inches. Surface speed is ft/min. Chip is inches per tooth, or inches per revolution for drills."]
+        var lines = ["# MasterMachinist CSV version 4. Lengths are inches. Surface speed is ft/min. Chip is inches per tooth, or inches per revolution for drills."]
         lines.append(csvHeaders.joined(separator: ","))
         var library = blankRow()
         library["record_type"] = "library"
@@ -830,10 +891,11 @@ public enum BackupCodec {
                 throw BackupError.invalidDocument("A tool row has an invalid id.")
             }
             if tools[id] == nil {
-                guard let kind = ToolKind(rawValue: row["kind", default: ""]) else {
+                guard let type = ToolType(rawValue: row["kind", default: ""]) else {
                     throw BackupError.invalidDocument("A tool row has an unknown type.")
                 }
-                var tool = ToolSnapshot(id: id, kind: kind, name: row["name", default: ""])
+                var tool = ToolSnapshot(id: id, type: type, name: row["name", default: ""])
+                tool.specs = ToolSpecs(csv: row["specs", default: ""])
                 tool.toolNumber = row["tool_number", default: ""]
                 tool.maker = row["maker", default: ""]
                 tool.notes = row["tool_notes", default: ""]
@@ -847,6 +909,7 @@ public enum BackupCodec {
                 legacyCuts[id] = (double(row["doc_in", default: ""]), double(row["woc_in", default: ""]), double(row["peck_in", default: ""]))
                 tool.pointAngleDegrees = optionalDouble(row["point_angle_deg", default: ""]) ?? 118
                 tool.tapType = TapType(rawValue: row["tap_type", default: ""]) ?? .straight
+                if tool.type == .tap, tool.tapType == .threadMill { tool.type = .threadMill }
                 if table.headers.contains("thread_size") {
                     tool.threadSize = row["thread_size", default: ""]
                     tool.threadSeries = ThreadSeries(rawValue: row["thread_type", default: ""])
@@ -915,7 +978,8 @@ public enum BackupCodec {
         var row = blankRow()
         row["record_type"] = "tool"
         row["id"] = tool.id.uuidString
-        row["kind"] = tool.kind.rawValue
+        row["kind"] = tool.type.rawValue
+        row["specs"] = tool.specs.csv
         row["name"] = tool.name
         row["tool_number"] = tool.toolNumber
         row["maker"] = tool.maker

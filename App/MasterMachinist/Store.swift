@@ -70,7 +70,7 @@ enum LibraryController {
     }
 
     static func insert(_ snapshot: ToolSnapshot, in context: ModelContext) {
-        let tool = SDTool(id: snapshot.id, kind: snapshot.kind, name: snapshot.name)
+        let tool = SDTool(id: snapshot.id, type: snapshot.type, name: snapshot.name)
         tool.apply(snapshot)
         context.insert(tool)
         for material in snapshot.materials {

@@ -30,7 +30,7 @@ struct SpeedFeedScreen: View {
 
     private var tool: SDTool? {
         guard kind == .mill, let id = state.toolID else { return nil }
-        return tools.first { $0.id == id }
+        return tools.first { $0.id == id && $0.kind != .turning }
     }
 
     private var toolMaterial: SDMaterial? {
@@ -336,29 +336,43 @@ struct SpeedFeedScreen: View {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                 }
                 .gridRowStyle()
+                if !latheTools.isEmpty {
+                    Menu {
+                        ForEach(latheTools) { tool in
+                            Button {
+                                change { $0 = SpeedFeedState.picking(tool, from: $0, book: store.book) }
+                            } label: {
+                                Text("\(tool.name.isEmpty ? tool.toolType.title : tool.name) (\(tool.toolType.title))")
+                            }
+                        }
+                    } label: {
+                        Label("Fill from My Tools", systemImage: "wrench.and.screwdriver")
+                    }
+                    .accessibilityIdentifier("sf-lathe-tool")
+                }
             } header: {
                 SectionTitle("Tool")
+            } footer: {
+                Text(latheTools.isEmpty ? "Add lathe tools in Library > My Tools (Machine type Lathe) to fill these from a tool." : "Picking a lathe tool sets the insert and nose radius.")
             }
         }
     }
 
     private func pick(tool id: UUID?) {
-        change { next in
-            next.toolID = id
-            next.toolMaterialID = nil
-            next.fit = false
-            if let id, let tool = tools.first(where: { $0.id == id }) {
-                next.millCut = MillCut.of(tool.kind, tapType: tool.tapType)
-                next.toolMaterialID = materials(of: tool).first?.id
-                if tool.kind == .tap {
-                    next.thread = ThreadEntry(standard: tool.threadSeries?.family == .metric ? .metric : .imperial, side: .inside,
-                                              sizeID: nil)
-                }
-                // Typed values for this operation would hide the tool's own numbers.
-                let prefix = "mill.\(next.millCut.rawValue)."
-                next.typed = next.typed.filter { !$0.key.hasPrefix(prefix) }
+        if let id, let tool = tools.first(where: { $0.id == id }) {
+            change { $0 = SpeedFeedState.picking(tool, from: $0, book: store.book) }
+        } else {
+            change { next in
+                next.toolID = nil
+                next.toolMaterialID = nil
+                next.fit = false
             }
         }
+    }
+
+    /// Lathe tools from My Tools that fit the operation. Picking one sets the insert and nose radius.
+    private var latheTools: [SDTool] {
+        tools.filter { $0.kind == .turning && $0.toolType.latheCut == state.latheCut }
     }
 
     @ViewBuilder
@@ -440,14 +454,14 @@ struct SpeedFeedScreen: View {
         return tools.filter { $0.maker.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(state.manufacturer) == .orderedSame }
     }
 
-    /// End mills, then drills, then taps, each A to Z.
+    /// Mill tools in the NX type order (end mills first), each A to Z. Lathe turning tools are left out.
     private var orderedTools: [SDTool] {
-        [ToolKind.endMill, .drill, .tap].flatMap { kind in shownTools.filter { $0.kind == kind } }
+        ToolType.allCases.filter { $0.kind != .turning }.flatMap { type in shownTools.filter { $0.toolType == type } }
     }
 
     private func toolLabel(_ tool: SDTool) -> String {
-        let name = tool.name.isEmpty ? tool.kind.title : tool.name
-        let label = "\(name) (\(tool.kind.title))"
+        let name = tool.name.isEmpty ? tool.toolType.title : tool.name
+        let label = "\(name) (\(tool.toolType.title))"
         return tool.maker.isEmpty ? label : "\(label) · \(tool.maker)"
     }
 
@@ -927,7 +941,7 @@ struct SpeedFeedResolved {
 
         // Tool
         if mill, let tool {
-            toolLabel = tool.name.isEmpty ? tool.kind.title : tool.name
+            toolLabel = tool.name.isEmpty ? tool.toolType.title : tool.name
             i.diameter = tool.cuttingDiameterInches
             i.flutes = tool.fluteCount
             let name = toolLabel ?? "The tool"
@@ -1277,5 +1291,46 @@ struct SpeedFeedInfoSheet: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .background(fill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+}
+
+extension SpeedFeedState {
+    /// The state after picking a My Tools tool. A mill tool (or a lathe drill) becomes the picked tool with its first
+    /// material and sets the operation. A lathe tool switches to Lathe and its operation, and sets the insert, the
+    /// nose radius, and the Materials list entry of its first material.
+    static func picking(_ tool: SDTool, from current: SpeedFeedState, book: CutMaterialBook) -> SpeedFeedState {
+        var next = current
+        next.fit = false
+        let materials = tool.materials.sorted { lhs, rhs in
+            if lhs.sortIndex != rhs.sortIndex { return lhs.sortIndex < rhs.sortIndex }
+            return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+        }
+        if tool.kind == .turning, let cut = tool.toolType.latheCut {
+            next.kind = .lathe
+            next.latheCut = cut
+            next.insert = tool.toolMaterial
+            next.latheToolPicked = true
+            if cut == .thread {
+                next.thread.side = tool.toolType.isInside ? .inside : .outside
+            }
+            let radius = tool.specs.number(.cornerRadius)
+            next.setTyped(.noseRadius, radius > 0 ? radius : nil)
+            if let first = materials.first,
+               let source = ToolSpeedDefaultsMath.source(id: first.sourceMaterialID, name: first.name, in: book) {
+                next.bookMaterialID = source.id
+            }
+            return next
+        }
+        next.kind = .mill
+        next.toolID = tool.id
+        next.millCut = MillCut.of(tool.kind, tapType: tool.tapType)
+        next.toolMaterialID = materials.first?.id
+        if tool.kind == .tap {
+            next.thread = ThreadEntry(standard: tool.threadSeries?.family == .metric ? .metric : .imperial, side: .inside, sizeID: nil)
+        }
+        // Typed values for this operation would hide the tool's own numbers.
+        let prefix = "mill.\(next.millCut.rawValue)."
+        next.typed = next.typed.filter { !$0.key.hasPrefix(prefix) }
+        return next
     }
 }

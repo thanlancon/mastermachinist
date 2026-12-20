@@ -88,7 +88,7 @@ public struct MachineCutInput: Equatable, Sendable {
     func feedPerRev(chip: Double) -> Double {
         switch kind {
         case .endMill: return chip * Double(max(1, flutes))
-        case .drill: return chip
+        case .drill, .turning: return chip
         case .tap: return pitch
         }
     }
@@ -96,7 +96,7 @@ public struct MachineCutInput: Equatable, Sendable {
     func chip(fromFeedPerRev ipr: Double) -> Double {
         switch kind {
         case .endMill: return ipr / Double(max(1, flutes))
-        case .drill: return ipr
+        case .drill, .turning: return ipr
         case .tap: return 0
         }
     }
@@ -106,7 +106,7 @@ public struct MachineCutInput: Equatable, Sendable {
         switch kind {
         case .endMill: return max(0, min(width, diameter)) * max(0, depth) * feedRate
         case .drill: return Double.pi * diameter * diameter / 4 * feedRate
-        case .tap: return 0
+        case .tap, .turning: return 0
         }
     }
 }

@@ -316,4 +316,50 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(material.depthOfCutInches, 0.25)
         XCTAssertEqual(material.sourceMaterialID, "")
     }
+
+    /// A 1.19 to 1.31 (V5) store opens with V6: end mills, drills, and taps keep their type and have no extra sizes.
+    func testV5StoreOpensWithV6KeepingTypes() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("library.store")
+        let millID = UUID()
+        let tapID = UUID()
+
+        do {
+            let schema = Schema(versionedSchema: MasterMachinistSchemaV5.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let mill = MasterMachinistSchemaV5.SDTool(id: millID)
+            mill.name = "Half"
+            mill.diameterInches = 0.5
+            mill.fluteCount = 3
+            mill.toolMaterialRaw = "hss"
+            context.insert(mill)
+            let tap = MasterMachinistSchemaV5.SDTool(id: tapID)
+            tap.kindRaw = "tap"
+            tap.tapTypeRaw = "threadMill"
+            tap.name = "1/4-20"
+            tap.majorDiameterInches = 0.25
+            tap.pitchInches = 0.05
+            context.insert(tap)
+            let material = MasterMachinistSchemaV5.SDMaterial()
+            material.name = "6061"
+            material.surfaceFeetPerMinute = 800
+            material.tool = mill
+            context.insert(material)
+            try context.save()
+        }
+
+        let context = try openCurrent(url)
+        let tools = try context.fetch(FetchDescriptor<SDTool>())
+        let mill = try XCTUnwrap(tools.first { $0.id == millID })
+        XCTAssertEqual(mill.toolType, .endMill)
+        XCTAssertEqual(mill.toolMaterial, .hss)
+        XCTAssertEqual(mill.fluteCount, 3)
+        XCTAssertEqual(mill.specsRaw, "")
+        XCTAssertEqual(mill.materials.first?.surfaceFeetPerMinute, 800)
+        let tap = try XCTUnwrap(tools.first { $0.id == tapID })
+        XCTAssertEqual(tap.kind, .tap)
+        XCTAssertEqual(tap.toolType, .threadMill, "A thread milling tap shows as a Thread mill")
+    }
 }

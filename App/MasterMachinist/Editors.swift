@@ -8,7 +8,12 @@ final class ToolEditorModel: ObservableObject {
     @Published var toolNumber: String
     @Published var maker: String
     @Published var notes: String
-    @Published var kind: ToolKind
+    /// The NX tool type. Its fields decide which size boxes show.
+    @Published var type: ToolType
+    var kind: ToolKind { type.kind }
+    /// Sizes beyond diameter, flutes, and angle, in the editor's units (lengths) or as text.
+    @Published var numbers: [ToolFieldKey: Double]
+    @Published var texts: [ToolFieldKey: String]
     @Published var isFavorite: Bool
     @Published var unit: UnitSystem
     @Published var diameter: Double
@@ -33,8 +38,11 @@ final class ToolEditorModel: ObservableObject {
     /// The Settings default. A saved tool keeps a unit override only when the editor differs from this.
     let preferredUnit: UnitSystem
 
-    init(tool: SDTool?, defaultUnit: UnitSystem, initialKind: ToolKind = .endMill) {
-        let snapshot = tool?.snapshot() ?? ToolSnapshot(id: UUID(), kind: initialKind, name: "")
+    init(tool: SDTool?, defaultUnit: UnitSystem, initialType: ToolType = .endMill) {
+        var fresh = ToolSnapshot(id: UUID(), type: initialType, name: "")
+        fresh.fluteCount = initialType.startingFlutes
+        fresh.pointAngleDegrees = initialType.startingAngle
+        let snapshot = tool?.snapshot() ?? fresh
         original = snapshot
         preferredUnit = defaultUnit
         // Screens follow the one in | mm choice for the whole app, so the editor opens in it too.
@@ -44,11 +52,21 @@ final class ToolEditorModel: ObservableObject {
         toolNumber = snapshot.toolNumber
         maker = snapshot.maker
         notes = snapshot.notes
-        kind = snapshot.kind
+        type = snapshot.type
+        var numbers: [ToolFieldKey: Double] = [:]
+        for (key, value) in snapshot.specs.numbers {
+            if let field = ToolFieldKey(rawValue: key) { numbers[field] = Self.length(value, unit: unit) }
+        }
+        self.numbers = numbers
+        var texts: [ToolFieldKey: String] = [:]
+        for (key, value) in snapshot.specs.texts {
+            if let field = ToolFieldKey(rawValue: key) { texts[field] = value }
+        }
+        self.texts = texts
         isFavorite = snapshot.isFavorite
         diameter = Self.length(snapshot.diameterInches, unit: unit)
         toolMaterial = snapshot.toolMaterial
-        flutes = max(snapshot.fluteCount, snapshot.kind == .endMill ? 2 : 0)
+        flutes = max(snapshot.fluteCount, snapshot.kind == .endMill ? 1 : 0)
         if MaterialCatalog.coatings.contains(snapshot.coating) || snapshot.coating.isEmpty {
             coating = snapshot.coating.isEmpty ? "Uncoated" : snapshot.coating
             customCoating = ""
@@ -56,13 +74,8 @@ final class ToolEditorModel: ObservableObject {
             coating = "Custom"
             customCoating = snapshot.coating
         }
-        if snapshot.pointAngleDegrees == 118 || snapshot.pointAngleDegrees == 135 || snapshot.pointAngleDegrees == 0 {
-            pointAngle = snapshot.pointAngleDegrees == 0 ? 118 : snapshot.pointAngleDegrees
-            customAngle = false
-        } else {
-            pointAngle = snapshot.pointAngleDegrees
-            customAngle = true
-        }
+        pointAngle = snapshot.pointAngleDegrees == 0 ? snapshot.type.startingAngle : snapshot.pointAngleDegrees
+        customAngle = !Self.angleChoices(for: snapshot.type).contains(pointAngle)
         tapType = snapshot.tapType
         threadSize = snapshot.threadSize
         threadSeries = snapshot.threadSeries
@@ -92,6 +105,7 @@ final class ToolEditorModel: ObservableObject {
             return Self.length(inches, unit: newUnit)
         }
         diameter = convert(diameter)
+        numbers = numbers.mapValues(convert)
         major = convert(major)
         pitch = convert(pitch)
         unit = newUnit
@@ -128,6 +142,50 @@ final class ToolEditorModel: ObservableObject {
         if name.trimmingCharacters(in: .whitespaces).isEmpty { name = row.designation }
     }
 
+    /// The usual angles offered for a type: drill points, spot drills, countersinks, chamfer mills, lead angles.
+    static func angleChoices(for type: ToolType) -> [Double] {
+        switch type {
+        case .drill, .stepDrill: return [90, 118, 135, 140]
+        case .latheDrill: return [118, 135, 140]
+        case .spotDrill: return [90, 120, 142]
+        case .centerDrill: return [60, 82, 90]
+        case .countersink: return [82, 90, 100, 120]
+        case .chamferMill: return [60, 90, 120]
+        case .faceMill: return [45, 90]
+        default: return [type.startingAngle]
+        }
+    }
+
+    /// Switches the tool to another type. Flutes and angle move to the new type's starting values
+    /// when they were still at the old type's; every typed size stays and shows again if the type has it.
+    func changeType(to newType: ToolType) {
+        guard newType != type else { return }
+        let old = type
+        if flutes == old.startingFlutes || flutes == 0 { flutes = newType.startingFlutes }
+        if pointAngle == old.startingAngle || !Self.angleChoices(for: newType).contains(pointAngle) && !customAngle {
+            pointAngle = newType.startingAngle
+        }
+        customAngle = !Self.angleChoices(for: newType).contains(pointAngle)
+        type = newType
+    }
+
+    func number(_ key: ToolFieldKey) -> Binding<Double> {
+        switch key {
+        case .diameter:
+            return Binding(get: { self.diameter }, set: { self.diameter = $0 })
+        case .flutes:
+            return Binding(get: { Double(self.flutes) }, set: { self.flutes = max(0, Int($0.rounded())) })
+        case .angle:
+            return Binding(get: { self.pointAngle }, set: { self.pointAngle = $0 })
+        default:
+            return Binding(get: { self.numbers[key] ?? 0 }, set: { self.numbers[key] = $0 })
+        }
+    }
+
+    func text(_ key: ToolFieldKey) -> Binding<String> {
+        Binding(get: { self.texts[key] ?? "" }, set: { self.texts[key] = $0 })
+    }
+
     /// Sets a drill or end mill diameter from a list.
     func pickDiameter(_ size: DrillSize, suffix: String) {
         diameter = Self.length(size.inches, unit: unit)
@@ -140,16 +198,22 @@ final class ToolEditorModel: ObservableObject {
         copy.toolNumber = toolNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         copy.maker = maker.trimmingCharacters(in: .whitespacesAndNewlines)
         copy.notes = notes
-        copy.kind = kind
+        copy.type = type
         copy.isFavorite = isFavorite
+        var specs = ToolSpecs()
+        for (key, value) in numbers { specs.set(key, number: Self.inches(value, unit: unit)) }
+        for (key, value) in texts { specs.set(key, text: value) }
+        copy.specs = specs.kept(for: type)
         copy.unitOverride = unit == preferredUnit ? nil : unit
         copy.diameterInches = Self.inches(diameter, unit: unit)
-        copy.fluteCount = flutes
+        let keys = Set(type.fields.map(\.key))
+        copy.fluteCount = keys.contains(.flutes) ? flutes : 0
         copy.toolMaterial = toolMaterial
         copy.coating = coating == "Custom" ? customCoating : (coating == "Uncoated" ? "Uncoated" : coating)
-        copy.pointAngleDegrees = pointAngle
+        copy.pointAngleDegrees = keys.contains(.angle) ? pointAngle : 118
+        if !keys.contains(.diameter), type != .threadMill { copy.diameterInches = 0 }
         let isTap = kind == .tap
-        copy.tapType = isTap ? tapType : .straight
+        copy.tapType = type == .threadMill ? .threadMill : .straight
         copy.threadSize = isTap ? threadSize.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         copy.threadSeries = isTap ? threadSeries : nil
         copy.pitchInches = pitchInches
@@ -168,13 +232,13 @@ struct ToolEditorView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Query private var tools: [SDTool]
-    @Query private var preferences: [SDPreference]
     @StateObject private var model: ToolEditorModel
+    @State private var changingType = false
     var existingID: UUID?
     var onSaved: (UUID) -> Void
 
-    init(existing: SDTool?, defaultUnit: UnitSystem, initialKind: ToolKind = .endMill, onSaved: @escaping (UUID) -> Void) {
-        _model = StateObject(wrappedValue: ToolEditorModel(tool: existing, defaultUnit: defaultUnit, initialKind: initialKind))
+    init(existing: SDTool?, defaultUnit: UnitSystem, initialType: ToolType = .endMill, onSaved: @escaping (UUID) -> Void) {
+        _model = StateObject(wrappedValue: ToolEditorModel(tool: existing, defaultUnit: defaultUnit, initialType: initialType))
         existingID = existing?.id
         self.onSaved = onSaved
     }
@@ -183,42 +247,58 @@ struct ToolEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $model.name)
-                        .accessibilityIdentifier("tool-name")
-                    TextField("Tool number", text: $model.toolNumber)
-                    ManufacturerPickerRow(maker: $model.maker)
-                    Picker("Type", selection: $model.kind) {
-                        ForEach(ToolKind.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .accessibilityIdentifier("tool-type")
-                    .onChange(of: model.kind) { _, newKind in
-                        if newKind == .endMill && model.flutes < 1 {
-                            model.flutes = 4
+                    Button {
+                        changingType = true
+                    } label: {
+                        HStack(spacing: 10) {
+                            ToolIcon(type: model.type, size: 30)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text("Tool type").font(.caption2).foregroundStyle(Theme.secondary)
+                                Text("\(model.type.title) · \(model.type.machine.title) ▾")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Theme.blue)
+                            }
+                            Spacer()
                         }
                     }
+                    .accessibilityIdentifier("tool-type")
+                    .accessibilityValue(model.type.title)
+                    HStack(spacing: 8) {
+                        TextField("Name", text: $model.name)
+                            .accessibilityIdentifier("tool-name")
+                        Divider()
+                        Text("T").foregroundStyle(Theme.secondary)
+                        TextField("No.", text: $model.toolNumber)
+                            .keyboardType(.numbersAndPunctuation)
+                            .frame(width: 54)
+                            .accessibilityIdentifier("tool-number")
+                    }
+                    ManufacturerPickerRow(maker: $model.maker)
                     Picker("Tool material", selection: $model.toolMaterial) {
                         Text("HSS").tag(CutToolMaterial.hss)
                         Text("Carbide").tag(CutToolMaterial.carbide)
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("tool-material")
-                    Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
-                        Text("Inch").tag(UnitSystem.inch)
-                        Text("Metric").tag(UnitSystem.metric)
+                    Picker("Coating", selection: $model.coating) {
+                        ForEach(MaterialCatalog.coatings, id: \.self) { Text($0).tag($0) }
+                        Text("Custom").tag("Custom")
+                    }
+                    if model.coating == "Custom" {
+                        TextField("Coating name", text: $model.customCoating)
                     }
                 } header: {
                     SectionTitle("Tool")
                 }
-                if model.kind == .endMill {
-                    endMillSection
-                } else if model.kind == .drill {
-                    drillSection
-                } else {
+                if !model.type.fields.isEmpty {
+                    sizesSection
+                }
+                if model.kind == .tap {
                     tapSection
                 }
                 Section {
                     TextField("What worked, what to watch", text: $model.notes, axis: .vertical)
-                        .lineLimit(3...6)
+                        .lineLimit(2...6)
                 } header: {
                     SectionTitle("Notes")
                 }
@@ -230,7 +310,8 @@ struct ToolEditorView: View {
                     }
                 }
             }
-            .navigationTitle(existingID == nil ? "New tool" : "Edit tool")
+            .listSectionSpacing(12)
+            .navigationTitle(existingID == nil ? "New \(model.type.title.lowercased())" : "Edit tool")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -242,59 +323,105 @@ struct ToolEditorView: View {
                         .accessibilityIdentifier("save-tool")
                 }
             }
+            .sheet(isPresented: $changingType) {
+                ToolTypePickerView(title: "Tool type", start: model.type.machine, selected: model.type) { type in
+                    model.changeType(to: type)
+                    changingType = false
+                }
+            }
         }
     }
 
     private var issues: [String] { LibraryText.toolIssues(model.snapshot()) }
 
-    private var endMillSection: some View {
-        Section {
-            LengthField(title: "Diameter", unit: model.unit, value: $model.diameter)
-            ChooseSizeButton(
-                title: "Choose a common size",
-                listTitle: model.unit == .metric ? "Metric end mills" : "Inch end mills",
-                sizes: model.unit == .metric ? EndMillSizes.metric : EndMillSizes.inch
-            ) { model.pickDiameter($0, suffix: "end mill") }
-            .accessibilityIdentifier("choose-endmill-size")
-            Stepper("Flutes: \(model.flutes)", value: $model.flutes, in: 1...20)
-            Picker("Coating", selection: $model.coating) {
-                ForEach(MaterialCatalog.coatings, id: \.self) { Text($0).tag($0) }
-                Text("Custom").tag("Custom")
+    /// The sketch, then the type's size boxes in two columns. Text boxes (holder) take the full width.
+    private var sizesSection: some View {
+        let fields = model.type.fields
+        let numberFields = fields.filter { !$0.key.isText }
+        let choiceFields = fields.filter { if case .choice = $0.format { return true } else { return false } }
+        let textFields = fields.filter { $0.format == .text }
+        return Section {
+            HStack(alignment: .center, spacing: 8) {
+                ToolSketch(type: model.type)
+                    .frame(width: 92, height: 104)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                    ForEach(choiceFields) { field in
+                        ChoiceBox(title: field.title, options: options(field), value: model.text(field.key))
+                    }
+                    ForEach(numberFields) { field in
+                        SizeBox(title: field.title, unit: unitText(field), value: model.number(field.key),
+                                digits: digits(field), fixed: field.format == .length)
+                    }
+                }
             }
-            if model.coating == "Custom" {
-                TextField("Coating name", text: $model.customCoating)
+            .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+            ForEach(textFields) { field in
+                HStack {
+                    Text(field.title).foregroundStyle(Theme.secondary)
+                    TextField(field.key == .pitchRange ? "such as 8-48 TPI" : "Holder name", text: model.text(field.key))
+                        .multilineTextAlignment(.trailing)
+                        .accessibilityIdentifier("field-\(field.title)")
+                }
+            }
+            if fields.contains(where: { $0.key == .angle }) {
+                Picker("Angle", selection: Binding(get: { model.customAngle ? -1 : model.pointAngle }, set: { value in
+                    if value < 0 {
+                        model.customAngle = true
+                    } else {
+                        model.customAngle = false
+                        model.pointAngle = value
+                    }
+                })) {
+                    ForEach(ToolEditorModel.angleChoices(for: model.type), id: \.self) { angle in
+                        Text("\(ShopFormat.trimmed(angle, maxDigits: 1, minDigits: 0, locale: .current))°").tag(angle)
+                    }
+                    Text("Other").tag(-1.0)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("tool-angle")
+            }
+            if model.type.kind == .endMill || model.type == .reamer {
+                ChooseSizeButton(
+                    title: "Choose a common size",
+                    listTitle: model.unit == .metric ? "Metric end mills" : "Inch end mills",
+                    sizes: model.unit == .metric ? EndMillSizes.metric : EndMillSizes.inch
+                ) { model.pickDiameter($0, suffix: model.type.title.lowercased()) }
+                .accessibilityIdentifier("choose-endmill-size")
+            } else if model.type.kind == .drill, fields.contains(where: { $0.key == .diameter }) {
+                ChooseDrillButton(metric: model.unit == .metric) { model.pickDiameter($0, suffix: model.type.title.lowercased()) }
+                    .accessibilityIdentifier("choose-drill-size")
             }
         } header: {
-            SectionTitle("End mill")
+            SectionTitle("Sizes")
+        } footer: {
+            Text(model.kind == .turning ? "Lathe RPM comes from the part diameter, so lathe tools keep only their own sizes." : "Leave a box blank if you don't know it. Only Diameter and Flutes are needed for speeds and feeds.")
         }
     }
 
-    private var drillSection: some View {
-        Section {
-            LengthField(title: "Diameter", unit: model.unit, value: $model.diameter)
-            ChooseDrillButton(metric: model.unit == .metric) { model.pickDiameter($0, suffix: "drill") }
-                .accessibilityIdentifier("choose-drill-size")
-            Picker("Point angle", selection: $model.pointAngle) {
-                Text("118°").tag(118.0)
-                Text("135°").tag(135.0)
-            }
-            .onChange(of: model.pointAngle) { _, _ in model.customAngle = false }
-            Toggle("Custom angle", isOn: $model.customAngle)
-            if model.customAngle {
-                NumberField(title: "Angle", unit: "°", value: $model.pointAngle, digits: 1)
-            }
-        } header: {
-            SectionTitle("Drill")
+    private func options(_ field: ToolField) -> [String] {
+        if case .choice(let list) = field.format { return list }
+        return []
+    }
+
+    private func unitText(_ field: ToolField) -> String {
+        switch field.format {
+        case .length: return model.unit.lengthUnit
+        case .angle: return "°"
+        default: return ""
+        }
+    }
+
+    private func digits(_ field: ToolField) -> Int {
+        switch field.format {
+        case .length: return ShopFormat.lengthDigits(model.unit)
+        case .angle: return 1
+        default: return 0
         }
     }
 
     @ViewBuilder
     private var tapSection: some View {
         Section {
-            Picker("Tap type", selection: $model.tapType) {
-                ForEach(TapType.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .accessibilityIdentifier("tap-type")
             ChooseTapButton(metric: model.unit == .metric) { model.pickTap($0) }
                 .accessibilityIdentifier("choose-tap")
             TextField("Thread size, such as 1/4-20 or M8 × 1.25", text: $model.threadSize)
@@ -312,7 +439,7 @@ struct ToolEditorView: View {
             }
             LengthField(title: "Pitch", unit: model.unit, value: $model.pitch) { model.editedPitch() }
         } header: {
-            SectionTitle("Tap")
+            SectionTitle("Thread")
         } footer: {
             Text("Choose from the tap chart to fill in standard values, then change any of them for this tool. The chart is not changed.")
         }
@@ -320,7 +447,7 @@ struct ToolEditorView: View {
             NumberField(title: "Thread %", unit: "%", value: $model.threadPercent, digits: 1)
             TapDrillRows(drills: model.drills, unit: model.unit, idPrefix: "tap-drill")
         } header: {
-            SectionTitle("Tap drills")
+            SectionTitle(model.type == .threadMill ? "Drill before thread milling" : "Tap drills")
         } footer: {
             Text(ShopCopy.tapDrillFooter)
         }
@@ -605,7 +732,7 @@ struct MaterialEditorView: View {
                     } else {
                         CalcField(
                             title: chipTitle,
-                            unit: tool.kind == .drill ? model.unit.revolutionUnit : model.unit.chipUnit,
+                            unit: tool.kind == .drill || tool.kind == .turning ? model.unit.revolutionUnit : model.unit.chipUnit,
                             value: $model.chip,
                             digits: ShopFormat.lengthDigits(model.unit),
                             fixed: true,
@@ -614,6 +741,7 @@ struct MaterialEditorView: View {
                             onCalculate: { model.calculate(from: .chip) }
                         )
                     }
+                    if tool.kind != .turning {
                     CalcField(
                         title: "RPM",
                         unit: "rev/min",
@@ -633,6 +761,7 @@ struct MaterialEditorView: View {
                         onEdit: { model.edited(.feed) },
                         onCalculate: { model.calculate(from: .feed) }
                     )
+                    }
                     if let source {
                         Button {
                             model.applyDefaults(source.values)
@@ -667,7 +796,7 @@ struct MaterialEditorView: View {
                         LengthField(title: "DOC", unit: model.unit, value: $model.doc)
                         if tool.kind == .endMill {
                             LengthField(title: "WOC", unit: model.unit, value: $model.woc)
-                        } else {
+                        } else if tool.kind == .drill {
                             LengthField(title: "Peck", unit: model.unit, value: $model.peck)
                         }
                     } header: {
@@ -799,7 +928,7 @@ struct MaterialEditorView: View {
     }
 
     private var chipTitle: String {
-        if tool.kind == .drill { return model.unit == .inch ? "IPR" : "MMPR" }
+        if tool.kind == .drill || tool.kind == .turning { return model.unit == .inch ? "IPR" : "MMPR" }
         return "FPT"
     }
 
@@ -814,6 +943,7 @@ struct MaterialEditorView: View {
         case .endMill: return base + " IPM = RPM × flutes × FPT."
         case .drill: return base + " IPM = RPM × IPR."
         case .tap: return base + " For a tap, IPM is the rigid tapping feed, pitch × RPM. It is not a suggested cutting feed."
+        case .turning: return base + " On the lathe, RPM comes from the part diameter: Speed & Feed works it out."
         }
     }
 
@@ -842,5 +972,119 @@ struct MaterialEditorView: View {
             context.saveOrReport()
         }
         dismiss()
+    }
+}
+
+/// A small size box for the two-column grid: the title above, the number and its unit below.
+/// Typing works like every number field: a value is kept only when it reads as a number.
+struct SizeBox: View {
+    var title: String
+    var unit: String
+    @Binding var value: Double
+    var digits: Int
+    var fixed = false
+
+    @FocusState private var focused: Bool
+    @State private var text = ""
+    @State private var displayed = ""
+    @State private var replacing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                TextField("—", text: $text)
+                    .keyboardType(.decimalPad)
+                    .font(.body.monospacedDigit())
+                    .focused($focused)
+                    .accessibilityIdentifier("field-\(title)")
+                    .onChange(of: text) { _, newValue in
+                        if replacing {
+                            replacing = false
+                            return
+                        }
+                        guard focused else { return }
+                        guard let parsed = NumberEntry.editedValue(text: newValue, displayed: displayed, locale: .current) else { return }
+                        displayed = newValue
+                        guard parsed != value else { return }
+                        value = parsed
+                    }
+                if !unit.isEmpty {
+                    Text(unit)
+                        .font(.caption2)
+                        .foregroundStyle(Theme.secondary)
+                        .fixedSize()
+                }
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.searchFill.opacity(0.55), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onAppear { show(rendered) }
+        .onChange(of: value) { _, newValue in
+            if !focused {
+                show(rendered)
+                return
+            }
+            let typed = ShopFormat.parseDecimal(text, locale: .current) ?? 0
+            if abs(typed - newValue) > 1e-9 { show(rendered) }
+        }
+        .onChange(of: focused) { _, isFocused in
+            show(isFocused && value == 0 ? "" : rendered)
+        }
+    }
+
+    private func show(_ next: String) {
+        if text != next { replacing = true }
+        displayed = next
+        text = next
+    }
+
+    private var rendered: String {
+        if value == 0 { return "" }
+        if fixed {
+            return ShopFormat.fixed(value, fractionDigits: digits, locale: .current)
+        }
+        return ShopFormat.trimmed(value, maxDigits: digits, minDigits: 0, locale: .current)
+    }
+}
+
+/// A size box that picks from a short list, such as the insert shape or hand.
+struct ChoiceBox: View {
+    var title: String
+    var options: [String]
+    @Binding var value: String
+
+    var body: some View {
+        Menu {
+            Button("None") { value = "" }
+            ForEach(options, id: \.self) { option in
+                Button {
+                    value = option
+                } label: {
+                    if value == option { Label(option, systemImage: "checkmark") } else { Text(option) }
+                }
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.caption2)
+                    .foregroundStyle(Theme.secondary)
+                Text(value.isEmpty ? "Choose ▾" : "\(value) ▾")
+                    .font(.body)
+                    .foregroundStyle(value.isEmpty ? Theme.tertiary : Theme.blue)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.searchFill.opacity(0.55), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .accessibilityIdentifier("field-\(title)")
     }
 }

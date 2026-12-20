@@ -13,8 +13,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["library-tapChart"].waitForExistence(timeout: 5), "No Charts on the Library list")
 
         goToLibrary("tools", in: app)
-        app.buttons["End Mill"].tap()
-        app.buttons["add-tool"].tap()
+        addTool("endMill", in: app)
         let name = app.textFields["tool-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         clearAndType(name, "Half inch EM", in: app)
@@ -104,9 +103,8 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0.5000 in'")).firstMatch.waitForExistence(timeout: 5))
 
         // The CI simulator is slow: a back tap made while the screen is still busy can be dropped, so tap until the list shows.
-        XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: app.descendants(matching: .any)["library-filter"]), "Back to the library did not happen")
-        app.descendants(matching: .any)["library-filter"].buttons["Tap"].tap()
-        app.buttons["add-tool"].tap()
+        XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: app.buttons["add-tool"]), "Back to the library did not happen")
+        addTool("tap", in: app)
         let tapName = app.textFields["tool-name"]
         XCTAssertTrue(tapName.waitForExistence(timeout: 5))
         clearAndType(tapName, "Quarter twenty", in: app)
@@ -317,9 +315,7 @@ final class SmokeUITests: XCTestCase {
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
         app.launch()
         goToLibrary("tools", in: app)
-        let filter = app.descendants(matching: .any)["library-filter"]
-        XCTAssertTrue(filter.waitForExistence(timeout: 5))
-        filter.buttons["All"].tap()
+        XCTAssertTrue(app.buttons["library-type"].waitForExistence(timeout: 5), "No Tool type button on My Tools")
         XCTAssertTrue(app.staticTexts["Half inch EM"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Quarter twenty"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["#10-32 UNF"].waitForExistence(timeout: 5), "The tap added from the chart is not in the Library")
@@ -511,8 +507,7 @@ final class SmokeUITests: XCTestCase {
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
         app.launch()
         goToLibrary("tools", in: app)
-        app.buttons["End Mill"].tap()
-        app.buttons["add-tool"].tap()
+        addTool("endMill", in: app)
         let name = app.textFields["tool-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         clearAndType(name, "Half carbide", in: app)
@@ -563,8 +558,7 @@ final class SmokeUITests: XCTestCase {
 
         // A 1/2 in carbide end mill with 6061 from the Materials list: 7,639 RPM free.
         goToLibrary("tools", in: app)
-        app.buttons["End Mill"].tap()
-        app.buttons["add-tool"].tap()
+        addTool("endMill", in: app)
         let name = app.textFields["tool-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         // The Manufacturer row sits just under the name, at the top of the form.
@@ -815,8 +809,7 @@ final class SmokeUITests: XCTestCase {
 
         // A starred 1/2" 4 flute carbide end mill in 6061, like the pictures.
         goToLibrary("tools", in: app)
-        app.buttons["End Mill"].tap()
-        app.buttons["add-tool"].tap()
+        addTool("endMill", in: app)
         let name = app.textFields["tool-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         clearAndType(name, "1/2\" 4FL end mill", in: app)
@@ -835,7 +828,6 @@ final class SmokeUITests: XCTestCase {
         app.buttons["tool-favorite"].tap()
         capture("v4-library-4-tool", app: app)
         XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: app.buttons["add-tool"]))
-        app.descendants(matching: .any)["library-filter"].firstMatch.buttons["All"].tap()
         capture("v4-library-2-my-tools", app: app)
         app.buttons["library-more"].tap()
         XCTAssertTrue(app.buttons["Size"].waitForExistence(timeout: 5))
@@ -960,8 +952,7 @@ final class SmokeUITests: XCTestCase {
         ]
         app.launch()
         goToLibrary("tools", in: app)
-        app.buttons["End Mill"].tap()
-        app.buttons["add-tool"].tap()
+        addTool("endMill", in: app)
         let name = app.textFields["tool-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         clearAndType(name, "German EM", in: app)
@@ -976,6 +967,106 @@ final class SmokeUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0,5000 in'")).firstMatch.waitForExistence(timeout: 5))
         capture("11-german-decimal", app: app)
+    }
+
+    /// Taps + on My Tools, then the tool type in the icon sheet. The editor opens once the sheet closes.
+    private func addTool(_ type: String, in app: XCUIApplication) {
+        let add = app.buttons["add-tool"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "No + on My Tools")
+        let tile = app.buttons["new-type-\(type)"]
+        XCTAssertTrue(tap(add, until: tile), "The tool type sheet did not open")
+        if !tile.isHittable { app.swipeUp() }
+        tile.tap()
+    }
+
+    func testLibraryToolTypes() throws {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        goToLibrary("tools", in: app)
+        XCTAssertTrue(app.buttons["library-machine"].waitForExistence(timeout: 5), "No Machine type button on My Tools")
+
+        // A bull nose with a corner radius and a T number.
+        let add = app.buttons["add-tool"]
+        XCTAssertTrue(tap(add, until: app.buttons["new-type-bullNose"]), "The tool type sheet did not open")
+        XCTAssertTrue(app.buttons["new-type-tSlot"].exists, "Mill types are missing from the sheet")
+        capture("lib-2-type-picker", app: app)
+        app.buttons["new-type-bullNose"].tap()
+        let name = app.textFields["tool-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "The editor did not open after picking a type")
+        clearAndType(name, "3/8 3FL bull nose", in: app)
+        clearAndType(app.textFields["tool-number"], "14", in: app)
+        clearAndType(app.textFields["field-Diameter"], "0.375", in: app)
+        clearAndType(app.textFields["field-Corner R"], "0.03", in: app)
+        hideKeyboard(app)
+        capture("lib-8-editor", app: app)
+        let addMaterial = app.buttons["add-material"]
+        XCTAssertTrue(tap(app.buttons["save-tool"], until: addMaterial), "The bull nose was not saved")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '0.0300 in'")).firstMatch.waitForExistence(timeout: 5), "The corner radius is not on the tool page")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Bull nose'")).firstMatch.exists, "The type is not in the tool header")
+        addMaterial.tap()
+        let choose = app.buttons["material-choose"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        let aluminum = app.buttons["pick-material-al-6061"]
+        XCTAssertTrue(aluminum.waitForExistence(timeout: 5))
+        aluminum.tap()
+        XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The material was not saved")
+        capture("lib-4-tool-page", app: app)
+
+        XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: add))
+        XCTAssertTrue(app.staticTexts["3/8 3FL bull nose"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["T14"].exists, "The T number is not on the row")
+        capture("lib-1-mill-list", app: app)
+        app.buttons["library-type"].tap()
+        let all = app.buttons["All mill tools"]
+        XCTAssertTrue(all.waitForExistence(timeout: 5), "The Tool type list did not open")
+        capture("lib-3-type-menu", app: app)
+        all.tap()
+
+        // Flip to Lathe: the bull nose hides, and an OD turning tool goes in with its insert and nose radius.
+        app.buttons["library-machine"].tap()
+        XCTAssertTrue(waitForGone(app.staticTexts["3/8 3FL bull nose"], timeout: 5), "The mill tool still shows under Lathe")
+        XCTAssertTrue(tap(add, until: app.buttons["new-type-odTurn"]), "The sheet did not open on lathe types")
+        app.buttons["new-type-odTurn"].tap()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        clearAndType(name, "CNMG 432 rougher", in: app)
+        hideKeyboard(app)
+        let insert = app.buttons["field-Insert"]
+        XCTAssertTrue(insert.waitForExistence(timeout: 5), "No Insert choice on the OD turn tool")
+        insert.tap()
+        let shape = app.buttons["C 80°"]
+        XCTAssertTrue(shape.waitForExistence(timeout: 5), "The insert list did not open")
+        shape.tap()
+        clearAndType(app.textFields["field-Nose R"], "0.0313", in: app)
+        hideKeyboard(app)
+        XCTAssertTrue(tap(app.buttons["save-tool"], until: addMaterial), "The lathe tool was not saved")
+        XCTAssertTrue(app.staticTexts["C 80°"].waitForExistence(timeout: 5), "The insert shape is not on the tool page")
+        addMaterial.tap()
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.tap()
+        XCTAssertTrue(aluminum.waitForExistence(timeout: 5))
+        aluminum.tap()
+        XCTAssertFalse(app.textFields["field-RPM"].exists, "A lathe tool's material should not ask for RPM")
+        XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The lathe material was not saved")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'in/rev'")).firstMatch.waitForExistence(timeout: 5), "No feed per rev on the lathe material row")
+        capture("lib-5-lathe-tool", app: app)
+
+        // Open in Speed & Feed switches it to Lathe.
+        let open = app.buttons["tool-open-speed-feed"]
+        XCTAssertTrue(scrollTo(open, in: app), "No Open in Speed & Feed button")
+        open.tap()
+        let kind = app.buttons["sf-kind"]
+        XCTAssertTrue(kind.waitForExistence(timeout: 5), "Speed & Feed did not open")
+        XCTAssertEqual(kind.value as? String, "Lathe")
+        capture("lib-7-open-speed-feed", app: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: add))
+        XCTAssertTrue(app.staticTexts["CNMG 432 rougher"].waitForExistence(timeout: 5))
+        capture("lib-6-lathe-list", app: app)
+        // Leave My Tools on Mill for the next run.
+        app.buttons["library-machine"].tap()
     }
 
     private func waitForGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
