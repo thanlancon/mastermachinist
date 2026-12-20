@@ -74,8 +74,9 @@ final class ToolEditorModel: ObservableObject {
             coating = "Custom"
             customCoating = snapshot.coating
         }
-        pointAngle = snapshot.pointAngleDegrees == 0 ? snapshot.type.startingAngle : snapshot.pointAngleDegrees
-        customAngle = !Self.angleChoices(for: snapshot.type).contains(pointAngle)
+        let angle = snapshot.pointAngleDegrees == 0 ? snapshot.type.startingAngle : snapshot.pointAngleDegrees
+        pointAngle = angle
+        customAngle = !Self.angleChoices(for: snapshot.type).contains(angle)
         tapType = snapshot.tapType
         threadSize = snapshot.threadSize
         threadSeries = snapshot.threadSeries
