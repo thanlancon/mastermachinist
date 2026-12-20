@@ -344,7 +344,7 @@ struct ToolEditorView: View {
         return Section {
             HStack(alignment: .center, spacing: 8) {
                 ToolSketch(type: model.type)
-                    .frame(width: 92, height: 104)
+                    .frame(width: 70, height: 96)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
                     ForEach(choiceFields) { field in
                         ChoiceBox(title: field.title, options: options(field), value: model.text(field.key))
@@ -1000,6 +1000,7 @@ struct SizeBox: View {
                 TextField("—", text: $text)
                     .keyboardType(.decimalPad)
                     .font(.body.monospacedDigit())
+                    .minimumScaleFactor(0.6)
                     .focused($focused)
                     .accessibilityIdentifier("field-\(title)")
                     .onChange(of: text) { _, newValue in
