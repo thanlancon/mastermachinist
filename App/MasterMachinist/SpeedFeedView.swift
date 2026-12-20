@@ -44,7 +44,7 @@ struct SpeedFeedScreen: View {
     }
 
     private var resolved: SpeedFeedResolved {
-        SpeedFeedResolved(state: state, tool: tool, toolMaterial: toolMaterial, bookMaterial: bookMaterial, book: store.book)
+        SpeedFeedResolved(state: state, tool: tool, toolMaterial: toolMaterial, bookMaterial: bookMaterial, book: store.book, unit: unit)
     }
 
     var body: some View {
@@ -697,7 +697,7 @@ struct SpeedFeedScreen: View {
         let lengthDigits = ShopFormat.lengthDigits(unit)
         let showDiameter = !(input.isThread && !(mill && input.millCut == .threadMill))
         let showFlutes = mill && (input.millCut == .endMill || input.millCut == .threadMill)
-        let showChip = !input.isThread
+        let showChip = !input.isThread || input.feedsPerTooth
         let showDOC = (mill && input.millCut == .endMill) || (!mill && !input.isThread)
         let rpmOver = result?.isOver(.maxRPM, .minRPM) ?? false
         let feedOver = result?.isOver(.maxIPM) ?? false
@@ -722,7 +722,7 @@ struct SpeedFeedScreen: View {
         }
         add(.surfaceSpeed, "Surface speed", SpeedFeedText.surfaceUnit(unit), input.surfaceFeetPerMinute * speedFactor, 0, fixed: false, scale: speedFactor)
         if showChip {
-            let isChip = mill && input.millCut == .endMill
+            let isChip = input.feedsPerTooth
             add(isChip ? .chipLoad : .feedPerRev, isChip ? "Chip load" : "Feed/rev", unit.lengthUnit,
                 (result?.chip ?? input.chip) * lengthFactor, unit == .metric ? 3 : 4, scale: lengthFactor,
                 sourceOverride: state.fit && (result?.fitted.contains { $0 == .maxIPM || $0 == .power || $0 == .torque } ?? false) ? "lowered" : nil)
@@ -738,7 +738,7 @@ struct SpeedFeedScreen: View {
                 sourceOverride: input.lengthOfCut > 0 ? nil : "optional")
         }
         add(.rpm, "RPM", "rpm", result?.rpm ?? 0, 0, fixed: false, scale: 1, red: rpmOver)
-        if mill && !input.isThread {
+        if mill && !input.feedFollowsPitch {
             add(.feed, "Feed", SpeedFeedText.feedUnit(unit), (result?.feed ?? 0) * lengthFactor, unit == .metric ? 0 : 1, scale: lengthFactor, red: feedOver)
         }
         return cells
@@ -928,7 +928,10 @@ struct SpeedFeedResolved {
     private var materialChip = 0.0
     private var docText = ""
 
-    init(state: SpeedFeedState, tool: SDTool?, toolMaterial: SDMaterial?, bookMaterial: CutMaterial?, book: CutMaterialBook) {
+    init(state: SpeedFeedState, tool: SDTool?, toolMaterial: SDMaterial?, bookMaterial: CutMaterial?, book: CutMaterialBook,
+         unit: UnitSystem = .inch) {
+        // Filled-in values are rounded to the digits shown, so the result is what the numbers on screen give.
+        let shown = { (inches: Double) in ShownNumber.length(inches, unit) }
         var i = SpeedFeedInput(kind: state.kind, millCut: state.millCut, latheCut: state.latheCut)
         let mill = state.kind == .mill
 
@@ -982,8 +985,8 @@ struct SpeedFeedResolved {
             set(.feedPerRev, 0, label: "material", text: where_)
             if tool.kind == .endMill {
                 let d = i.diameter
-                i.depthOfCut = material.depthOfCutInches > 0 ? material.depthOfCutInches : d * ToolSpeedDefaultsMath.millOperation.depthFraction
-                i.widthOfCut = material.widthOfCutInches > 0 ? material.widthOfCutInches : d * ToolSpeedDefaultsMath.millOperation.widthFraction
+                i.depthOfCut = material.depthOfCutInches > 0 ? material.depthOfCutInches : shown(d * ToolSpeedDefaultsMath.millOperation.depthFraction)
+                i.widthOfCut = material.widthOfCutInches > 0 ? material.widthOfCutInches : shown(d * ToolSpeedDefaultsMath.millOperation.widthFraction)
                 set(.depthOfCut, 0, label: material.depthOfCutInches > 0 ? "material" : "default",
                     text: material.depthOfCutInches > 0 ? where_ : "Default: 1 × D (the material has no depth of cut).")
                 set(.widthOfCut, 0, label: material.widthOfCutInches > 0 ? "material" : "default",
@@ -1002,22 +1005,24 @@ struct SpeedFeedResolved {
             if mill {
                 let d = state.typed(.diameter) ?? i.diameter
                 let kind: ToolKind = state.millCut == .drill ? .drill : (state.millCut == .tap ? .tap : .endMill)
+                let threadMill = state.millCut == .threadMill
                 if let defaults = ToolSpeedDefaultsMath.defaults(kind: kind, diameterInches: d > 0 ? d : 0.5,
                                                                  flutes: max(1, state.typed(.flutes).map { Int($0) } ?? i.flutes),
-                                                                 pitchInches: i.pitch, toolMaterial: toolMat, material: v) {
+                                                                 pitchInches: i.pitch, toolMaterial: toolMat, material: v, unit: unit,
+                                                                 threadMill: threadMill) {
                     i.surfaceFeetPerMinute = defaults.surfaceFeetPerMinute
                     i.chip = defaults.chipInches
-                    if kind == .endMill, d > 0 {
-                        i.depthOfCut = d * ToolSpeedDefaultsMath.millOperation.depthFraction
-                        i.widthOfCut = d * ToolSpeedDefaultsMath.millOperation.widthFraction
+                    if kind == .endMill, !threadMill, d > 0 {
+                        i.depthOfCut = shown(d * ToolSpeedDefaultsMath.millOperation.depthFraction)
+                        i.widthOfCut = shown(d * ToolSpeedDefaultsMath.millOperation.widthFraction)
                         set(.depthOfCut, 0, label: "default", text: "Default: 1 × D.")
                         set(.widthOfCut, 0, label: "default", text: "Default: 0.4 × D.")
                     }
                 }
             } else {
-                i.surfaceFeetPerMinute = toolMat == .carbide ? v.turnCarbideSFM : v.turnHSSSFM
-                i.chip = v.turnFeed
-                i.depthOfCut = TurningOperation.rough.depthOfCut
+                i.surfaceFeetPerMinute = ShownNumber.surface(toolMat == .carbide ? v.turnCarbideSFM : v.turnHSSSFM, unit)
+                i.chip = shown(v.turnFeed)
+                i.depthOfCut = shown(TurningOperation.rough.depthOfCut)
                 set(.depthOfCut, 0, label: "default", text: "Default: 0.100 in per side, a roughing pass.")
             }
             set(.surfaceSpeed, 0, label: "material", text: where_)
@@ -1041,14 +1046,14 @@ struct SpeedFeedResolved {
         typed(.diameter) { i.diameter = $0 }
         typed(.flutes) { i.flutes = max(1, Int($0.rounded())) }
         typed(.surfaceSpeed) { i.surfaceFeetPerMinute = $0 }
-        typed(.chipLoad) { if mill && state.millCut == .endMill { i.chip = $0 } }
-        typed(.feedPerRev) { if !(mill && state.millCut == .endMill) { i.chip = $0 } }
+        typed(.chipLoad) { if mill && state.millCut.feedsPerTooth { i.chip = $0 } }
+        typed(.feedPerRev) { if !(mill && state.millCut.feedsPerTooth) { i.chip = $0 } }
         typed(.depthOfCut) { i.depthOfCut = $0 }
         typed(.widthOfCut) { i.widthOfCut = $0 }
         typed(.lengthOfCut) { i.lengthOfCut = $0 }
         typed(.noseRadius) { i.noseRadius = $0 }
         if let rpm = state.typed(.rpm) { i.rpm = rpm }
-        if let feed = state.typed(.feed), mill, !i.isThread { i.feed = feed }
+        if let feed = state.typed(.feed), mill, !i.feedFollowsPitch { i.feed = feed }
         input = i
         sourceLabel = labels
         sourceText = texts

@@ -273,13 +273,13 @@ struct ToolDetailView: View {
     /// One material as one row: name, then the three columns. Its spoken label reads like the old two-line row.
     private func materialRow(_ material: SDMaterial, tool: SDTool, unit: UnitSystem) -> some View {
         let derived = CuttingMath.derive(
-            kind: tool.kind,
+            kind: tool.feedKind,
             diameterInches: tool.cuttingDiameterInches,
             flutes: tool.fluteCount,
             pitchInches: tool.pitchInches,
             inputs: CuttingInputs(surfaceFeetPerMinute: material.surfaceFeetPerMinute, chipInches: material.chipInches)
         )
-        let feed = tool.kind == .tap ? derived.rigidTapInchesPerMinute : derived.inchesPerMinute
+        let feed = tool.feedKind == .tap ? derived.rigidTapInchesPerMinute : derived.inchesPerMinute
         let rpmText = ShopFormat.rpm(derived.rpm, locale: .current)
         let feedText = ShopFormat.feed(feed, unit: unit, locale: .current)
         let digits = ShopFormat.lengthDigits(unit)
@@ -387,7 +387,7 @@ struct ToolDetailView: View {
         if tool.kind == .turning {
             return "On the lathe the RPM comes from the part diameter, so open Speed & Feed and type it there. \(ShopCopy.disclaimer)"
         }
-        if tool.kind == .tap, let material = tool.materials.sorted(by: { $0.sortIndex < $1.sortIndex }).first, tool.pitchInches > 0 {
+        if tool.feedKind == .tap, let material = tool.materials.sorted(by: { $0.sortIndex < $1.sortIndex }).first, tool.pitchInches > 0 {
             let derived = CuttingMath.derive(
                 kind: .tap,
                 diameterInches: tool.cuttingDiameterInches,
@@ -398,8 +398,7 @@ struct ToolDetailView: View {
             let pitch = ShopFormat.length(tool.pitchInches, unit: unit, locale: .current)
             let feed = ShopFormat.feed(derived.rigidTapInchesPerMinute, unit: unit, locale: .current)
             let rpm = ShopFormat.rpm(derived.rpm, locale: .current)
-            let word = tool.toolType == .threadMill ? "Thread milling feed" : "Rigid tapping feed"
-            return "\(word) is \(pitch) \(unit.revolutionUnit) × \(rpm) RPM = \(feed) \(unit.feedUnit). \(ShopCopy.disclaimer)"
+            return "Rigid tapping feed is \(pitch) \(unit.revolutionUnit) × \(rpm) RPM = \(feed) \(unit.feedUnit). \(ShopCopy.disclaimer)"
         }
         return ShopCopy.disclaimer
     }

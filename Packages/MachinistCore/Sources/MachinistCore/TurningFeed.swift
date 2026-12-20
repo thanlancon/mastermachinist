@@ -137,14 +137,14 @@ public enum TurningMath {
 
         let doc = max(0, manual.depthOfCut ?? input.depthOfCut)
         let targetSFM = manual.surfaceFeetPerMinute ?? input.surfaceFeetPerMinute
-        let materialRPM = input.surfaceFeetPerMinute > 0 ? input.surfaceFeetPerMinute * 12 / (Double.pi * d) : 0
+        let materialRPM = input.surfaceFeetPerMinute > 0 ? (input.surfaceFeetPerMinute * 12 / (Double.pi * d)).rounded() : 0
 
         // RPM
         var rpm: Double
         if let typed = manual.rpm {
             rpm = typed
         } else {
-            rpm = targetSFM > 0 ? targetSFM * 12 / (Double.pi * d) : 0
+            rpm = targetSFM > 0 ? (targetSFM * 12 / (Double.pi * d)).rounded() : 0
             if let machine {
                 if machine.limits.maxRPM > 0, rpm > machine.limits.maxRPM {
                     rpm = machine.limits.maxRPM
@@ -184,7 +184,7 @@ public enum TurningMath {
         let availableTorque = available.map { SpindlePower.torque(horsepower: $0, rpm: rpm) }
 
         let finishDiameter = max(0, d - 2 * doc)
-        let finishRPM = finishDiameter > 0 && sfm > 0 ? sfm * 12 / (Double.pi * finishDiameter) : 0
+        let finishRPM = finishDiameter > 0 && sfm > 0 ? (sfm * 12 / (Double.pi * finishDiameter)).rounded() : 0
 
         // Cautions.
         if let machine {

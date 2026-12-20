@@ -190,7 +190,8 @@ public enum MachineFeedMath {
         let woc = manual.widthOfCut ?? input.widthOfCut
 
         // Reference: the material's own numbers, no machine.
-        let materialRPM = input.surfaceFeetPerMinute > 0 ? input.surfaceFeetPerMinute * 12 / (Double.pi * d) : 0
+        // A whole RPM, as the control runs it and NX shows it, so the feed is the RPM shown × the chip shown.
+        let materialRPM = input.surfaceFeetPerMinute > 0 ? (input.surfaceFeetPerMinute * 12 / (Double.pi * d)).rounded() : 0
         let materialChip = input.kind == .tap ? 0 : input.chip
         let materialFeed = materialRPM * input.feedPerRev(chip: materialChip)
 
@@ -220,8 +221,8 @@ public enum MachineFeedMath {
             chip = 0
             feed = rpm * input.pitch
             if manual.rpm == nil, let machine, machine.maxIPM > 0, feed > machine.maxIPM, input.pitch > 0 {
-                rpm = machine.maxIPM / input.pitch
-                feed = machine.maxIPM
+                rpm = (machine.maxIPM / input.pitch).rounded(.down)
+                feed = rpm * input.pitch
                 limited.append(.maxIPM)
                 if machine.minRPM > 0, rpm < machine.minRPM {
                     warnings.append("The machine can't feed fast enough to tap this pitch at its lowest RPM.")

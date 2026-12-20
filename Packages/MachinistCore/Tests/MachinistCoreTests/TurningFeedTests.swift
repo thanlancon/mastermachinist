@@ -6,18 +6,19 @@ final class TurningFeedTests: XCTestCase {
     private let bar = TurningInput(diameter: 2, surfaceFeetPerMinute: 600, feedPerRev: 0.010, depthOfCut: 0.1,
                                    lengthOfCut: 3, noseRadius: 1.0 / 32, unitPower: 1.0)
 
-    private var freeRPM: Double { 600 * 12 / (Double.pi * 2) }
+    private var freeRPM: Double { (600 * 12 / (Double.pi * 2)).rounded() }
 
     func testNoMachine() throws {
         let r = try XCTUnwrap(TurningMath.solve(input: bar, machine: nil))
         XCTAssertEqual(r.rpm, freeRPM, accuracy: 1e-9)
-        XCTAssertEqual(r.surfaceFeetPerMinute, 600, accuracy: 1e-9)
+        // The surface speed really run at the whole RPM.
+        XCTAssertEqual(r.surfaceFeetPerMinute, 600, accuracy: 0.1)
         XCTAssertEqual(r.feedRate, freeRPM * 0.010, accuracy: 1e-9)
         // π × mean diameter × depth × feed rate.
         XCTAssertEqual(r.removalRate, Double.pi * 1.9 * 0.1 * r.feedRate, accuracy: 1e-9)
         XCTAssertEqual(try XCTUnwrap(r.horsepower), r.removalRate, accuracy: 1e-9)
         XCTAssertEqual(r.finishDiameter, 1.8, accuracy: 1e-12)
-        XCTAssertEqual(r.finishRPM, 600 * 12 / (Double.pi * 1.8), accuracy: 1e-9)
+        XCTAssertEqual(r.finishRPM, 1273)
         XCTAssertEqual(try XCTUnwrap(r.cutMinutes), 3 / r.feedRate, accuracy: 1e-12)
         XCTAssertEqual(try XCTUnwrap(r.roughnessRa), 0.0001, accuracy: 1e-12)
         XCTAssertTrue(r.limitedBy.isEmpty)
@@ -57,7 +58,7 @@ final class TurningFeedTests: XCTestCase {
         XCTAssertTrue(typedRPM.warnings.contains { $0.contains("over the machine's max") })
 
         let typedSFM = try XCTUnwrap(TurningMath.solve(input: bar, machine: nil, manual: TurningManual(surfaceFeetPerMinute: 900)))
-        XCTAssertEqual(typedSFM.rpm, 900 * 12 / (Double.pi * 2), accuracy: 1e-9)
+        XCTAssertEqual(typedSFM.rpm, (900 * 12 / (Double.pi * 2)).rounded())
     }
 
     func testWarnings() throws {

@@ -542,6 +542,9 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(sfm.waitForExistence(timeout: 5))
         XCTAssertEqual(sfm.value as? String, "1000.0")
         XCTAssertEqual(rpm.value as? String, "7639")
+        // No hidden decimals: the filled-in FPT is the 4 decimals shown, so IPM = 7639 × 4 × 0.0041.
+        XCTAssertEqual(app.textFields["field-FPT"].value as? String, "0.0041")
+        XCTAssertEqual(app.textFields["field-IPM"].value as? String, "125.28")
         capture("16-material-defaults", app: app)
 
         // Change the speed, then reset it to the default.

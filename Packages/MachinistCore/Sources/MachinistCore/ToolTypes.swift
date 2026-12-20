@@ -174,6 +174,10 @@ public enum ToolType: String, Codable, Sendable, CaseIterable, Identifiable {
     /// True for the thread mill and tap: they carry a thread, its pitch, and a thread %.
     public var hasThread: Bool { kind == .tap }
 
+    /// How the feed is worked out. A thread mill keeps its thread fields (kind tap) but feeds like an end mill:
+    /// feed = RPM × flutes × FPT, as NX does. Every other type feeds by its kind.
+    public var feedKind: ToolKind { self == .threadMill ? .endMill : kind }
+
     /// The type a bare kind stands for (backups and code from before 1.32).
     public static func base(_ kind: ToolKind) -> ToolType {
         switch kind {
