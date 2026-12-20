@@ -87,6 +87,9 @@ final class SDTool {
         set { if toolType.kind != newValue { toolType = ToolType.base(newValue) } }
     }
 
+    /// How the feed is worked out: a thread mill feeds like an end mill (RPM × flutes × FPT).
+    var feedKind: ToolKind { toolType.feedKind }
+
     var specs: ToolSpecs {
         get { ToolSpecs(stored: specsRaw) }
         set { specsRaw = newValue.stored }

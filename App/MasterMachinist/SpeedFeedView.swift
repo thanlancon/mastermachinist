@@ -697,7 +697,7 @@ struct SpeedFeedScreen: View {
         let lengthDigits = ShopFormat.lengthDigits(unit)
         let showDiameter = !(input.isThread && !(mill && input.millCut == .threadMill))
         let showFlutes = mill && (input.millCut == .endMill || input.millCut == .threadMill)
-        let showChip = !input.isThread
+        let showChip = !input.isThread || input.feedsPerTooth
         let showDOC = (mill && input.millCut == .endMill) || (!mill && !input.isThread)
         let rpmOver = result?.isOver(.maxRPM, .minRPM) ?? false
         let feedOver = result?.isOver(.maxIPM) ?? false
@@ -722,7 +722,7 @@ struct SpeedFeedScreen: View {
         }
         add(.surfaceSpeed, "Surface speed", SpeedFeedText.surfaceUnit(unit), input.surfaceFeetPerMinute * speedFactor, 0, fixed: false, scale: speedFactor)
         if showChip {
-            let isChip = mill && input.millCut == .endMill
+            let isChip = input.feedsPerTooth
             add(isChip ? .chipLoad : .feedPerRev, isChip ? "Chip load" : "Feed/rev", unit.lengthUnit,
                 (result?.chip ?? input.chip) * lengthFactor, unit == .metric ? 3 : 4, scale: lengthFactor,
                 sourceOverride: state.fit && (result?.fitted.contains { $0 == .maxIPM || $0 == .power || $0 == .torque } ?? false) ? "lowered" : nil)
@@ -738,7 +738,7 @@ struct SpeedFeedScreen: View {
                 sourceOverride: input.lengthOfCut > 0 ? nil : "optional")
         }
         add(.rpm, "RPM", "rpm", result?.rpm ?? 0, 0, fixed: false, scale: 1, red: rpmOver)
-        if mill && !input.isThread {
+        if mill && !input.feedFollowsPitch {
             add(.feed, "Feed", SpeedFeedText.feedUnit(unit), (result?.feed ?? 0) * lengthFactor, unit == .metric ? 0 : 1, scale: lengthFactor, red: feedOver)
         }
         return cells
@@ -1005,12 +1005,14 @@ struct SpeedFeedResolved {
             if mill {
                 let d = state.typed(.diameter) ?? i.diameter
                 let kind: ToolKind = state.millCut == .drill ? .drill : (state.millCut == .tap ? .tap : .endMill)
+                let threadMill = state.millCut == .threadMill
                 if let defaults = ToolSpeedDefaultsMath.defaults(kind: kind, diameterInches: d > 0 ? d : 0.5,
                                                                  flutes: max(1, state.typed(.flutes).map { Int($0) } ?? i.flutes),
-                                                                 pitchInches: i.pitch, toolMaterial: toolMat, material: v, unit: unit) {
+                                                                 pitchInches: i.pitch, toolMaterial: toolMat, material: v, unit: unit,
+                                                                 threadMill: threadMill) {
                     i.surfaceFeetPerMinute = defaults.surfaceFeetPerMinute
                     i.chip = defaults.chipInches
-                    if kind == .endMill, d > 0 {
+                    if kind == .endMill, !threadMill, d > 0 {
                         i.depthOfCut = shown(d * ToolSpeedDefaultsMath.millOperation.depthFraction)
                         i.widthOfCut = shown(d * ToolSpeedDefaultsMath.millOperation.widthFraction)
                         set(.depthOfCut, 0, label: "default", text: "Default: 1 × D.")
@@ -1044,14 +1046,14 @@ struct SpeedFeedResolved {
         typed(.diameter) { i.diameter = $0 }
         typed(.flutes) { i.flutes = max(1, Int($0.rounded())) }
         typed(.surfaceSpeed) { i.surfaceFeetPerMinute = $0 }
-        typed(.chipLoad) { if mill && state.millCut == .endMill { i.chip = $0 } }
-        typed(.feedPerRev) { if !(mill && state.millCut == .endMill) { i.chip = $0 } }
+        typed(.chipLoad) { if mill && state.millCut.feedsPerTooth { i.chip = $0 } }
+        typed(.feedPerRev) { if !(mill && state.millCut.feedsPerTooth) { i.chip = $0 } }
         typed(.depthOfCut) { i.depthOfCut = $0 }
         typed(.widthOfCut) { i.widthOfCut = $0 }
         typed(.lengthOfCut) { i.lengthOfCut = $0 }
         typed(.noseRadius) { i.noseRadius = $0 }
         if let rpm = state.typed(.rpm) { i.rpm = rpm }
-        if let feed = state.typed(.feed), mill, !i.isThread { i.feed = feed }
+        if let feed = state.typed(.feed), mill, !i.feedFollowsPitch { i.feed = feed }
         input = i
         sourceLabel = labels
         sourceText = texts

@@ -76,10 +76,11 @@ public enum ToolSpeedDefaultsMath {
         pitchInches: Double,
         toolMaterial: CutToolMaterial,
         material: CutMaterialValues,
-        unit: UnitSystem = .inch
+        unit: UnitSystem = .inch,
+        threadMill: Bool = false
     ) -> ToolSpeedDefaults? {
         exactDefaults(kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches,
-                      toolMaterial: toolMaterial, material: material)?.shown(in: unit)
+                      toolMaterial: toolMaterial, material: material, threadMill: threadMill)?.shown(in: unit)
     }
 
     /// The defaults as worked out, before rounding (what versions before 1.33 saved).
@@ -89,8 +90,19 @@ public enum ToolSpeedDefaultsMath {
         flutes: Int,
         pitchInches: Double,
         toolMaterial: CutToolMaterial,
-        material: CutMaterialValues
+        material: CutMaterialValues,
+        threadMill: Bool = false
     ) -> ToolSpeedDefaults? {
+        if threadMill {
+            // A thread mill: the milling speed and the base chip load for its size (no chip thinning,
+            // no DOC/WOC). Feed = RPM × flutes × FPT.
+            guard diameterInches > 0, diameterInches.isFinite else { return nil }
+            let d = diameterInches
+            let setup = CutSetup(toolType: .endMill, toolMaterial: toolMaterial, diameter: d, flutes: max(1, flutes),
+                                 operation: millOperation, widthOfCut: d / 2, depthOfCut: d)
+            guard let result = FeedsSpeedsMath.calculate(setup: setup, material: material) else { return nil }
+            return ToolSpeedDefaults(surfaceFeetPerMinute: result.targetSFM, chipInches: result.baseChipLoad)
+        }
         if kind == .turning { return turning(toolMaterial: toolMaterial, material: material) }
         guard diameterInches > 0, diameterInches.isFinite else { return nil }
         let d = diameterInches
@@ -150,6 +162,25 @@ public enum ToolSpeedDefaultsMath {
         fix(&material.depthOfCutInches, exact.depthOfCutInches, shown.depthOfCutInches, tolerance: 1e-9)
         fix(&material.widthOfCutInches, exact.widthOfCutInches, shown.widthOfCutInches, tolerance: 1e-9)
         fix(&material.peckInches, exact.peckInches, shown.peckInches, tolerance: 1e-9)
+        return changed
+    }
+
+    /// Before 1.33 a thread mill fed like a tap (pitch × RPM) and started from the tapping speed with no chip load.
+    /// It now feeds by FPT: a speed still at the old tapping default moves to the thread mill default, and an
+    /// empty chip load gets the default FPT. A typed speed or chip load is kept. True when something changed.
+    @discardableResult
+    public static func moveThreadMillToFeedPerTooth(_ material: inout MaterialSnapshot, oldTap: ToolSpeedDefaults?,
+                                                   threadMill: ToolSpeedDefaults) -> Bool {
+        var changed = false
+        if let oldTap, oldTap.surfaceFeetPerMinute > 0, abs(material.surfaceFeetPerMinute - oldTap.surfaceFeetPerMinute) < 1e-6,
+           threadMill.surfaceFeetPerMinute > 0 {
+            material.surfaceFeetPerMinute = threadMill.surfaceFeetPerMinute
+            changed = true
+        }
+        if material.chipInches <= 0, threadMill.chipInches > 0 {
+            material.chipInches = threadMill.chipInches
+            changed = true
+        }
         return changed
     }
 }

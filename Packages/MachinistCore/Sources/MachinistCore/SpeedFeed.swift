@@ -29,6 +29,9 @@ public enum MillCut: String, Codable, Sendable, CaseIterable, Identifiable {
 
     public var hasThread: Bool { self == .tap || self == .threadMill }
 
+    /// End mills and thread mills feed by chip load: feed = RPM × flutes × chip load (as NX).
+    public var feedsPerTooth: Bool { self == .endMill || self == .threadMill }
+
     public static func of(_ kind: ToolKind, tapType: TapType) -> MillCut {
         switch kind {
         case .endMill: return .endMill
@@ -277,8 +280,11 @@ public struct SpeedFeedInput: Equatable, Sendable {
         kind == .mill ? millCut.hasThread : latheCut == .thread
     }
 
-    /// True when the feed follows the pitch (taps, thread mills, lathe threads).
-    public var feedFollowsPitch: Bool { isThread }
+    /// True when the feed follows the pitch (taps and lathe threads). A thread mill feeds by chip load.
+    public var feedFollowsPitch: Bool { kind == .mill ? millCut == .tap : latheCut == .thread }
+
+    /// Mill end mills and thread mills: feed = RPM × flutes × chip load.
+    public var feedsPerTooth: Bool { kind == .mill && millCut.feedsPerTooth }
 }
 
 public struct SpeedFeedResult: Equatable, Sendable {
@@ -322,20 +328,20 @@ public enum SpeedFeedMath {
     private static func solveMill(_ input: SpeedFeedInput, machine: MachineProfile?, fit: Bool) -> SpeedFeedResult? {
         let kind: ToolKind
         switch input.millCut {
-        case .endMill: kind = .endMill
+        case .endMill, .threadMill: kind = .endMill
         case .drill: kind = .drill
-        case .tap, .threadMill: kind = .tap
+        case .tap: kind = .tap
         }
         let cut = MachineCutInput(kind: kind, diameter: input.diameter, flutes: input.flutes, pitch: input.pitch,
                                   surfaceFeetPerMinute: input.surfaceFeetPerMinute, chip: input.chip,
                                   depthOfCut: input.depthOfCut, widthOfCut: input.widthOfCut,
-                                  unitPower: kind == .tap ? 0 : input.unitPower)
+                                  unitPower: input.isThread ? 0 : input.unitPower)
         let manual = MachineCutManual(rpm: input.rpm, feedRate: kind == .tap ? nil : input.feed)
         guard let free = MachineFeedMath.solve(input: cut, machine: nil, manual: manual) else { return nil }
         let used = fit && machine != nil ? MachineFeedMath.solve(input: cut, machine: machine, manual: manual) ?? free : free
         var warnings = free.warnings.filter { !$0.contains("no surface speed") && !$0.contains("no pitch") }
         if input.surfaceFeetPerMinute <= 0, input.rpm == nil { warnings.append("Type a surface speed or an RPM.") }
-        if kind == .tap, input.pitch <= 0 { warnings.append("Pick a thread size or type the pitch.") }
+        if input.isThread, input.pitch <= 0 { warnings.append("Pick a thread size or type the pitch.") }
         let hp = used.horsepower
         return SpeedFeedResult(
             rpm: used.rpm,
@@ -574,9 +580,9 @@ public enum SpeedFeedExplain {
                 : "\(speed) × 12 ÷ (3.1416 × \(L(d))) = \(SpeedFeedText.rpm(free))"
         }
         let feedFormula: String
-        if input.isThread {
+        if input.feedFollowsPitch {
             feedFormula = "Feed = RPM × pitch"
-        } else if mill && input.millCut == .endMill {
+        } else if input.feedsPerTooth {
             feedFormula = "Feed = RPM × flutes × chip load"
         } else {
             feedFormula = "Feed = RPM × feed per rev"
@@ -585,8 +591,8 @@ public enum SpeedFeedExplain {
             guard let r, r.rpm > 0 else { return nil }
             let rpm = SpeedFeedText.rpm(r.rpm)
             let out = "\(SpeedFeedText.feed(r.feed, u)) \(SpeedFeedText.feedUnit(u))"
-            if input.isThread { return "\(rpm) × \(L(input.pitch)) = \(out)" }
-            if mill && input.millCut == .endMill {
+            if input.feedFollowsPitch { return "\(rpm) × \(L(input.pitch)) = \(out)" }
+            if input.feedsPerTooth {
                 return "\(rpm) × \(max(1, input.flutes)) × \(SpeedFeedText.chip(r.chip, u)) = \(out)"
             }
             return "\(rpm) × \(SpeedFeedText.chip(r.feedPerRev, u)) = \(out)"

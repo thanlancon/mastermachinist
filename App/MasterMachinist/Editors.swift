@@ -495,6 +495,9 @@ final class MaterialEditorModel: ObservableObject {
     @Published var peck: Double
     private var inputs: CuttingInputs
     let kind: ToolKind
+    /// The kind the feed math uses: a thread mill feeds like an end mill.
+    let feedKind: ToolKind
+    let isThreadMill: Bool
     let diameterInches: Double
     let flutes: Int
     let pitchInches: Double
@@ -520,6 +523,8 @@ final class MaterialEditorModel: ObservableObject {
         notes = existing?.notes ?? ""
         self.unit = unit
         kind = tool.kind
+        feedKind = tool.feedKind
+        isThreadMill = tool.toolType == .threadMill
         diameterInches = tool.cuttingDiameterInches
         flutes = tool.fluteCount
         doc = Self.length(existing?.depthOfCutInches ?? 0, unit: unit)
@@ -577,8 +582,9 @@ final class MaterialEditorModel: ObservableObject {
 
     /// The Materials list values for this tool's size and tool material, or nil when the tool has no size yet.
     func defaults(for values: CutMaterialValues) -> ToolSpeedDefaults? {
-        ToolSpeedDefaultsMath.defaults(kind: kind, diameterInches: diameterInches, flutes: flutes,
-                                       pitchInches: pitchInches, toolMaterial: toolMaterial, material: values, unit: unit)
+        ToolSpeedDefaultsMath.defaults(kind: feedKind, diameterInches: diameterInches, flutes: flutes,
+                                       pitchInches: pitchInches, toolMaterial: toolMaterial, material: values, unit: unit,
+                                       threadMill: isThreadMill)
     }
 
     /// Puts back the default speed, feed, DOC, WOC, and peck. Name, notes, and thread % stay.
@@ -624,7 +630,7 @@ final class MaterialEditorModel: ObservableObject {
         case .chip: edit = .chip(chip, unit)
         case .feed: edit = .feed(feed, unit)
         }
-        inputs = CuttingMath.apply(edit, kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, current: inputs)
+        inputs = CuttingMath.apply(edit, kind: feedKind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, current: inputs)
         pending = []
         refresh(keeping: nil)
     }
@@ -639,7 +645,7 @@ final class MaterialEditorModel: ObservableObject {
     }
 
     private func refresh(keeping: Field?) {
-        let derived = CuttingMath.derive(kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, inputs: inputs)
+        let derived = CuttingMath.derive(kind: feedKind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, inputs: inputs)
         if keeping != .surface {
             surface = unit == .metric
                 ? UnitConversion.metersPerMinute(surfaceFeetPerMinute: inputs.surfaceFeetPerMinute)
@@ -652,7 +658,7 @@ final class MaterialEditorModel: ObservableObject {
             chip = unit == .metric ? UnitConversion.millimeters(inches: inputs.chipInches) : inputs.chipInches
         }
         if keeping != .feed {
-            let ipm = kind == .tap ? derived.rigidTapInchesPerMinute : derived.inchesPerMinute
+            let ipm = feedKind == .tap ? derived.rigidTapInchesPerMinute : derived.inchesPerMinute
             feed = unit == .metric
                 ? UnitConversion.millimetersPerMinute(inchesPerMinute: ipm ?? 0)
                 : (ipm ?? 0)
@@ -725,7 +731,7 @@ struct MaterialEditorView: View {
                         onEdit: { model.edited(.surface) },
                         onCalculate: { model.calculate(from: .surface) }
                     )
-                    if tool.kind == .tap {
+                    if tool.feedKind == .tap {
                         LabeledContent("Pitch") {
                             Text("\(ShopFormat.length(model.pitchInches, unit: model.unit, locale: .current)) \(model.unit.revolutionUnit)")
                         }
@@ -940,6 +946,7 @@ struct MaterialEditorView: View {
         } else if source != nil {
             base += " Reset to default speeds puts back the Materials list values for this tool."
         }
+        if tool.toolType == .threadMill { return base + " Thread mill: IPM = RPM × flutes × FPT, the same as NX." }
         switch tool.kind {
         case .endMill: return base + " IPM = RPM × flutes × FPT."
         case .drill: return base + " IPM = RPM × IPR."
