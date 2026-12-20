@@ -10,8 +10,10 @@ import MachinistCore
 // tap drill, and no chart edits (the charts are read-only reference data).
 // V4 (1.7 to 1.18): a tap saves a thread percent (its inch and metric drills are worked out from it) and a
 // tap type; DOC, WOC, and peck move from the tool to each material.
-// V5 (1.19) is the current model in Models.swift: a tool saves its tool material (HSS or carbide), and a
-// material saves the Materials list entry its default speeds come from.
+// V5 (1.19 to 1.31): a tool saves its tool material (HSS or carbide), and a material saves the Materials list
+// entry its default speeds come from.
+// V6 (1.32) is the current model in Models.swift: a tool saves its sizes (specs JSON), and its kind text holds
+// one of the NX tool types (endMill, drill, and tap keep their old text).
 //
 // To change a stored model later:
 // 1. Copy the current classes from Models.swift into a new frozen `MasterMachinistSchemaV5` body.
@@ -570,16 +572,129 @@ enum MasterMachinistSchemaV5: VersionedSchema {
     static var models: [any PersistentModel.Type] {
         [SDTool.self, SDMaterial.self, SDCustomMaterial.self, SDPreference.self]
     }
+
+    @Model
+    final class SDTool {
+        var id: UUID
+        var kindRaw: String
+        var name: String
+        var toolNumber: String
+        var maker: String
+        var notes: String
+        var isFavorite: Bool
+        var unitOverrideRaw: String
+        var diameterInches: Double
+        var fluteCount: Int
+        var coating: String
+        var pointAngleDegrees: Double
+        var tapTypeRaw: String = "straight"
+        var threadSize: String = ""
+        var threadSeriesRaw: String = ""
+        var majorDiameterInches: Double
+        var pitchInches: Double
+        var threadPercent: Double = 75
+        var toolMaterialRaw: String = "carbide"
+        var createdAt: Date
+        var updatedAt: Date
+
+        @Relationship(deleteRule: .cascade, inverse: \SDMaterial.tool)
+        var materials: [SDMaterial]
+
+        init(id: UUID = UUID()) {
+            self.id = id
+            self.kindRaw = "endMill"
+            self.name = ""
+            self.toolNumber = ""
+            self.maker = ""
+            self.notes = ""
+            self.isFavorite = false
+            self.unitOverrideRaw = ""
+            self.diameterInches = 0
+            self.fluteCount = 4
+            self.coating = ""
+            self.pointAngleDegrees = 118
+            self.majorDiameterInches = 0
+            self.pitchInches = 0
+            self.createdAt = Date()
+            self.updatedAt = Date()
+            self.materials = []
+        }
+    }
+
+    @Model
+    final class SDMaterial {
+        var id: UUID
+        var name: String
+        var groupName: String
+        var surfaceFeetPerMinute: Double
+        var chipInches: Double
+        var notes: String
+        var sortIndex: Int
+        var tool: SDTool?
+        var depthOfCutInches: Double = 0
+        var widthOfCutInches: Double = 0
+        var peckInches: Double = 0
+        var threadPercent: Double? = nil
+        var sourceMaterialID: String = ""
+
+        init(id: UUID = UUID()) {
+            self.id = id
+            self.name = ""
+            self.groupName = ""
+            self.surfaceFeetPerMinute = 0
+            self.chipInches = 0
+            self.notes = ""
+            self.sortIndex = 0
+        }
+    }
+
+    @Model
+    final class SDCustomMaterial {
+        var id: UUID
+        var groupName: String
+        var name: String
+
+        init(id: UUID = UUID(), groupName: String = "Custom", name: String = "") {
+            self.id = id
+            self.groupName = groupName
+            self.name = name
+        }
+    }
+
+    @Model
+    final class SDPreference {
+        var defaultUnitRaw: String
+        var dismissedBackupHint: Bool
+
+        init() {
+            self.defaultUnitRaw = UnitSystem.inch.rawValue
+            self.dismissedBackupHint = false
+        }
+    }
+}
+
+enum MasterMachinistSchemaV6: VersionedSchema {
+    static var versionIdentifier = Schema.Version(6, 0, 0)
+
+    static var models: [any PersistentModel.Type] {
+        [SDTool.self, SDMaterial.self, SDCustomMaterial.self, SDPreference.self]
+    }
 }
 
 enum MasterMachinistMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [MasterMachinistSchemaV1.self, MasterMachinistSchemaV2.self, MasterMachinistSchemaV3.self, MasterMachinistSchemaV4.self, MasterMachinistSchemaV5.self]
+        [MasterMachinistSchemaV1.self, MasterMachinistSchemaV2.self, MasterMachinistSchemaV3.self, MasterMachinistSchemaV4.self, MasterMachinistSchemaV5.self, MasterMachinistSchemaV6.self]
     }
 
     static var stages: [MigrationStage] {
-        [v1ToV2, v2ToV3, v3ToV4, v4ToV5]
+        [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6]
     }
+
+    /// V6 only adds a tool's sizes (specs, empty by default); the new tool types reuse the saved kind text.
+    static let v5ToV6 = MigrationStage.lightweight(
+        fromVersion: MasterMachinistSchemaV5.self,
+        toVersion: MasterMachinistSchemaV6.self
+    )
 
     /// V5 only adds the tool material (carbide by default) and a material's source, so a lightweight migration is enough.
     static let v4ToV5 = MigrationStage.lightweight(
@@ -721,5 +836,5 @@ extension MasterMachinistMigrationPlan {
 }
 
 enum MasterMachinistSchema {
-    typealias Current = MasterMachinistSchemaV5
+    typealias Current = MasterMachinistSchemaV6
 }

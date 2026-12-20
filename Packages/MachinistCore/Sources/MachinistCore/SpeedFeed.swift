@@ -34,6 +34,7 @@ public enum MillCut: String, Codable, Sendable, CaseIterable, Identifiable {
         case .endMill: return .endMill
         case .drill: return .drill
         case .tap: return tapType == .threadMill ? .threadMill : .tap
+        case .turning: return .endMill
         }
     }
 }

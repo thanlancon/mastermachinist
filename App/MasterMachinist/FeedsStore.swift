@@ -89,6 +89,7 @@ final class FeedsStore: ObservableObject {
         case .endMill: setup.toolType = .endMill
         case .drill: setup.toolType = .drill
         case .tap: setup.toolType = .tap
+        case .turning: return
         }
         setup.toolMaterial = tool.toolMaterial
         if tool.diameterInches > 0 { setup.diameter = tool.diameterInches }
@@ -112,6 +113,7 @@ final class FeedsStore: ObservableObject {
             defaults.removeObject(forKey: Self.machineDefaultsKey)
             defaults.removeObject(forKey: Self.turningKey)
             defaults.removeObject(forKey: Self.speedFeedKey)
+            defaults.removeObject(forKey: "libraryMachine")
         }
         book = CutMaterialBook.decode(defaults.data(forKey: Self.bookKey))
         bench = FeedsWorkbench.decode(defaults.data(forKey: Self.benchKey))
