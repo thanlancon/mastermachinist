@@ -328,3 +328,40 @@ public enum ManufacturerList {
         return names.contains { $0.lowercased() == key }
     }
 }
+
+/// The Manufacturer drop-down on My Tools.
+public enum ManufacturerFilter: Hashable, Sendable {
+    case all
+    /// Tools with the manufacturer left blank.
+    case unnamed
+    case named(String)
+
+    public func matches(_ maker: String) -> Bool {
+        let name = maker.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch self {
+        case .all: return true
+        case .unnamed: return name.isEmpty
+        case .named(let wanted): return ManufacturerList.contains([wanted], name)
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case .all: return "All"
+        case .unnamed: return "Not set"
+        case .named(let name): return name
+        }
+    }
+
+    /// The manufacturers found on these tools, A to Z, then "Not set" when a tool has none.
+    /// The current pick stays in the list even when no tool matches it.
+    public static func choices(for makers: [String], current: ManufacturerFilter = .all) -> [ManufacturerFilter] {
+        var names = makers
+        if case .named(let name) = current { names.append(name) }
+        var result = ManufacturerList.normalized(names).map(ManufacturerFilter.named)
+        if current == .unnamed || makers.contains(where: { ManufacturerFilter.unnamed.matches($0) }) {
+            result.append(.unnamed)
+        }
+        return result
+    }
+}

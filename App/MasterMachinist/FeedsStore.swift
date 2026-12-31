@@ -212,6 +212,8 @@ struct SpeedFeedState: Codable, Equatable {
     var latheMachineID: String?
     /// Empty shows tools from every manufacturer.
     var manufacturer = ""
+    /// The same for lathe tools. Nil shows them all. Optional, so older saved picks still load.
+    var latheManufacturer: String?
     /// A My Tools tool (mill only).
     var toolID: UUID?
     /// One of the picked tool's own materials.

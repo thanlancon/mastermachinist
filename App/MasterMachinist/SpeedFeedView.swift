@@ -462,9 +462,26 @@ struct SpeedFeedScreen: View {
                     Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
                 }
                 .gridRowStyle()
-                if !latheTools.isEmpty {
+                if latheMakers.count > 1 || state.latheManufacturer != nil {
+                    Picker("Tools from", selection: Binding(
+                        get: { state.latheManufacturer ?? "" },
+                        set: { store.speedFeed.latheManufacturer = $0.isEmpty ? nil : $0 }
+                    )) {
+                        Text("All manufacturers").tag("")
+                        ForEach(latheMakers, id: \.self) { choice in
+                            if case .named(let name) = choice { Text(name).tag(name) }
+                        }
+                    }
+                    .accessibilityIdentifier("sf-lathe-manufacturer")
+                }
+                if shownLatheTools.isEmpty, !latheTools.isEmpty, let maker = state.latheManufacturer {
+                    Text("No \(maker) tools for this operation.")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.secondary)
+                }
+                if !shownLatheTools.isEmpty || latheTool != nil {
                     Menu {
-                        ForEach(latheTools) { tool in
+                        ForEach(shownLatheTools) { tool in
                             Button {
                                 change { $0 = SpeedFeedState.picking(tool, from: $0, book: store.book, cut: $0.latheCut) }
                             } label: {
@@ -502,6 +519,17 @@ struct SpeedFeedScreen: View {
     /// Lathe tools from My Tools that fit the operation. Picking one sets the insert and nose radius.
     private var latheTools: [SDTool] {
         tools.filter { $0.kind == .turning && $0.toolType.fits(state.latheCut) }
+    }
+
+    private var shownLatheTools: [SDTool] {
+        guard let maker = state.latheManufacturer else { return latheTools }
+        return latheTools.filter { ManufacturerFilter.named(maker).matches($0.maker) }
+    }
+
+    /// The manufacturers on the lathe tools in My Tools (and "Not set" when one has none).
+    private var latheMakers: [ManufacturerFilter] {
+        ManufacturerFilter.choices(for: tools.filter { $0.kind == .turning }.map(\.maker),
+                                   current: state.latheManufacturer.map(ManufacturerFilter.named) ?? .all)
     }
 
     @ViewBuilder

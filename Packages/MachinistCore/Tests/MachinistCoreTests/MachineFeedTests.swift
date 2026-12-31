@@ -184,4 +184,17 @@ final class MachineFeedTests: XCTestCase {
         XCTAssertTrue(ManufacturerList.contains(["OSG"], " osg"))
         XCTAssertFalse(ManufacturerList.contains(["OSG"], "Guhring"))
     }
+
+    func testManufacturerFilter() {
+        XCTAssertTrue(ManufacturerFilter.all.matches(""))
+        XCTAssertTrue(ManufacturerFilter.named("OSG").matches(" osg "))
+        XCTAssertFalse(ManufacturerFilter.named("OSG").matches("OSG Tap"))
+        XCTAssertFalse(ManufacturerFilter.named("OSG").matches(""))
+        XCTAssertTrue(ManufacturerFilter.unnamed.matches("  "))
+        XCTAssertFalse(ManufacturerFilter.unnamed.matches("OSG"))
+        XCTAssertEqual(ManufacturerFilter.choices(for: ["OSG", "osg ", "Harvey"]), [.named("Harvey"), .named("OSG")])
+        XCTAssertEqual(ManufacturerFilter.choices(for: ["OSG", ""]), [.named("OSG"), .unnamed])
+        XCTAssertEqual(ManufacturerFilter.choices(for: ["OSG"], current: .named("Harvey")), [.named("Harvey"), .named("OSG")])
+        XCTAssertEqual(ManufacturerFilter.choices(for: []), [])
+    }
 }
