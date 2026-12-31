@@ -1304,6 +1304,8 @@ final class SmokeUITests: XCTestCase {
             guard element.exists, element.isHittable, !underHeader() else { return false }
             let bar = app.tabBars.firstMatch
             guard bar.exists, bar.frame.height > 0 else { return true }
+            // Behind a sheet the tab bar still exists but covers nothing; without this every scroll in a sheet runs to the end.
+            guard bar.buttons.firstMatch.isHittable else { return true }
             return element.frame.maxY < bar.frame.minY - 4
         }
         if element.waitForExistence(timeout: 2) && clear() { return true }
