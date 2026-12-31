@@ -20,12 +20,18 @@ permissions:
 jobs:
   build-and-test:
     name: Simulator build and tests
-    runs-on: macos-latest
+    # GitHub's Mac image with Xcode 27. macos-latest still has Xcode 26.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     permissions:
       contents: write
     steps:
       - name: Check out
         uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
 
       - name: Reject the encryption plist key
         run: |
@@ -58,12 +64,14 @@ jobs:
               if not match:
                   continue
               name = match.group(1).strip()
-              if "SE" in name:
+              # The Duo is a foldable; the UI tests expect a regular iPhone.
+              if "SE" in name or "Duo" in name:
                   continue
               phones.append((name, match.group(2)))
           if not phones:
               sys.exit("No iPhone simulator is available")
-          name, udid = phones[-1]
+          # Keep to the iPhone 17 on the newest iOS, so screenshots stay comparable.
+          name, udid = ([p for p in phones if p[0] == "iPhone 17"] or phones)[-1]
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
               handle.write(f"name={name}\n")
               handle.write(f"udid={udid}\n")
@@ -77,7 +85,7 @@ jobs:
           xcodebuild \
             -project MasterMachinist.xcodeproj \
             -scheme MasterMachinist \
-            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
             -configuration Debug \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -resultBundlePath "$RUNNER_TEMP/TestResults.xcresult" \
@@ -91,7 +99,7 @@ jobs:
           xcodebuild test \
             -project MasterMachinist.xcodeproj \
             -scheme MasterMachinist \
-            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
             -only-testing:MasterMachinistTests \
             -testLanguage de \
             -testRegion DE \
