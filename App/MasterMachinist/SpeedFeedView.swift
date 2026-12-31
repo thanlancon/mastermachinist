@@ -157,7 +157,7 @@ struct SpeedFeedScreen: View {
                 chip(.tool, "Tool", r.toolLabel)
                 chip(.material, "Material", toolMaterial.map(chipTitle) ?? r.materialLabel)
             }
-            if let result { capacityCard(result) }
+            if let result { capacityCard(r, result) }
             resultBar(result)
         }
         .padding(.horizontal, 16)
@@ -547,7 +547,7 @@ struct SpeedFeedScreen: View {
     // MARK: Capacity and result
 
     @ViewBuilder
-    private func capacityCard(_ result: SpeedFeedResult) -> some View {
+    private func capacityCard(_ r: SpeedFeedResolved, _ result: SpeedFeedResult) -> some View {
         if let machine, !result.issues.isEmpty {
             HStack(spacing: 6) {
                 Image(systemName: "minus.circle.fill").foregroundStyle(.red).font(.caption)
