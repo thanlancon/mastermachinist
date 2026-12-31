@@ -6,6 +6,7 @@ import MachinistCore
 final class LibraryViewModel: ObservableObject {
     /// Nil shows every type for the machine.
     @Published var type: ToolType?
+    @Published var maker = ManufacturerFilter.all
     @Published var query = ""
     @Published var favoritesOnly = false
 
@@ -17,6 +18,7 @@ final class LibraryViewModel: ObservableObject {
                 // A search looks through both machines, so a tool is never hidden by the Mill ⇄ Lathe button.
                 (searching || item.tool.toolType.machine == machine)
                     && (type == nil || item.tool.toolType == type)
+                    && maker.matches(item.tool.maker)
                     && (!favoritesOnly || item.tool.isFavorite)
                     && LibraryText.matches(item.snapshot, query: query)
             }
@@ -35,6 +37,11 @@ final class LibraryViewModel: ObservableObject {
     func emptyTitle(machine: ToolMachine) -> String {
         if favoritesOnly { return "No favorite tools" }
         if !query.trimmingCharacters(in: .whitespaces).isEmpty { return "No matches" }
+        switch maker {
+        case .all: break
+        case .unnamed: return "No tools without a manufacturer"
+        case .named(let name): return "No \(name) \((type?.sectionTitle ?? "\(machine.title) tools").lowercased())"
+        }
         if let type { return "No \(type.sectionTitle.lowercased()) yet" }
         return "No \(machine.title.lowercased()) tools yet"
     }
@@ -44,7 +51,7 @@ final class LibraryViewModel: ObservableObject {
     }
 }
 
-/// My Tools: one row with the Machine type button (Mill ⇄ Lathe) and the Tool type drop-down,
+/// My Tools: one row with the Machine type button (Mill ⇄ Lathe) and the Tool type and Manufacturer drop-downs,
 /// then the tools in sections by type, one short row each with its icon and T number.
 struct LibraryView: View {
     @Environment(\.modelContext) private var context
@@ -148,7 +155,7 @@ struct LibraryView: View {
                                 Button {
                                     model.type = type
                                 } label: {
-                                    let count = tools.filter { $0.toolType == type }.count
+                                    let count = tools.filter { $0.toolType == type && model.maker.matches($0.maker) }.count
                                     let title = count > 0 ? "\(type.title) (\(count))" : type.title
                                     if model.type == type { Label(title, systemImage: "checkmark") } else { Text(title) }
                                 }
@@ -159,11 +166,32 @@ struct LibraryView: View {
                     TopLabel(caption: "Tool type", value: "\(model.typeTitle(machine: machine)) ▾", fill: true)
                 }
                 .accessibilityIdentifier("library-type")
+                makerMenu
             }
             .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             .listRowBackground(Color.clear)
         }
         .listSectionSpacing(8)
+    }
+
+    /// Lists the manufacturers on this machine's tools. The numbers follow the Tool type drop-down.
+    private var makerMenu: some View {
+        let onMachine = tools.filter { $0.toolType.machine == machine }
+        let counted = onMachine.filter { model.type == nil || $0.toolType == model.type }
+        return Menu {
+            Picker("Manufacturer", selection: $model.maker) {
+                Text("All manufacturers").tag(ManufacturerFilter.all)
+                ForEach(ManufacturerFilter.choices(for: onMachine.map(\.maker), current: model.maker), id: \.self) { choice in
+                    Text("\(choice.title) (\(counted.filter { choice.matches($0.maker) }.count))").tag(choice)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            TopLabel(caption: "Manufacturer", value: "\(model.maker.title) ▾", fill: true)
+        }
+        .accessibilityIdentifier("library-maker")
+        .accessibilityValue(model.maker.title)
     }
 
     private var toolList: some View {
@@ -175,9 +203,16 @@ struct LibraryView: View {
                     ContentUnavailableView {
                         Label(model.emptyTitle(machine: machine), systemImage: "tray")
                     } description: {
-                        Text(model.query.isEmpty && !model.favoritesOnly
+                        Text(model.maker != .all
+                             ? "The Manufacturer filter is on and nothing matches."
+                             : model.query.isEmpty && !model.favoritesOnly
                              ? "Tap + to add a tool, then add the materials you cut with it. Speeds and feeds fill in from the Materials list."
                              : "Try another name, size, or T number.")
+                    } actions: {
+                        if model.maker != .all {
+                            Button("Show all manufacturers") { model.maker = .all }
+                                .accessibilityIdentifier("library-all-makers")
+                        }
                     }
                 }
             } else {
@@ -298,6 +333,9 @@ struct TopLabel: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(caption).font(.caption2).foregroundStyle(Theme.secondary)
             Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.blue).lineLimit(1)
+                // Long names shrink a little, then lose their middle, so the arrow always shows.
+                .minimumScaleFactor(0.8)
+                .truncationMode(.middle)
         }
         .frame(maxWidth: fill ? .infinity : nil, alignment: .leading)
         .padding(.horizontal, 10)

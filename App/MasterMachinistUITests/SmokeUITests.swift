@@ -1252,6 +1252,64 @@ final class SmokeUITests: XCTestCase {
         app.buttons["library-machine"].tap()
     }
 
+    func testFilterToolsByManufacturer() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        goToLibrary("tools", in: app)
+
+        // An OSG end mill and an end mill with no manufacturer.
+        let add = app.buttons["add-tool"]
+        let name = app.textFields["tool-name"]
+        let addMaterial = app.buttons["add-material"]
+        for (tool, maker) in [("Half OSG", "OSG"), ("Plain half", "")] {
+            addTool("endMill", in: app)
+            XCTAssertTrue(name.waitForExistence(timeout: 5))
+            if !maker.isEmpty {
+                app.descendants(matching: .any)["tool-manufacturer"].firstMatch.tap()
+                let newMaker = app.textFields["new-manufacturer"]
+                XCTAssertTrue(newMaker.waitForExistence(timeout: 5))
+                newMaker.tap()
+                newMaker.typeText(maker)
+                app.buttons["add-manufacturer"].tap()
+                XCTAssertTrue(name.waitForExistence(timeout: 5))
+            }
+            clearAndType(name, tool, in: app)
+            clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
+            hideKeyboard(app)
+            XCTAssertTrue(tap(app.buttons["save-tool"], until: addMaterial), "\(tool) was not saved")
+            XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: add))
+        }
+        let osg = app.staticTexts["Half OSG"]
+        let plain = app.staticTexts["Plain half"]
+        XCTAssertTrue(osg.waitForExistence(timeout: 5))
+        XCTAssertTrue(plain.exists)
+
+        pickFromForm("library-maker", "OSG (1)", in: app)
+        XCTAssertTrue(waitForGone(plain, timeout: 5), "A tool from no manufacturer still shows under OSG")
+        XCTAssertTrue(osg.exists)
+        capture("maker-1-osg", app: app)
+
+        pickFromForm("library-maker", "Not set (1)", in: app)
+        XCTAssertTrue(waitForGone(osg, timeout: 5), "The OSG tool still shows under Not set")
+        XCTAssertTrue(plain.exists)
+
+        // Nothing from OSG on the lathe: the empty list offers the way back.
+        pickFromForm("library-maker", "OSG (1)", in: app)
+        app.buttons["library-machine"].tap()
+        let showAll = app.buttons["library-all-makers"]
+        XCTAssertTrue(showAll.waitForExistence(timeout: 5), "No Show all manufacturers button")
+        capture("maker-2-empty", app: app)
+        showAll.tap()
+        app.buttons["library-machine"].tap()
+        XCTAssertTrue(osg.waitForExistence(timeout: 5))
+        XCTAssertTrue(plain.waitForExistence(timeout: 5))
+        app.buttons["library-maker"].tap()
+        XCTAssertTrue(app.buttons["All manufacturers"].waitForExistence(timeout: 5))
+        capture("maker-3-menu", app: app)
+        app.buttons["All manufacturers"].tap()
+    }
+
     /// Drags a form slowly and holds at the end, so it moves by that much and does not coast.
     private func moveForm(from element: XCUIElement, by distance: CGFloat) {
         let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
