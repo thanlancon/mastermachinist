@@ -1,38 +1,41 @@
 Code,Name,Group,Summary,Syntax,Letters,Example,Notes,Related,Keywords
 G65,Macro call (one shot),Calling macros,Calls macro program P once and passes letter arguments.,G65 P_ L_ <letters>,"P: macro program number (O number); L: repeat count (1 if left out); A, B, C...: argument letters, each lands in its # variable (A #1, B #2, I #4, X #24...)",G65 P9010 A1. B2.,L = repeat count. Letters land in #1-#33 (see Arguments).,G66; M98,call macro
-G66 / G67,Modal macro call,Calling macros,Calls the macro after every move until G67.,G66 P_ <letters> ... G67,"P: macro program number; A, B, C...: argument letters, as for G65",,,G65,modal
+G66 / G67,Modal macro call,Calling macros,Calls the macro after every move until G67.,G66 P_ <letters> ... G67,"P: macro program number; A, B, C...: argument letters, as for G65","G66 P9100 Z-.5 R.1
+X1. Y1.
+X2.
+G67",The macro runs after X1. Y1. and again after X2. Change a value by giving a new G66 block.,G65,modal
 M98 / M99,Sub program call and return,Calling macros,Plain sub program call. No arguments.,M98 P_ L_ / M99,P: sub program number; L: times to repeat,M98 P2000 L4,Sub programs share variables with the caller (no new local set).,G65,sub program
-O9001-O9009,Sub program called by an M code,Calling macros,Parameters 6071-6079 hold the M code numbers that call O9001-O9009 (like M98).,Parameter 6071 = 300 -> M300 calls O9001,,,"Range 1-99999999. Your F5 (parameter backup): M6 calls O9001, M1128 calls O9008, M1129 calls O9009. O9008 and O9009 were not in the control memory files.",O9010-O9019; O9020-O9029,custom M code; parameter 6071
-O9010-O9019,Macro called by a G code,Calling macros,"Parameters 6050-6059 hold the G code numbers that call O9010-O9019 (like G65, with arguments).",Parameter 6053 = 165 -> G165 calls O9013,,,"Range 1-999. Your F5: 6053 = 165, so G165 runs O9013 (Renishaw laser tool check).",G65; O9001-O9009,custom G code; parameter 6050
-O9020-O9029,Macro called by an M code with arguments,Calling macros,Parameters 6080-6089 hold M code numbers that call O9020-O9029 like G65.,,,,Range 1-99999999.,O9010-O9019,custom M code; parameter 6080
-Type I,"Argument letters, type I",Arguments,A B C I J K D E F H M Q R S T U V W X Y Z map to fixed local variables.,,,G65 P9010 X1. Y2. -> #24=1. #25=2.,G L N O P cannot be arguments. See the Variables file for the letter to # map.,Type II,argument; letter
-Type II,"Argument letters, type II",Arguments,A B C then up to 10 sets of I J K (I1 J1 K1 ... I10 J10 K10).,,,,"The first I goes to I1, the second to I2, and so on. The control picks type I or II by the letters used.",Type I,argument
-#0,Null (empty),Operators,Always empty. Test if an argument was given.,IF [#24 EQ #0] GOTO 900,,,Empty is not the same as 0.,,vacant; null; empty
-=,Assign,Operators,Stores a value in a variable.,#100 = #24 + 1.,,,,,
+O9001-O9009,Sub program called by an M code,Calling macros,Parameters 6071-6079 hold the M code numbers that call O9001-O9009 (like M98).,Parameter 6071 = 300 -> M300 calls O9001,,M6 (RUNS O9001),"Range 1-99999999. Your F5 (parameter backup): M6 calls O9001, M1128 calls O9008, M1129 calls O9009. O9008 and O9009 were not in the control memory files.",O9010-O9019; O9020-O9029,custom M code; parameter 6071
+O9010-O9019,Macro called by a G code,Calling macros,"Parameters 6050-6059 hold the G code numbers that call O9010-O9019 (like G65, with arguments).",Parameter 6053 = 165 -> G165 calls O9013,,G165 A1. (RUNS O9013),"Range 1-999. Your F5: 6053 = 165, so G165 runs O9013 (Renishaw laser tool check).",G65; O9001-O9009,custom G code; parameter 6050
+O9020-O9029,Macro called by an M code with arguments,Calling macros,Parameters 6080-6089 hold M code numbers that call O9020-O9029 like G65.,Parameter 6080 = 310 -> M310 calls O9020,,,Your F5 has none set. Range 1-99999999.,O9010-O9019,custom M code; parameter 6080
+Type I,"Argument letters, type I",Arguments,The normal way to pass values. Each letter always goes to the same # variable.,,,G65 P9010 X1. Y2. -> #24=1. #25=2.,"G, L, N, O and P cannot be used. See the Variables list for which letter goes to which number.",Type II,argument; letter
+Type II,"Argument letters, type II",Arguments,"A second way to pass values: A, B, C, then I J K used up to 10 times. For passing a list of points.",,,G65 P9010 A1. I2. J3. K4. I5. J6. K7.,"The first I J K go to #4 #5 #6, the second to #7 #8 #9, and so on. The control picks type I or II by the letters you use.",Type I,argument
+#0,Null (empty),Operators,A variable that is always empty. Use it to check if a letter was given.,IF [#24 EQ #0] GOTO 900,,,"Empty is not the same as 0. If X was not given, #24 equals #0.",,vacant; null; empty
+=,Assign,Operators,Stores a value in a variable.,#100 = #24 + 1.,,,"The right side is worked out first, so #1 = #1 + 1 adds one to #1.",,
 + - * /,Math,Operators,"Add, subtract, multiply, divide.",#101 = [#1 + #2] / 2,,,"Use brackets [ ] for grouping, not ( ) which is a comment.",,math
-EQ NE GT GE LT LE,Compare,Operators,"Equal, not equal, greater, greater or equal, less, less or equal.",IF [#1 GT 0] GOTO 10,,,,IF,compare; condition
-AND OR XOR,Logic,Operators,"Bitwise or logical AND, OR, XOR.",IF [[#1 GT 0] AND [#2 GT 0]] GOTO 10,,,,,
+EQ NE GT GE LT LE,Compare,Operators,"Compares two values. EQ equal, NE not equal, GT greater, GE greater or equal, LT less, LE less or equal.",IF [#1 GT 0] GOTO 10,,,Signs like = and > do not work in IF or WHILE. Use the two letters.,IF,compare; condition
+AND OR XOR,Logic,Operators,"Joins two tests. AND = both true, OR = at least one true, XOR = only one true.",IF [[#1 GT 0] AND [#2 GT 0]] GOTO 10,,,Put each test in its own brackets.,,
 SIN COS TAN,Trig,Functions,"Sine, cosine, tangent of an angle in degrees.",#101 = SIN[30.],,,"Degrees, not radians.",ATAN,trig
-ASIN ACOS,Inverse trig,Functions,"Arc sine, arc cosine in degrees.",#101 = ACOS[#1],,,,,
-ATAN,Arc tangent,Functions,Angle from two sides.,#101 = ATAN[#2]/[#1],,,Gives 0-360 deg.,,angle
-SQRT,Square root,Functions,Square root.,#101 = SQRT[#1*#1 + #2*#2],,,,,root
-ABS,Absolute value,Functions,Drops the sign.,#101 = ABS[#1],,,,,
+ASIN ACOS,Inverse trig,Functions,"Finds the angle, in degrees, from its sine or cosine.",#101 = ACOS[#1],,,The value inside must be from -1 to 1 or it alarms.,,
+ATAN,Arc tangent,Functions,Finds the angle from two sides: opposite over adjacent.,#101 = ATAN[#2]/[#1],,,"Both sides need their own brackets. Gives 0 to 360 or -180 to 180 degrees, set by a parameter.",,angle
+SQRT,Square root,Functions,Square root.,#101 = SQRT[#1*#1 + #2*#2],,,The value inside cannot be negative or it alarms. The example gives the long side of a right triangle.,,root
+ABS,Absolute value,Functions,Makes a value positive.,#101 = ABS[#1],,,ABS[-2.5] gives 2.5.,,
 ROUND,Round,Functions,Rounds to the nearest whole number.,#101 = ROUND[#1],,,In an address (X[ROUND[#1]]) it rounds to the least input increment.,FIX; FUP,round
-FIX,Round down,Functions,Drops the decimals (toward zero).,#101 = FIX[2.7] -> 2,,,,FUP,truncate
-FUP,Round up,Functions,Rounds up away from zero.,#101 = FUP[2.1] -> 3,,,,FIX,ceiling
-LN EXP,Log and exponent,Functions,"Natural log, e to the power.",#101 = LN[#1],,,,,
+FIX,Round down,Functions,Drops the decimals (toward zero).,#101 = FIX[2.7] -> 2,,,Used to count whole passes. FIX[-2.7] gives -2.,FUP,truncate
+FUP,Round up,Functions,Rounds up to the next whole number.,#101 = FUP[2.1] -> 3,,,"Used to find how many passes are needed, for example FUP[depth/step].",FIX,ceiling
+LN EXP,Log and exponent,Functions,LN gives the natural log. EXP gives e to a power.,#101 = LN[#1],,,Rarely needed in shop macros. LN alarms on 0 or a negative value.,,
 BIN BCD,Number format,Functions,Convert BCD to binary and back.,#101 = BIN[#1],,,For PMC signals.,,
 ADP,Add decimal point,Functions,Treats an argument without a decimal point as a whole value.,#24 = ADP[#24],,,Use at the top of a macro so X1 and X1. read the same.,,decimal point
-GOTO n,Jump,Branching and loops,Jumps to sequence number Nn.,GOTO 100,,,,IF,jump; branch
-IF [ ] GOTO n,Conditional jump,Branching and loops,Jumps if the condition is true.,IF [#1 LT 0] GOTO 900,,,,WHILE,if; condition
-IF [ ] THEN,Conditional statement,Branching and loops,Runs one statement if true.,IF [#1 EQ #0] THEN #1 = 1.,,,,,if then
+GOTO n,Jump,Branching and loops,Jumps to block number Nn in the same program.,GOTO 100,,,"Going up in the program can loop forever, so always have a way out.",IF,jump; branch
+IF [ ] GOTO n,Conditional jump,Branching and loops,"Jumps to block Nn if the test is true. If not, goes on to the next block.",IF [#1 LT 0] GOTO 900,,,,WHILE,if; condition
+IF [ ] THEN,Conditional statement,Branching and loops,"Does one thing if the test is true. If not, skips it.",IF [#1 EQ #0] THEN #1 = 1.,,,The example gives #1 a value of 1. when A was not given.,,if then
 WHILE [ ] DO m / END m,Loop,Branching and loops,"Repeats the blocks while true. m = 1, 2 or 3 (nesting levels).","#1 = 0
 WHILE [#1 LT 5] DO1
 ...
 #1 = #1 + 1
 END1",,,Nest up to 3 deep. Watch for endless loops.,,loop; repeat
 #3000,Custom alarm,Alarms and messages,Stops with an alarm. Value 0-200 plus a message up to 26 characters.,#3000 = 138 (CUSTOM ALARM),,,Shows as alarm 3138 CUSTOM ALARM on the alarm screen.,#3006,alarm; error
-#3006,Stop with message,Alarms and messages,Stops like M1 and shows a message up to 26 characters.,#3006 = 1 (CHECK INSERT),,,,#3000,message; stop
+#3006,Stop with message,Alarms and messages,Stops like M1 and shows a message up to 26 characters.,#3006 = 1 (CHECK INSERT),,,Cycle Start goes on.,#3000,message; stop
 POPEN DPRNT PCLOS,Print data out,Data output,"Opens the output port, prints text and variables, closes it.","POPEN
 DPRNT[DIA*#101[44]]
 PCLOS",,,Output device is set on the control.,,print; output; DPRNT
@@ -61,7 +64,7 @@ G65 P9200 X0 Y0 U1. V.75 D5 H3
 G80","Each row starts back at the first X, one V higher. Two ways to use it: with a canned cycle on (G81, G83 and so on, in G98 or G99 with L0 so it does not drill at the call), it moves to each hole and the cycle drills there, and S must be left out. With G80, give S and it runs G65 P(S) at each hole. Alarms: 140 DATA LACK, 142 DATA ERROR (S given while a canned cycle is on).",O9180; O9190,matrix; grid; pattern; rows; O9200
 O9100,Cycle setup: tool radius and start Z,Programs on your F5,Used by the Makino cycles. Reads the tool radius from the D offset into #30 and the current Z into #33.,M98 P9100,,,"Not called by you. #100 at the top of O9100 is a code for the control type and the offset memory type (last digit: 0 = A, 1 = B, 2 = C). As stored it is 99, which gives alarm 143. Overwrites #100 to #103.",O9110; O9005,O9100; setup; tool radius
 O9001,Tool change macro (M6),Programs on your F5,Runs every time you command M6. Makino's tool change sequence.,T_ M6,T: tool number to load,T5 M6,"In order: probe off (G65 P9533), G80, mirror image off (M23), Z home with spindle pre-orient (G28 Z0 M319), G49, X and Y to the 2nd reference point (G30, the tool change position), G30 Z, G40, M6, H1 D1, M56 (tool offset data transfer), Z home. The first use line (G65P9879) is in parentheses, so it is off.",O9806; O9879; M6,tool change; M6; O9001; G30
-O9806,Tool call,Programs on your F5,"Just M6 then M99. Tool call helper, version CX19.",,,,,O9001,tool call; O9806
+O9806,Tool call,Programs on your F5,"Changes the tool (M6) and returns. A short helper program, version CX19.",,,,Called by other programs. You do not call it yourself.,O9001,tool call; O9806
 O9005,Work zero set (X and Y),Programs on your F5,Makes where the spindle is right now X0 Y0 of the active work offset.,M98 P9005,,"G54
 M98 P9005","Writes the current machine X and Y into the active offset (G54 to G59, or G54.1 P). Only X and Y. Uses O9100, so the same #100 setting applies.",O9100,work zero; set zero; work offset; O9005; SE074
 O9990,Run several programs in several work offsets,Programs on your F5,Runs a list of programs (M198 from the data server) once in each work offset in a range.,,#1: first program number; #2: last program number; #11: first work offset (54 = G54); #12: last work offset,"#1=4000(1ST PROGRAM)
@@ -80,39 +83,39 @@ O9421,X diameter,Renishaw probe programs,Measures in X for a diameter.,,,,Used i
 O9422,Y diameter,Renishaw probe programs,Measures in Y for a diameter.,,,,Used inside the GO probe cycle (O9901). Called by other programs. You do not call it yourself.,O9421,O9422; renishaw probe programs; y diameter
 O9423,Read tool length offset,Renishaw probe programs,Stops read-ahead and saves the active tool length offset in #116 (Z machine position minus Z work position).,,,,Used inside the GO probe cycle (O9901). Called by other programs. You do not call it yourself.,GO probe,O9423; renishaw probe programs; tool length offset; #116
 O9424,Probe settings,Renishaw probe programs,Renishaw settings for the inspection programs.,,,,Settings only. Change only as Renishaw says. Called by other programs. You do not call it yourself.,GO probe,O9424; renishaw probe programs; probe settings
-O9425,Skip move,Renishaw probe programs,Probing move that stops when the probe touches.,,,,Called by other programs. You do not call it yourself.,O9426,O9425; renishaw probe programs; skip move
-O9426,Basic measure,Renishaw probe programs,The basic touch and measure move used by the cycles.,,,,Called by other programs. You do not call it yourself.,O9425,O9426; renishaw probe programs; basic measure
+O9425,Skip move,Renishaw probe programs,"Moves the probe until it touches something, then stops.",,,,Called by other programs. You do not call it yourself.,O9426,O9425; renishaw probe programs; skip move
+O9426,Basic measure,Renishaw probe programs,The basic touch that every measuring cycle uses.,,,,Called by other programs. You do not call it yourself.,O9425,O9426; renishaw probe programs; basic measure
 O9427,Vector OD and ID,Renishaw probe programs,Vector measure of an outside or inside diameter.,,,,Called by other programs. You do not call it yourself.,O9514,O9427; renishaw probe programs; vector od and id
-O9429,Measure speeds,Renishaw probe programs,"Probe optimization data: max feed override, slow and fast measure feeds.",,,,Filled in by probe optimization. Called by other programs. You do not call it yourself.,O9500; G65 P9901 M110,O9429; renishaw probe programs; measure speeds
-O9430,Print results,Renishaw probe programs,Sends results out (print). Renishaw standard only.,,,,Called by other programs. You do not call it yourself.,Probe results,O9430; renishaw probe programs; print results
+O9429,Measure speeds,Renishaw probe programs,"Stores the best probing speeds for your machine: slow feed, fast feed and top feed override.",,,,Filled in by probe optimization. Called by other programs. You do not call it yourself.,O9500; G65 P9901 M110,O9429; renishaw probe programs; measure speeds
+O9430,Print results,Renishaw probe programs,Sends the measured results out to be printed or saved.,,,,Called by other programs. You do not call it yourself.,Probe results,O9430; renishaw probe programs; print results
 O9431,Vector radius math,Renishaw probe programs,Vector radius load and angle math.,,,,Called by other programs. You do not call it yourself.,O9427,O9431; renishaw probe programs; vector radius math
 O9432,Update offsets,Renishaw probe programs,Writes tool length and radius offset changes (geometry or wear).,,,,Used inside the GO probe cycle (O9901). Called by other programs. You do not call it yourself.,GO probe,O9432; renishaw probe programs; update offsets
-O9443,Air blast,Renishaw probe programs,Moves the tool to the air blast position next to the laser beam.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9862,O9443; renishaw probe programs; air blast
+O9443,Air blast,Renishaw probe programs,Moves the tool next to the laser beam where air blows it clean.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9862,O9443; renishaw probe programs; air blast
 O9444,Feature to work offset,Renishaw probe programs,"Turns a measured feature position into a work offset, using the rotary axis setup.",,,,Called by other programs. You do not call it yourself.,Work offset S,O9444; renishaw probe programs; feature to work offset
-O9446,Vector measure move,Renishaw probe programs,Vector measure move with a dwell before each sample.,,,,Called by other programs. You do not call it yourself.,O9447,O9446; renishaw probe programs; vector measure move
-O9447,Vector skip move,Renishaw probe programs,Vector G31 (skip) move.,,,,Called by other programs. You do not call it yourself.,O9446,O9447; renishaw probe programs; vector skip move
+O9446,Vector measure move,Renishaw probe programs,"Moves the probe at an angle to touch a point, with a short wait before each reading.",,,,Called by other programs. You do not call it yourself.,O9447,O9446; renishaw probe programs; vector measure move
+O9447,Vector skip move,Renishaw probe programs,Moves the probe at an angle until it touches (G31).,,,,Called by other programs. You do not call it yourself.,O9446,O9447; renishaw probe programs; vector skip move
 O9448,Start of cycle,Renishaw probe programs,Runs at the start of a laser cycle (saves the program number for the screens).,,,,Laser helper. Called by other programs. You do not call it yourself.,O9449,O9448; renishaw probe programs; start of cycle
 O9449,End of cycle,Renishaw probe programs,Runs at the end of a laser cycle.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9448,O9449; renishaw probe programs; end of cycle
-O9460,Laser settings,Renishaw probe programs,Renishaw laser settings.,,,,Settings only. Some laser options need edits here. Called by other programs. You do not call it yourself.,G65 P9861,O9460; renishaw probe programs; laser settings
-O9461,Laser start program,Renishaw probe programs,Laser start up program.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9460,O9461; renishaw probe programs; laser start program
-O9462,Laser measure move,Renishaw probe programs,Dual measure move for the laser (beam find method set here).,,,,Laser helper. Called by other programs. You do not call it yourself.,O9463,O9462; renishaw probe programs; laser measure move
+O9460,Laser settings,Renishaw probe programs,"Holds the settings for the Renishaw laser, such as beam position.",,,,Settings only. Some laser options need edits here. Called by other programs. You do not call it yourself.,G65 P9861,O9460; renishaw probe programs; laser settings
+O9461,Laser start program,Renishaw probe programs,Gets the laser ready before a measuring cycle.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9460,O9461; renishaw probe programs; laser start program
+O9462,Laser measure move,Renishaw probe programs,Moves the tool into the laser beam for two readings to find its edge.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9463,O9462; renishaw probe programs; laser measure move
 O9463,Laser skip move,Renishaw probe programs,G31 skip move for the laser.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9462,O9463; renishaw probe programs; laser skip move
 O9464,Laser G0 G1 G31 move,Renishaw probe programs,Linear and skip moves for the laser at the machine angle.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9465,O9464; renishaw probe programs; laser g0 g1 g31 move
-O9465,Laser G2 G3 G28 move,Renishaw probe programs,Arc and home moves for the laser.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9464,O9465; renishaw probe programs; laser g2 g3 g28 move
+O9465,Laser G2 G3 G28 move,Renishaw probe programs,Does the arc moves and home moves for the laser cycles.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9464,O9465; renishaw probe programs; laser g2 g3 g28 move
 O9466,Laser scan,Renishaw probe programs,Scan move for the laser (coarse scan).,,,,Laser helper. Called by other programs. You do not call it yourself.,O9462,O9466; renishaw probe programs; laser scan
 O9467,Laser program coordinates,Renishaw probe programs,"Reads program coordinates (axis swap, X center).",,,,Laser helper. Called by other programs. You do not call it yourself.,O9462,O9467; renishaw probe programs; laser program coordinates
-O9468,Spindle RPM check,Renishaw probe programs,Checks the spindle speed before a laser measure.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9862,O9468; renishaw probe programs; spindle rpm check
-O9469,Laser error messages,Renishaw probe programs,Laser error messages (English).,,,,Laser helper. Called by other programs. You do not call it yourself.,O9400,O9469; renishaw probe programs; laser error messages
+O9468,Spindle RPM check,Renishaw probe programs,Checks that the spindle is at the right RPM before the laser measures.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9862,O9468; renishaw probe programs; spindle rpm check
+O9469,Laser error messages,Renishaw probe programs,Holds the alarm messages for the laser cycles.,,,,Laser helper. Called by other programs. You do not call it yourself.,O9400,O9469; renishaw probe programs; laser error messages
 O9500,Probe optimization,Renishaw probe programs,Finds the best probe measure speeds.,,,,Used inside the GO probe cycle (O9901). Used by GO probe M110.,G65 P9901 M110; O9429,O9500; renishaw probe programs; probe optimization
 O9501,Probe calibration,Renishaw probe programs,Calibrates the probe (all calibrations).,,,,Used inside the GO probe cycle (O9901). Used by GO probe M102 and M104.,G65 P9901 M102; G65 P9901 M104,O9501; renishaw probe programs; probe calibration
-O9510,Protected move,Renishaw probe programs,"Moves with the probe on, stops if it touches something.",,,,Used inside the GO probe cycle (O9901). Called by other programs. You do not call it yourself.,GO probe,O9510; renishaw probe programs; protected move
+O9510,Protected move,Renishaw probe programs,"Moves the probe safely. If it touches something on the way, it stops and alarms.",,,,Used inside the GO probe cycle (O9901). Called by other programs. You do not call it yourself.,GO probe,O9510; renishaw probe programs; protected move
 O9511,"Single surface X, Y or Z",Renishaw probe programs,"Measures one surface in X, Y or Z.",,,,Used inside the GO probe cycle (O9901). Used by GO probe M1.,G65 P9901 M1,"O9511; renishaw probe programs; single surface x, y or z"
-O9512,Web or pocket,Renishaw probe programs,Measures a web (outside width) or pocket (inside width).,,,,Used inside the GO probe cycle (O9901). Used by GO probe M4 and M5.,G65 P9901 M4; G65 P9901 M5,O9512; renishaw probe programs; web or pocket
+O9512,Web or pocket,Renishaw probe programs,Measures the width of a web (two outside walls) or a pocket (two inside walls).,,,,Used inside the GO probe cycle (O9901). Used by GO probe M4 and M5.,G65 P9901 M4; G65 P9901 M5,O9512; renishaw probe programs; web or pocket
 O9514,Bore or boss,Renishaw probe programs,Measures a bore or boss (circle).,,,,Used inside the GO probe cycle (O9901). Used by GO probe M2 and M3.,G65 P9901 M2; G65 P9901 M3,O9514; renishaw probe programs; bore or boss
 O9515,Inside corner,Renishaw probe programs,Measures an inside corner.,,,,Used inside the GO probe cycle (O9901). Used by GO probe M6.,G65 P9901 M6,O9515; renishaw probe programs; inside corner
 O9516,Outside corner,Renishaw probe programs,Measures an outside corner.,,,,Used inside the GO probe cycle (O9901). Used by GO probe M7.,G65 P9901 M7,O9516; renishaw probe programs; outside corner
-O9517,4th axis measure,Renishaw probe programs,Rotary axis measure (A axis).,,,,Called by other programs. You do not call it yourself.,O9518,O9517; renishaw probe programs; 4th axis measure
-O9518,4th axis measure,Renishaw probe programs,Rotary axis measure (A axis).,,,,Used inside the GO probe cycle (O9901). Used by GO probe M15.,G65 P9901 M15,O9518; renishaw probe programs; 4th axis measure
+O9517,4th axis measure,Renishaw probe programs,Touches a surface at two points to find how far off the rotary (A) axis angle is.,,,,Called by other programs. You do not call it yourself.,O9518,O9517; renishaw probe programs; 4th axis measure
+O9518,4th axis measure,Renishaw probe programs,Touches a surface at two points to find how far off the rotary (A) axis angle is.,,,,Used inside the GO probe cycle (O9901). Used by GO probe M15.,G65 P9901 M15,O9518; renishaw probe programs; 4th axis measure
 O9519,Bolt circle,Renishaw probe programs,Measures a bolt circle of bores or bosses.,,,,Called by other programs. You do not call it yourself.,O9514,O9519; renishaw probe programs; bolt circle
 O9520,Stock allowance,Renishaw probe programs,Measures the stock left on a part.,,,,Used inside the GO probe cycle (O9901). Called by other programs. You do not call it yourself.,GO probe,O9520; renishaw probe programs; stock allowance
 O9521,XYZ measure,Renishaw probe programs,"Measures in X, Y and Z.",,,,Called by other programs. You do not call it yourself.,O9511,O9521; renishaw probe programs; xyz measure
@@ -121,7 +124,7 @@ O9523,3-point bore or boss,Renishaw probe programs,Measures a bore or boss with 
 O9532,Probe on,Renishaw probe programs,Turns the spindle probe on.,,,,Runs at the start of the GO probe cycle. Called by other programs. You do not call it yourself.,O9533,O9532; renishaw probe programs; probe on
 O9533,Probe off,Renishaw probe programs,Turns the spindle probe off.,,,,Also runs first in the M6 program (O9001). Called by other programs. You do not call it yourself.,O9532; O9001,O9533; renishaw probe programs; probe off
 O9534,Feature to feature,Renishaw probe programs,Measures the distance between two features.,,,,Called by other programs. You do not call it yourself.,O9730,O9534; renishaw probe programs; feature to feature
-O9535,SPC offset update,Renishaw probe programs,Updates offsets from an average of measures (SPC).,,,,Called by other programs. You do not call it yourself.,O9432,O9535; renishaw probe programs; spc offset update
+O9535,SPC offset update,Renishaw probe programs,"Updates an offset from the average of several parts, not just one.",,,,Called by other programs. You do not call it yourself.,O9432,O9535; renishaw probe programs; spc offset update
 O9543,XY plane angle,Renishaw probe programs,Measures the angle of a line in X or Y.,,,,Used inside the GO probe cycle (O9901). Used by GO probe M8.,G65 P9901 M8,O9543; renishaw probe programs; xy plane angle
 O9544,5-point rectangle,Renishaw probe programs,Measures a rectangle with 5 touches.,,,,Used inside the GO probe cycle (O9901). Used by GO probe M10 and M11.,G65 P9901 M10; G65 P9901 M11,O9544; renishaw probe programs; 5-point rectangle
 O9860,Laser beam alignment,Renishaw laser programs,Renishaw laser beam alignment.,,,,See the laser beam alignment code for how to call it.,G65 P9860,O9860; renishaw laser programs; laser beam alignment
@@ -138,11 +141,17 @@ O9871,Probe tool check,Renishaw laser programs,Checks the spindle probe in the l
 O9620,Laser calibration screen,Makino laser screens,Makino screen program for laser calibration.,,,,Runs from the Makino laser screen. Fills the Renishaw letters (O9648) and runs the laser cycle.,O9861; O9648,O9620; makino laser screens; laser calibration screen
 O9621,Tool length and diameter setting,Makino laser screens,Makino screen program: set tool length and diameter.,,,,Runs from the Makino laser screen.,O9862; O9648,O9621; makino laser screens; tool length and diameter setting
 O9622,Tool length and diameter check,Makino laser screens,Makino screen program: check tool length and diameter.,,,,Runs from the Makino laser screen.,O9862; O9648,O9622; makino laser screens; tool length and diameter check
-O9623,Tool length setting,Makino laser screens,Makino screen program: set tool length only.,,,,Runs from the Makino laser screen.,O9862; O9648,O9623; makino laser screens; tool length setting
+O9623,Tool length setting,Makino laser screens,Measures the tool length in the laser and saves it.,G65 P9623 H_ D_ (X_ Y_),"P: 9623, the program number; H: length offset, always 1; D: radius offset, always 1; X: 1 for a flat end mill (leave out for a ball end mill); Y: for a bull nose, cutter radius minus corner radius minus 0.5 mm","T1 M6
+S5000 M3
+G65 P9623 H1. D1. X1.",Put the tool radius in the tool data page first. Turn the spindle on and let it warm up before measuring. Also runs from the Makino laser screen.,O9862; O9648,O9623; makino laser screens; tool length setting
 O9624,Tool length check,Makino laser screens,Makino screen program: check tool length only.,,,,Runs from the Makino laser screen.,O9862; O9648,O9624; makino laser screens; tool length check
 O9625,Tool diameter setting,Makino laser screens,Makino screen program: set tool diameter only.,,,,Runs from the Makino laser screen.,O9862; O9648,O9625; makino laser screens; tool diameter setting
 O9626,Tool diameter check,Makino laser screens,Makino screen program: check tool diameter only.,,,,Runs from the Makino laser screen.,O9862; O9648,O9626; makino laser screens; tool diameter check
-O9630,Broken tool check,Makino laser screens,Makino screen program: high speed broken tool check (mm or inch).,,,,Runs from the Makino laser screen.,O9863; O9648,O9630; makino laser screens; broken tool check
+O9630,Broken tool check,Makino laser screens,Checks in the laser that the tool is not broken. Works in mm or inch.,G65 P9630 H_ D_,"P: 9630, the program number; H: length offset, always 1; D: radius offset, always 1","G91 G28 Z0.
+G49
+M9
+G65 P9630 H1. D1.
+M5","Makino puts it at the end of a tool, after Z is home and coolant is off but before the spindle stops. Also runs from the Makino laser screen.",O9863; O9648,O9630; makino laser screens; broken tool check
 O9631,Edge check,Makino laser screens,Makino screen program: cutting edge check with optional Z scan.,,,,Runs from the Makino laser screen.,G65 P9862 B5; O9648,O9631; makino laser screens; edge check
 O9632,"Edge and runout check, radius tools",Makino laser screens,Makino screen program: edge and runout check of radius tools.,,,,Not available with the angled beam.,O9631,"O9632; makino laser screens; edge and runout check, radius tools"
 O9648,Screen to Renishaw letters,Makino laser screens,Turns the Makino screen entries into the Renishaw cycle letters.,,,,Called by other programs. You do not call it yourself.,O9651,O9648; makino laser screens; screen to renishaw letters
