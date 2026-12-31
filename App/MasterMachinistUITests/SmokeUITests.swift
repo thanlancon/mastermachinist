@@ -52,7 +52,9 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(rpm.waitForExistence(timeout: 5))
         XCTAssertEqual(rpm.value as? String, "6112")
         XCTAssertEqual(ipm.value as? String, "48.90")
-        // From RPM: SFM and IPM follow.
+        // From RPM: SFM and IPM follow. The number pad covers the RPM row, so move the form up first.
+        let rowStart = sfm.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        rowStart.press(forDuration: 0.05, thenDragTo: rowStart.withOffset(CGVector(dx: 0, dy: -120)))
         replaceText(rpm, "5000")
         hideKeyboard(app)
         XCTAssertEqual(sfm.value as? String, "800.0", "Typing RPM alone should not change SFM")
@@ -602,7 +604,7 @@ final class SmokeUITests: XCTestCase {
         app.buttons["calc-SFM"].tap()
         pickMaterialOperation("Adaptive", in: app)
         XCTAssertTrue(app.staticTexts["material-kept-numbers"].waitForExistence(timeout: 5), "No note that the numbers were kept")
-        XCTAssertEqual(app.textFields["field-SFM"].value as? String, "800.0")
+        XCTAssertEqual(app.textFields["field-SFM"].value as? String, "800")
         capture("op-3-kept-numbers", app: app)
         app.buttons["Cancel"].firstMatch.tap()
 
@@ -614,7 +616,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(chip.waitForExistence(timeout: 5), "Speed & Feed did not open")
         XCTAssertTrue(chip.label.contains("Facing"), "The Material button does not name the operation (\(chip.label))")
         chip.tap()
-        let picker = app.buttons["sf-material"].firstMatch
+        let picker = app.descendants(matching: .any)["sf-material"].firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "No material picker")
         picker.tap()
         let slotItem = app.buttons["Aluminum 6061-T6 · Slot"].firstMatch

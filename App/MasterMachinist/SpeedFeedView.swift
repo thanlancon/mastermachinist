@@ -155,7 +155,7 @@ struct SpeedFeedScreen: View {
             HStack(spacing: 6) {
                 chip(.machine, "Machine", machine.map { $0.name.isEmpty ? "Untitled" : $0.name })
                 chip(.tool, "Tool", r.toolLabel)
-                chip(.material, "Material", r.materialLabel)
+                chip(.material, "Material", toolMaterial.map(chipTitle) ?? r.materialLabel)
             }
             if let result { capacityCard(result) }
             resultBar(result)
@@ -259,6 +259,12 @@ struct SpeedFeedScreen: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    /// The button is narrow, so the operation comes first: "Facing · Aluminum 6061-T6".
+    private func chipTitle(_ material: SDMaterial) -> String {
+        let name = material.name.isEmpty ? "Untitled" : material.name
+        return material.operation.map { "\($0.title) · \(name)" } ?? name
     }
 
     private func chip(_ id: Chip, _ title: String, _ value: String?) -> some View {
