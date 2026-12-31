@@ -1265,15 +1265,7 @@ final class SmokeUITests: XCTestCase {
         for (tool, maker) in [("Half OSG", "OSG"), ("Plain half", "")] {
             addTool("endMill", in: app)
             XCTAssertTrue(name.waitForExistence(timeout: 5))
-            if !maker.isEmpty {
-                app.descendants(matching: .any)["tool-manufacturer"].firstMatch.tap()
-                let newMaker = app.textFields["new-manufacturer"]
-                XCTAssertTrue(newMaker.waitForExistence(timeout: 5))
-                newMaker.tap()
-                newMaker.typeText(maker)
-                app.buttons["add-manufacturer"].tap()
-                XCTAssertTrue(name.waitForExistence(timeout: 5))
-            }
+            if !maker.isEmpty { addManufacturer(maker, in: app) }
             clearAndType(name, tool, in: app)
             clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
             hideKeyboard(app)
@@ -1308,6 +1300,49 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["All manufacturers"].waitForExistence(timeout: 5))
         capture("maker-3-menu", app: app)
         app.buttons["All manufacturers"].tap()
+
+        // Two lathe tools, then the same filter in Speed & Feed on the lathe.
+        app.buttons["library-machine"].tap()
+        for (tool, maker) in [("Kenna rougher", "Kennametal"), ("Plain rougher", "")] {
+            addTool("odTurn", in: app)
+            XCTAssertTrue(name.waitForExistence(timeout: 5))
+            if !maker.isEmpty { addManufacturer(maker, in: app) }
+            clearAndType(name, tool, in: app)
+            hideKeyboard(app)
+            XCTAssertTrue(tap(app.buttons["save-tool"], until: addMaterial), "\(tool) was not saved")
+            XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: add))
+        }
+        // Leave My Tools on Mill for the next run.
+        app.buttons["library-machine"].tap()
+        app.tabBars.buttons["CNC"].tap()
+        let section = app.buttons["cnc-speedFeed"]
+        XCTAssertTrue(section.waitForExistence(timeout: 5), "No Speed & Feed on CNC")
+        section.tap()
+        let kind = app.buttons["sf-kind"]
+        XCTAssertTrue(kind.waitForExistence(timeout: 5))
+        if kind.value as? String != "Lathe" { kind.tap() }
+        let maker = app.descendants(matching: .any)["sf-lathe-manufacturer"].firstMatch
+        XCTAssertTrue(tap(app.buttons["sf-chip-tool"], until: maker), "No manufacturer filter for lathe tools")
+        pickFromForm("sf-lathe-manufacturer", "Kennametal", in: app)
+        capture("maker-4-lathe-filter", app: app)
+        let toolMenu = app.buttons["sf-lathe-tool"]
+        let kenna = app.buttons["Kenna rougher (OD turn)"]
+        XCTAssertTrue(tap(toolMenu, until: kenna), "The Kennametal tool is not offered")
+        XCTAssertFalse(app.buttons["Plain rougher (OD turn)"].exists, "A tool from no manufacturer still shows under Kennametal")
+        capture("maker-5-lathe-tools", app: app)
+        kenna.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'sf-chip-tool' AND label CONTAINS 'Kenna'")).firstMatch.waitForExistence(timeout: 5), "The lathe tool was not picked")
+    }
+
+    /// Adds a manufacturer from the tool form's picker, which also picks it.
+    private func addManufacturer(_ maker: String, in app: XCUIApplication) {
+        app.descendants(matching: .any)["tool-manufacturer"].firstMatch.tap()
+        let newMaker = app.textFields["new-manufacturer"]
+        XCTAssertTrue(newMaker.waitForExistence(timeout: 5))
+        newMaker.tap()
+        newMaker.typeText(maker)
+        app.buttons["add-manufacturer"].tap()
+        XCTAssertTrue(app.textFields["tool-name"].waitForExistence(timeout: 5))
     }
 
     /// Drags a form slowly and holds at the end, so it moves by that much and does not coast.
