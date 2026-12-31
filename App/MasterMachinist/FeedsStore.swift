@@ -62,6 +62,23 @@ final class FeedsStore: ObservableObject {
         return bench.machines.first { $0.id == id }
     }
 
+    /// The machine a tool's saved material is for. Nil for any machine, or when that machine was deleted.
+    func machine(for material: SDMaterial) -> MachineProfile? {
+        material.machineID.isEmpty ? nil : machine(id: material.machineID)
+    }
+
+    /// "Facing · TRM20", or "" when neither is picked.
+    func useLine(_ material: SDMaterial) -> String {
+        [material.operation?.title, machine(for: material).map(Self.name)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// "Aluminum 6061-T6 · Facing · TRM20".
+    func title(_ material: SDMaterial) -> String {
+        machine(for: material).map { "\(material.title) · \(Self.name($0))" } ?? material.title
+    }
+
+    static func name(_ machine: MachineProfile) -> String { machine.name.isEmpty ? "Untitled machine" : machine.name }
+
     func deleteMachine(id: String) {
         bench.machines.removeAll { $0.id == id }
         if bench.selectedMachineID == id { bench.selectedMachineID = nil }
@@ -205,6 +222,9 @@ struct SpeedFeedState: Codable, Equatable {
     var insert = CutToolMaterial.carbide
     /// True once a lathe insert was picked by hand (the Tool button then shows it).
     var latheToolPicked = false
+    /// A My Tools lathe tool (1.34), and one of its saved materials.
+    var latheToolID: UUID?
+    var latheMaterialID: UUID?
     var millCut = MillCut.endMill
     var latheCut = LatheCut.turn
     /// Typed values by "<mode>.<field>", in inch units.

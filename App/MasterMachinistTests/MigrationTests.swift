@@ -362,4 +362,47 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(tap.kind, .tap)
         XCTAssertEqual(tap.toolType, .threadMill, "A thread milling tap shows as a Thread mill")
     }
+
+    /// A 1.32 or 1.33 (V6) store opens with V7: sizes and speeds stay, and materials have no operation or machine yet.
+    func testV6StoreOpensWithV7KeepingSpeeds() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("library.store")
+        let specs = ToolSpecs(numbers: [ToolFieldKey.cornerRadius.rawValue: 0.0313])
+
+        do {
+            let schema = Schema(versionedSchema: MasterMachinistSchemaV6.self)
+            let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
+            let context = ModelContext(container)
+            let tool = MasterMachinistSchemaV6.SDTool()
+            tool.kindRaw = "odTurn"
+            tool.name = "CNMG"
+            tool.specsRaw = specs.stored
+            context.insert(tool)
+            let material = MasterMachinistSchemaV6.SDMaterial()
+            material.name = "6061"
+            material.surfaceFeetPerMinute = 800
+            material.depthOfCutInches = 0.1
+            material.sourceMaterialID = "al-6061"
+            material.tool = tool
+            context.insert(material)
+            try context.save()
+        }
+
+        let context = try openCurrent(url)
+        let tool = try XCTUnwrap(try context.fetch(FetchDescriptor<SDTool>()).first)
+        XCTAssertEqual(tool.toolType, .odTurn)
+        XCTAssertEqual(tool.specs.number(.cornerRadius), 0.0313)
+        let material = try XCTUnwrap(tool.materials.first)
+        XCTAssertEqual(material.surfaceFeetPerMinute, 800)
+        XCTAssertEqual(material.depthOfCutInches, 0.1)
+        XCTAssertEqual(material.sourceMaterialID, "al-6061")
+        XCTAssertEqual(material.operationRaw, "")
+        XCTAssertNil(material.operation)
+        XCTAssertEqual(material.machineID, "")
+        material.operationRaw = "finish"
+        XCTAssertEqual(material.title, "6061 · Finish")
+        material.operationRaw = "slot"
+        XCTAssertNil(material.operation, "A lathe tool can't slot")
+    }
 }

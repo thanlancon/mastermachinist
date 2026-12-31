@@ -77,10 +77,13 @@ public enum ToolSpeedDefaultsMath {
         toolMaterial: CutToolMaterial,
         material: CutMaterialValues,
         unit: UnitSystem = .inch,
-        threadMill: Bool = false
+        threadMill: Bool = false,
+        type: ToolType = .endMill,
+        operation: ToolOperation? = nil
     ) -> ToolSpeedDefaults? {
         exactDefaults(kind: kind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches,
-                      toolMaterial: toolMaterial, material: material, threadMill: threadMill)?.shown(in: unit)
+                      toolMaterial: toolMaterial, material: material, threadMill: threadMill,
+                      type: type, operation: operation)?.shown(in: unit)
     }
 
     /// The defaults as worked out, before rounding (what versions before 1.33 saved).
@@ -91,7 +94,9 @@ public enum ToolSpeedDefaultsMath {
         pitchInches: Double,
         toolMaterial: CutToolMaterial,
         material: CutMaterialValues,
-        threadMill: Bool = false
+        threadMill: Bool = false,
+        type: ToolType = .endMill,
+        operation: ToolOperation? = nil
     ) -> ToolSpeedDefaults? {
         if threadMill {
             // A thread mill: the milling speed and the base chip load for its size (no chip thinning,
@@ -103,17 +108,19 @@ public enum ToolSpeedDefaultsMath {
             guard let result = FeedsSpeedsMath.calculate(setup: setup, material: material) else { return nil }
             return ToolSpeedDefaults(surfaceFeetPerMinute: result.targetSFM, chipInches: result.baseChipLoad)
         }
-        if kind == .turning { return turning(toolMaterial: toolMaterial, material: material) }
+        if kind == .turning { return turning(toolMaterial: toolMaterial, material: material, operation: operation) }
         guard diameterInches > 0, diameterInches.isFinite else { return nil }
         let d = diameterInches
         switch kind {
         case .endMill:
-            let woc = d * millOperation.widthFraction
-            let doc = d * millOperation.depthFraction
+            // No operation (materials saved before 1.34) starts from Profile.
+            let cut = operation ?? .profile
+            let woc = cut.startingWidth(type: type, diameter: d)
+            let doc = cut.startingDepth(type: type, diameter: d)
             let setup = CutSetup(toolType: .endMill, toolMaterial: toolMaterial, diameter: d, flutes: max(1, flutes),
                                  operation: millOperation, widthOfCut: woc, depthOfCut: doc)
             guard let result = FeedsSpeedsMath.calculate(setup: setup, material: material) else { return nil }
-            return ToolSpeedDefaults(surfaceFeetPerMinute: result.targetSFM, chipInches: result.chipLoad,
+            return ToolSpeedDefaults(surfaceFeetPerMinute: result.targetSFM, chipInches: result.chipLoad * cut.chipFactor,
                                      depthOfCutInches: doc, widthOfCutInches: woc)
         case .drill:
             let setup = CutSetup(toolType: .drill, toolMaterial: toolMaterial, diameter: d, flutes: 2)
@@ -125,16 +132,19 @@ public enum ToolSpeedDefaultsMath {
             guard let result = FeedsSpeedsMath.calculate(setup: setup, material: material) else { return nil }
             return ToolSpeedDefaults(surfaceFeetPerMinute: result.targetSFM, chipInches: 0)
         case .turning:
-            return turning(toolMaterial: toolMaterial, material: material)
+            return turning(toolMaterial: toolMaterial, material: material, operation: operation)
         }
     }
 
-    /// Lathe tools: the Materials list turning speed for the insert, its turning feed per revolution,
-    /// and 0.100 in depth of cut. Surface speed is 0 when the material has no turning speed.
-    public static func turning(toolMaterial: CutToolMaterial, material: CutMaterialValues) -> ToolSpeedDefaults {
+    /// Lathe tools: the Materials list turning speed for the insert and its turning feed per revolution,
+    /// adjusted for the operation (Finish: 1.2 × speed, half the feed), and the operation's depth of cut.
+    /// Surface speed is 0 when the material has no turning speed.
+    public static func turning(toolMaterial: CutToolMaterial, material: CutMaterialValues, operation: ToolOperation? = nil) -> ToolSpeedDefaults {
         let sfm = toolMaterial == .hss ? material.turnHSSSFM : material.turnCarbideSFM
-        return ToolSpeedDefaults(surfaceFeetPerMinute: max(0, sfm), chipInches: sfm > 0 ? max(0, material.turnFeed) : 0,
-                                 depthOfCutInches: sfm > 0 ? 0.1 : nil)
+        let cut = operation ?? .rough
+        return ToolSpeedDefaults(surfaceFeetPerMinute: max(0, sfm) * cut.turningSpeedFactor,
+                                 chipInches: sfm > 0 ? max(0, material.turnFeed) * cut.turningFeedFactor : 0,
+                                 depthOfCutInches: sfm > 0 ? cut.turningDepth : nil)
     }
 
     /// The Materials list entry a saved material came from: by its saved id, else by the same name.

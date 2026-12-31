@@ -478,6 +478,15 @@ final class MaterialEditorModel: ObservableObject {
     @Published var sourceID: String
     /// True while the speeds are the Materials list defaults, untouched.
     @Published var showingDefaults = false
+    /// The operation these speeds are for. Nil when the tool has none, or for a material saved before 1.34.
+    @Published private(set) var operation: ToolOperation?
+    /// True after changing the operation of a material whose numbers were typed: they were kept.
+    @Published private(set) var keptNumbers = false
+    /// The Machines list id these speeds are for. Empty for any machine.
+    @Published var machineID: String { didSet { held = nil } }
+    /// The calculated RPM and inputs from before the RPM was held at the machine's max. Cleared by the next change.
+    @Published private(set) var held: (rpm: Double, inputs: CuttingInputs)? = nil
+    let toolType: ToolType
     let toolMaterial: CutToolMaterial
     @Published var name: String
     @Published var notes: String
@@ -509,16 +518,19 @@ final class MaterialEditorModel: ObservableObject {
     /// This material's thread percent. Its drills are worked out from it.
     @Published var threadPercent: Double
 
-    init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem) {
+    init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem, copying: Bool = false) {
         majorInches = tool.majorDiameterInches
         pitchInches = tool.pitchInches
         toolPercent = tool.threadPercent
         useOwnPercent = existing?.threadPercent != nil
         threadPercent = existing?.threadPercent ?? tool.threadPercent
-        materialID = existing?.id ?? UUID()
+        materialID = copying ? UUID() : existing?.id ?? UUID()
         group = existing?.groupName ?? ""
         sourceID = existing?.sourceMaterialID ?? ""
         toolMaterial = tool.toolMaterial
+        toolType = tool.toolType
+        machineID = existing?.machineID ?? ""
+        operation = existing == nil ? tool.toolType.operations.first : tool.toolType.operation(saved: existing?.operationRaw ?? "")
         name = existing?.name ?? ""
         notes = existing?.notes ?? ""
         self.unit = unit
@@ -581,10 +593,38 @@ final class MaterialEditorModel: ObservableObject {
     }
 
     /// The Materials list values for this tool's size and tool material, or nil when the tool has no size yet.
-    func defaults(for values: CutMaterialValues) -> ToolSpeedDefaults? {
+    func defaults(for values: CutMaterialValues) -> ToolSpeedDefaults? { defaults(for: values, in: unit) }
+
+    private func defaults(for values: CutMaterialValues, in unit: UnitSystem) -> ToolSpeedDefaults? {
         ToolSpeedDefaultsMath.defaults(kind: feedKind, diameterInches: diameterInches, flutes: flutes,
                                        pitchInches: pitchInches, toolMaterial: toolMaterial, material: values, unit: unit,
-                                       threadMill: isThreadMill)
+                                       threadMill: isThreadMill, type: toolType, operation: operation)
+    }
+
+    /// True when nothing is entered yet, or every number is still the starting value for the current operation
+    /// (rounded in either unit).
+    private func isUntouched(_ values: CutMaterialValues?) -> Bool {
+        guard pending.isEmpty else { return false }
+        let depth = Self.inches(doc, unit: unit)
+        let width = Self.inches(woc, unit: unit)
+        if inputs.surfaceFeetPerMinute == 0, inputs.chipInches == 0, depth == 0, width == 0 { return true }
+        guard let values else { return false }
+        return UnitSystem.allCases.contains { system in
+            guard let start = defaults(for: values, in: system) else { return false }
+            func same(_ a: Double, _ b: Double?) -> Bool { b.map { abs(a - $0) < 1e-6 } ?? (a == 0) }
+            return same(inputs.surfaceFeetPerMinute, start.surfaceFeetPerMinute) && same(inputs.chipInches, start.chipInches)
+                && same(depth, start.depthOfCutInches) && same(width, start.widthOfCutInches)
+        }
+    }
+
+    /// Picks the operation. Untouched starting values change to the new operation's; typed numbers are kept,
+    /// and Reset to default speeds loads the new ones.
+    func choose(_ next: ToolOperation?, source: CutMaterialValues?) {
+        guard next != operation else { return }
+        let untouched = isUntouched(source)
+        operation = next
+        keptNumbers = !untouched && source != nil
+        if untouched, let source { applyDefaults(source) }
     }
 
     /// Puts back the default speed, feed, DOC, WOC, and peck. Name, notes, and thread % stay.
@@ -597,6 +637,8 @@ final class MaterialEditorModel: ObservableObject {
         pending = []
         refresh(keeping: nil)
         showingDefaults = true
+        held = nil
+        keptNumbers = false
     }
 
     /// The thread percent this material taps at: its own, or the tap's.
@@ -617,6 +659,7 @@ final class MaterialEditorModel: ObservableObject {
     func edited(_ field: Field) {
         pending.insert(field)
         showingDefaults = false
+        held = nil
     }
 
     /// Like NX: the tapped field is the source, and the others are worked out from it.
@@ -630,9 +673,30 @@ final class MaterialEditorModel: ObservableObject {
         case .chip: edit = .chip(chip, unit)
         case .feed: edit = .feed(feed, unit)
         }
+        held = nil
         inputs = CuttingMath.apply(edit, kind: feedKind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, current: inputs)
         pending = []
         refresh(keeping: nil)
+    }
+
+    /// Holds the RPM at a machine's maximum. Surface speed and feed follow at the same chip load.
+    func hold(rpm limit: Double) {
+        calculatePending()
+        let before = (rpm: rpm, inputs: inputs)
+        guard before.rpm > limit else { return }
+        rpm = limit
+        calculate(from: .rpm)
+        showingDefaults = false
+        held = before
+    }
+
+    /// Puts back the calculated RPM, speed, and feed.
+    func undoHold() {
+        guard let before = held else { return }
+        inputs = before.inputs
+        pending = []
+        refresh(keeping: nil)
+        held = nil
     }
 
     /// Save calculates from the last typed field, so a typed value is never silently dropped.
@@ -678,7 +742,9 @@ final class MaterialEditorModel: ObservableObject {
             widthOfCutInches: kind == .endMill ? Self.inches(woc, unit: unit) : 0,
             peckInches: kind == .drill ? Self.inches(peck, unit: unit) : 0,
             threadPercent: kind == .tap && useOwnPercent ? threadPercent : nil,
-            sourceID: sourceID
+            sourceID: sourceID,
+            operation: operation?.rawValue ?? "",
+            machineID: machineID
         )
     }
 }
@@ -689,37 +755,72 @@ struct MaterialEditorView: View {
     @StateObject private var model: MaterialEditorModel
     var tool: SDTool
     var existing: SDMaterial?
+    /// Set when this form makes a copy: it starts with this material's values and saves a new one.
+    var copying: SDMaterial?
+    /// Called after saving, to copy the material being edited.
+    var onCopy: ((SDMaterial) -> Void)?
     @Query private var customs: [SDCustomMaterial]
     @ObservedObject private var feeds = FeedsStore.shared
     @State private var showMaterials = false
     @State private var customName = ""
     @State private var materialQuery = ""
 
-    init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem) {
+    init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem, copying: SDMaterial? = nil, onCopy: ((SDMaterial) -> Void)? = nil) {
         self.tool = tool
         self.existing = existing
-        _model = StateObject(wrappedValue: MaterialEditorModel(tool: tool, existing: existing, unit: unit))
+        self.copying = copying
+        self.onCopy = onCopy
+        _model = StateObject(wrappedValue: MaterialEditorModel(tool: tool, existing: existing ?? copying, unit: unit, copying: copying != nil))
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $model.name)
-                        .accessibilityIdentifier("material-name")
+                    HStack {
+                        TextField("Name", text: $model.name)
+                            .accessibilityIdentifier("material-name")
+                        if !model.group.isEmpty {
+                            Text(model.group).font(.footnote).foregroundStyle(Theme.secondary).lineLimit(1)
+                        }
+                    }
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     Button("Choose from the Materials list") { showMaterials = true }
                         .accessibilityIdentifier("material-choose")
-                    if !model.group.isEmpty {
-                        Text(model.group).font(.footnote).foregroundStyle(Theme.secondary)
+                    if !model.toolType.operations.isEmpty {
+                        Picker("Operation", selection: Binding(get: { model.operation }, set: { model.choose($0, source: source?.values) })) {
+                            if model.operation == nil { Text("None").tag(ToolOperation?.none) }
+                            ForEach(model.toolType.operations) { Text($0.title).tag(ToolOperation?.some($0)) }
+                        }
+                        .accessibilityIdentifier("material-operation")
                     }
-                    Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
-                        Text("Inch").tag(UnitSystem.inch)
-                        Text("Metric").tag(UnitSystem.metric)
+                    if !machines.isEmpty {
+                        Picker("Machine", selection: Binding(get: { machine?.id ?? "" }, set: { model.machineID = $0 })) {
+                            Text("Any machine").tag("")
+                            ForEach(machines) { Text(FeedsStore.name($0)).tag($0.id) }
+                        }
+                        .accessibilityIdentifier("material-machine")
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("material-units")
+                    if let machine, tool.kind != .turning, machine.limits.maxRPM > 0, model.rpm > machine.limits.maxRPM {
+                        machineLine("RPM \(SpeedFeedText.rpm(model.rpm)), \(FeedsStore.name(machine)) max \(SpeedFeedText.rpm(machine.limits.maxRPM))",
+                                    symbol: "exclamationmark.triangle.fill", color: .red, button: "Use max", identifier: "material-use-max-rpm") {
+                            model.hold(rpm: machine.limits.maxRPM)
+                        }
+                    } else if let held = model.held {
+                        machineLine("RPM held at \(SpeedFeedText.rpm(model.rpm)), calculated \(SpeedFeedText.rpm(held.rpm))",
+                                    symbol: "checkmark.circle.fill", color: .green, button: "Undo", identifier: "material-undo-max-rpm") {
+                            model.undoHold()
+                        }
+                    }
                 } header: {
                     SectionTitle("Material")
+                } footer: {
+                    if isSameAsSource {
+                        Text(copyHint).accessibilityIdentifier("material-copy-hint")
+                    } else if model.keptNumbers, let operation = model.operation {
+                        Text("Your numbers were kept. Tap Reset to default speeds to load the \(operation.title) starting values.")
+                            .accessibilityIdentifier("material-kept-numbers")
+                    }
                 }
                 Section {
                     CalcField(
@@ -779,7 +880,19 @@ struct MaterialEditorView: View {
                         .accessibilityIdentifier("material-reset-defaults")
                     }
                 } header: {
-                    SectionTitle("Speeds and feeds")
+                    // Small and beside the title, so the fields stay above the number pad.
+                    HStack {
+                        SectionTitle("Speeds and feeds")
+                        Spacer()
+                        Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
+                            Text("Inch").tag(UnitSystem.inch)
+                            Text("Metric").tag(UnitSystem.metric)
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("material-units")
+                        .frame(width: 130)
+                        .textCase(nil)
+                    }
                 } footer: {
                     Text(speedFooter)
                 }
@@ -819,19 +932,34 @@ struct MaterialEditorView: View {
                 Text(ShopCopy.disclaimer)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
-                if existing != nil {
+                if let existing {
+                    if let onCopy {
+                        Section {
+                            Button {
+                                save()
+                                onCopy(existing)
+                            } label: {
+                                Label(copyTitle, systemImage: "plus.square.on.square")
+                            }
+                            .disabled(model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .accessibilityIdentifier("material-copy")
+                        } footer: {
+                            Text("Saves this material, then starts a copy with the same numbers.")
+                        }
+                    }
                     Section {
                         Button("Delete material", role: .destructive) { deleteMaterial() }
                     }
                 }
             }
-            .navigationTitle(existing == nil ? "Add material" : "Edit material")
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(copying != nil ? "Copy material" : existing == nil ? "Add material" : "Edit material")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
-                        .disabled(model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSameAsSource)
                         .accessibilityIdentifier("save-material")
                 }
             }
@@ -843,6 +971,51 @@ struct MaterialEditorView: View {
     private var source: CutMaterial? {
         ToolSpeedDefaultsMath.source(id: model.sourceID, name: model.name, in: feeds.book)
     }
+
+    /// True while a copy still has the name, operation, and machine it was copied from.
+    private var isSameAsSource: Bool {
+        guard let copying else { return false }
+        return model.name == copying.name && model.operation == copying.operation
+            && (machine?.id ?? "") == (feeds.machine(for: copying)?.id ?? "")
+    }
+
+    private var hasOperations: Bool { !model.toolType.operations.isEmpty }
+
+    private var copyTitle: String { hasOperations ? "Copy to another machine or operation" : "Copy to another machine" }
+
+    private var copyHint: String {
+        hasOperations ? "Pick another operation, machine, or material for the copy." : "Pick another machine or material for the copy."
+    }
+
+    /// One line under Machine with the real numbers, and a small button on the right.
+    private func machineLine(_ text: String, symbol: String, color: Color, button: String, identifier: String,
+                             action: @escaping () -> Void) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(color)
+            Text(text)
+                .foregroundStyle(color == .red ? Color.red : Theme.label)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Spacer(minLength: 4)
+            Button(button, action: action)
+                .fontWeight(.semibold)
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier(identifier)
+        }
+        .font(.footnote)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
+    /// The Library > Machines that run this tool: mills for mill tools, lathes for lathe tools.
+    private var machines: [MachineProfile] {
+        let lathe = tool.toolType.machine == .lathe
+        return feeds.bench.machines
+            .filter { (SpeedFeedMachineKind.of($0.type) == .lathe) == lathe }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The picked machine. Nil for any machine, or when it was deleted.
+    private var machine: MachineProfile? { machines.first { $0.id == model.machineID } }
 
     /// The Materials list, grouped like the Library's Materials screen, filtered by the search.
     private var materialGroups: [(String, [CutMaterial])] {

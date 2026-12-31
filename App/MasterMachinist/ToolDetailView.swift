@@ -12,6 +12,9 @@ struct ToolDetailView: View {
     @State private var editing = false
     @State private var addingMaterial = false
     @State private var editingMaterial: SDMaterial?
+    /// Picked with Copy in the material form; its copy opens once that form closes.
+    @State private var nextCopy: SDMaterial?
+    @State private var copyingMaterial: SDMaterial?
     @State private var confirmDelete = false
     @State private var openedCopy: OpenTool?
     @State private var openSpeedFeed = false
@@ -75,9 +78,17 @@ struct ToolDetailView: View {
                 MaterialEditorView(tool: tool, existing: nil, unit: appUnit)
             }
         }
-        .sheet(item: $editingMaterial) { material in
+        .sheet(item: $editingMaterial, onDismiss: {
+            copyingMaterial = nextCopy
+            nextCopy = nil
+        }) { material in
             if let tool {
-                MaterialEditorView(tool: tool, existing: material, unit: appUnit)
+                MaterialEditorView(tool: tool, existing: material, unit: appUnit) { nextCopy = $0 }
+            }
+        }
+        .sheet(item: $copyingMaterial) { material in
+            if let tool {
+                MaterialEditorView(tool: tool, existing: nil, unit: appUnit, copying: material)
             }
         }
         .navigationDestination(item: $openedCopy) { item in
@@ -125,7 +136,7 @@ struct ToolDetailView: View {
                         materialRow(material, tool: tool, unit: unit)
                     }
                     .foregroundStyle(Theme.label)
-                    .accessibilityIdentifier("tool-material-\(material.name)")
+                    .accessibilityIdentifier("tool-material-\(FeedsStore.shared.title(material))")
                 }
                 Button {
                     addingMaterial = true
@@ -309,15 +320,26 @@ struct ToolDetailView: View {
                 columns.append(ShopFormat.percent(material.threadPercent ?? tool.threadPercent, locale: .current))
             }
         }
+        let use = FeedsStore.shared.useLine(material)
+        if !use.isEmpty { spoken.insert(use, at: 1) }
         let cuts = cutLine(material, tool: tool, unit: unit)
         if !cuts.isEmpty { spoken.append(cuts) }
         if tool.kind == .tap, let percent = material.threadPercent {
             spoken.append("Thread \(ShopFormat.percent(percent, locale: .current))")
         }
         return HStack(spacing: 4) {
-            Text(material.name.isEmpty ? "Material" : material.name)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(material.name.isEmpty ? "Material" : material.name)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                if !use.isEmpty {
+                    Text(use)
+                        .lineLimit(1)
+                        .font(.caption)
+                        .foregroundStyle(Theme.secondary)
+                }
+            }
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(columns.enumerated()), id: \.offset) { _, text in
                 Text(text)
