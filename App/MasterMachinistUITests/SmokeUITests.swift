@@ -1294,8 +1294,11 @@ final class SmokeUITests: XCTestCase {
         // A row can exist while it is still under the floating tab bar, where a tap would hit the tab bar.
         // Speed & Feed keeps its top part pinned; a list row can slide under it and still count as hittable.
         let header = app.descendants(matching: .any)["sf-header"].firstMatch
+        let found = element.waitForExistence(timeout: 2)
+        // Looked up once: it searches everything on screen, and on a slow simulator it timed out when repeated after each drag.
+        let hasHeader = header.exists
         func underHeader() -> Bool {
-            guard header.exists, element.exists else { return false }
+            guard hasHeader, element.exists else { return false }
             if !element.identifier.isEmpty,
                header.descendants(matching: .any).matching(identifier: element.identifier).count > 0 { return false }
             return element.frame.minY < header.frame.maxY + 2
@@ -1308,7 +1311,7 @@ final class SmokeUITests: XCTestCase {
             guard bar.buttons.firstMatch.isHittable else { return true }
             return element.frame.maxY < bar.frame.minY - 4
         }
-        if element.waitForExistence(timeout: 2) && clear() { return true }
+        if found && clear() { return true }
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
         // Short drags, so a row near the top is not scrolled past (rows off screen are not loaded).
         for _ in 0..<40 {
