@@ -619,6 +619,20 @@ final class SmokeUITests: XCTestCase {
         capture("op-3-kept-numbers", app: app)
         app.buttons["Cancel"].firstMatch.tap()
 
+        // Copy the Slot to the Makino: the same numbers, a new row.
+        XCTAssertTrue(tap(slot, until: app.textFields["field-SFM"]))
+        let copy = app.buttons["material-copy"]
+        for _ in 0..<6 where !(copy.exists && copy.isHittable) { app.swipeUp() }
+        capture("op-7-copy-button", app: app)
+        copy.tap()
+        XCTAssertTrue(app.navigationBars["Copy material"].waitForExistence(timeout: 10), "The copy did not open")
+        XCTAssertFalse(app.buttons["save-material"].isEnabled, "An unchanged copy should not save")
+        pickFromForm("material-machine", "Makino F5", in: app)
+        capture("op-8-copy-form", app: app)
+        XCTAssertTrue(tap(app.buttons["save-material"], until: app.buttons["tool-material-Aluminum 6061-T6 · Slot · Makino F5"]), "The copy was not saved")
+        XCTAssertTrue(slot.exists, "The original is gone")
+        capture("op-9-after-copy", app: app)
+
         // Speed & Feed starts with the first saved material and names its operation.
         let open = app.buttons["tool-open-speed-feed"]
         XCTAssertTrue(scrollTo(open, in: app), "No Open in Speed & Feed button")

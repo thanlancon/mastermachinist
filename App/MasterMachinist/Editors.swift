@@ -518,13 +518,13 @@ final class MaterialEditorModel: ObservableObject {
     /// This material's thread percent. Its drills are worked out from it.
     @Published var threadPercent: Double
 
-    init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem) {
+    init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem, copying: Bool = false) {
         majorInches = tool.majorDiameterInches
         pitchInches = tool.pitchInches
         toolPercent = tool.threadPercent
         useOwnPercent = existing?.threadPercent != nil
         threadPercent = existing?.threadPercent ?? tool.threadPercent
-        materialID = existing?.id ?? UUID()
+        materialID = copying ? UUID() : existing?.id ?? UUID()
         group = existing?.groupName ?? ""
         sourceID = existing?.sourceMaterialID ?? ""
         toolMaterial = tool.toolMaterial
@@ -755,16 +755,22 @@ struct MaterialEditorView: View {
     @StateObject private var model: MaterialEditorModel
     var tool: SDTool
     var existing: SDMaterial?
+    /// Set when this form makes a copy: it starts with this material's values and saves a new one.
+    var copying: SDMaterial?
+    /// Called after saving, to copy the material being edited.
+    var onCopy: ((SDMaterial) -> Void)?
     @Query private var customs: [SDCustomMaterial]
     @ObservedObject private var feeds = FeedsStore.shared
     @State private var showMaterials = false
     @State private var customName = ""
     @State private var materialQuery = ""
 
-    init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem) {
+    init(tool: SDTool, existing: SDMaterial?, unit: UnitSystem, copying: SDMaterial? = nil, onCopy: ((SDMaterial) -> Void)? = nil) {
         self.tool = tool
         self.existing = existing
-        _model = StateObject(wrappedValue: MaterialEditorModel(tool: tool, existing: existing, unit: unit))
+        self.copying = copying
+        self.onCopy = onCopy
+        _model = StateObject(wrappedValue: MaterialEditorModel(tool: tool, existing: existing ?? copying, unit: unit, copying: copying != nil))
     }
 
     var body: some View {
@@ -814,7 +820,9 @@ struct MaterialEditorView: View {
                 } header: {
                     SectionTitle("Material")
                 } footer: {
-                    if model.keptNumbers, let operation = model.operation {
+                    if isSameAsSource {
+                        Text(copyHint).accessibilityIdentifier("material-copy-hint")
+                    } else if model.keptNumbers, let operation = model.operation {
                         Text("Your numbers were kept. Tap Reset to default speeds to load the \(operation.title) starting values.")
                             .accessibilityIdentifier("material-kept-numbers")
                     }
@@ -917,19 +925,33 @@ struct MaterialEditorView: View {
                 Text(ShopCopy.disclaimer)
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
-                if existing != nil {
+                if let existing {
+                    if let onCopy {
+                        Section {
+                            Button {
+                                save()
+                                onCopy(existing)
+                            } label: {
+                                Label(copyTitle, systemImage: "plus.square.on.square")
+                            }
+                            .disabled(model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .accessibilityIdentifier("material-copy")
+                        } footer: {
+                            Text("Saves this material, then starts a copy with the same numbers.")
+                        }
+                    }
                     Section {
                         Button("Delete material", role: .destructive) { deleteMaterial() }
                     }
                 }
             }
-            .navigationTitle(existing == nil ? "Add material" : "Edit material")
+            .navigationTitle(copying != nil ? "Copy material" : existing == nil ? "Add material" : "Edit material")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") { save() }
-                        .disabled(model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(model.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSameAsSource)
                         .accessibilityIdentifier("save-material")
                 }
             }
@@ -940,6 +962,21 @@ struct MaterialEditorView: View {
     /// The Materials list entry this material's defaults come from: the one picked, or one with the same name.
     private var source: CutMaterial? {
         ToolSpeedDefaultsMath.source(id: model.sourceID, name: model.name, in: feeds.book)
+    }
+
+    /// True while a copy still has the name, operation, and machine it was copied from.
+    private var isSameAsSource: Bool {
+        guard let copying else { return false }
+        return model.name == copying.name && model.operation == copying.operation
+            && (machine?.id ?? "") == (feeds.machine(for: copying)?.id ?? "")
+    }
+
+    private var hasOperations: Bool { !model.toolType.operations.isEmpty }
+
+    private var copyTitle: String { hasOperations ? "Copy to another machine or operation" : "Copy to another machine" }
+
+    private var copyHint: String {
+        hasOperations ? "Pick another operation, machine, or material for the copy." : "Pick another machine or material for the copy."
     }
 
     /// One line under Machine with the real numbers, and a small button on the right.
