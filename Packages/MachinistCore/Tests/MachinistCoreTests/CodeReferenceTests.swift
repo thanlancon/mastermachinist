@@ -63,7 +63,7 @@ final class CodeReferenceTests: XCTestCase {
         let list = try machines()
         XCTAssertEqual(list.map(\.id), ["MakinoF5", "MilltronicsVM", "TRL16"])
         XCTAssertEqual(list.map(\.name), ["Makino F5", "Milltronics VM", "TRL16"])
-        XCTAssertEqual(list[0].kinds, [.gCode, .mCode, .macro, .variable, .probe])
+        XCTAssertEqual(list[0].kinds, [.gCode, .mCode, .macro, .variable, .probe, .parameter])
         XCTAssertEqual(list[1].kinds, [.gCode, .mCode, .probe])
         XCTAssertEqual(list[2].kinds, [.gCode, .mCode])
         XCTAssertEqual(list[1].bundleName(.probe), "MilltronicsVM_Probe")
@@ -168,5 +168,38 @@ final class CodeReferenceTests: XCTestCase {
         let groups = CodeReference.grouped(g)
         XCTAssertEqual(groups.first?.name, "Motion")
         XCTAssertEqual(groups.reduce(0) { $0 + $1.entries.count }, g.count)
+    }
+
+    /// The repository is public: the shipped file explains each parameter and never says what a machine is set to.
+    func testParametersExplainWithoutValues() throws {
+        let all = try shipped(.parameter)
+        XCTAssertGreaterThan(all.count, 200)
+        for e in all {
+            XCTAssertNotNil(Int(e.code), e.code)
+            XCTAssertFalse(e.summary.isEmpty, "\(e.code) has no explanation")
+            XCTAssertTrue(e.letters.allSatisfy { $0.variable.isEmpty }, "\(e.code) shows a machine's value")
+            XCTAssertFalse(e.details.contains { $0.label.lowercased().hasPrefix("on your") }, "\(e.code) shows a machine's value")
+        }
+    }
+
+    func testParameterNumbersAreFoundHoweverTheyAreTyped() throws {
+        let all = try allShipped()
+        for query in ["1430", "01430", "N1430", "No. 1430", "parameter 1430", "Param1430"] {
+            XCTAssertEqual(CodeSearch.search(all, query: query).first?.id, "MakinoF5/parameter:1430", query)
+        }
+        XCTAssertEqual(CodeSearch.search(all, query: "parameter 20").first?.code, "0020")
+        XCTAssertTrue(CodeSearch.search(all, query: "backlash").contains { $0.code == "1851" })
+        XCTAssertNil(CodeSearch.parameterNumber("G83"))
+        XCTAssertNil(CodeSearch.parameterNumber("nose"))
+    }
+
+    /// A private copy with the machine's values can be imported: bits and axes keep their value.
+    func testParameterValuesFromAnImportedFile() throws {
+        let csv = "Code,Name,On your F5,Letters\n3401,Decimal point,Bits 7 to 0: 00000001,\"#0 DPI: 0 = one step, 1 = one inch [=1]; #4 MAB: MDI [=1 on X Y]; X: 20 mm\"\n"
+        let e = try XCTUnwrap(try CodeReference.entries(kind: .parameter, csv: csv).first)
+        XCTAssertEqual(e.letters.map(\.letter), ["#0 DPI", "#4 MAB", "X"])
+        XCTAssertEqual(e.letters.map(\.variable), ["1", "1 on X Y", ""])
+        XCTAssertEqual(e.letters[0].meaning, "0 = one step, 1 = one inch")
+        XCTAssertEqual(e.details.map(\.label), ["On your F5"])
     }
 }

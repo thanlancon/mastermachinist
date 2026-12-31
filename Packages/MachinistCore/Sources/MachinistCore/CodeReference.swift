@@ -59,7 +59,7 @@ public enum CSVReader {
 
 /// Which reference file an entry came from.
 public enum CodeKind: String, CaseIterable, Identifiable, Codable, Sendable {
-    case gCode, mCode, macro, variable, probe
+    case gCode, mCode, macro, variable, probe, parameter
 
     public var id: String { rawValue }
 
@@ -70,14 +70,15 @@ public enum CodeKind: String, CaseIterable, Identifiable, Codable, Sendable {
         self = kind
     }
 
-    /// The word on the machine page's tab.
+    /// The word on the machine page's tab. Short, so six tabs fit across an iPhone.
     public var tabTitle: String {
         switch self {
         case .gCode: return "G"
         case .mCode: return "M"
         case .macro: return "Macro"
-        case .variable: return "Variables"
+        case .variable: return "Vars"
         case .probe: return "Probe"
+        case .parameter: return "Params"
         }
     }
 
@@ -89,6 +90,7 @@ public enum CodeKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .macro: return "Macro"
         case .variable: return "Variables"
         case .probe: return "Probe"
+        case .parameter: return "Parameters"
         }
     }
 
@@ -99,6 +101,7 @@ public enum CodeKind: String, CaseIterable, Identifiable, Codable, Sendable {
         case .macro: return "Macro"
         case .variable: return "Variables"
         case .probe: return "Probe"
+        case .parameter: return "Parameter"
         }
     }
 }
@@ -117,7 +120,8 @@ public struct CodeField: Hashable, Sendable {
 
 /// One letter of a code's syntax and what it means, from the Letters column:
 /// "X: Hole position X; B: Mode, 3 = length and radius [#2]". A trailing [#n] (or [Pn] on Milltronics controls)
-/// is the macro variable the letter fills.
+/// is the macro variable the letter fills. In Parameters.csv each part is a bit or an axis, and a trailing [=v] is
+/// the value set on this machine.
 public struct CodeLetter: Hashable, Sendable {
     public let letter: String
     public let meaning: String
@@ -139,6 +143,9 @@ public struct CodeLetter: Hashable, Sendable {
                 let inside = part[part.index(after: open)..<part.index(before: part.endIndex)].trimmingCharacters(in: .whitespaces)
                 if inside.hasPrefix("#") || (inside.hasPrefix("P") && inside.count > 1 && inside.dropFirst().allSatisfy(\.isNumber)) {
                     variable = inside
+                    part = part[..<open].trimmingCharacters(in: .whitespaces)
+                } else if inside.hasPrefix("="), inside.count > 1 {
+                    variable = inside.dropFirst().trimmingCharacters(in: .whitespaces)
                     part = part[..<open].trimmingCharacters(in: .whitespaces)
                 }
             }
@@ -343,6 +350,21 @@ public enum CodeSearch {
         return nil
     }
 
+    /// A control parameter number typed any usual way: "1430", "01430", "N1430", "No. 1430", "parameter 1430".
+    static func parameterNumber(_ text: String) -> Int? {
+        var t = text.uppercased().filter { !$0.isWhitespace && $0 != "." }
+        for prefix in ["PARAMETER", "PARAM", "PRM"] where t.hasPrefix(prefix) {
+            t.removeFirst(prefix.count)
+            break
+        }
+        for prefix in ["NO", "N"] where t.hasPrefix(prefix) {
+            t.removeFirst(prefix.count)
+            break
+        }
+        guard !t.isEmpty, t.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+        return Int(t)
+    }
+
     /// Lower is better; nil = no match.
     public static func rank(_ entry: CodeEntry, query: String) -> Int? {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -352,6 +374,7 @@ public enum CodeSearch {
         let codeParts = entry.code.components(separatedBy: CharacterSet(charactersIn: "/")).map { normalizedCode($0) }
         let wholeCode = normalizedCode(entry.code)
         if wholeCode == nq || codeParts.contains(nq) { return 0 }
+        if entry.kind == .parameter, let n = parameterNumber(q), n == Int(entry.code) { return 0 }
         if nq.hasPrefix("#"), let n = Int(nq.dropFirst()), let range = variableRange(entry.code), range.contains(n) {
             return 1
         }

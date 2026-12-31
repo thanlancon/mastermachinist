@@ -392,6 +392,18 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Favorites only"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["Favorites only"].firstMatch.tap()
 
+        // Parameters: found by number, opened from the search results.
+        let params = app.segmentedControls["codes-filter"].buttons["Params"]
+        XCTAssertTrue(params.waitForExistence(timeout: 5), "No Params tab on the Makino F5")
+        params.tap()
+        XCTAssertTrue(app.buttons["code-row-1320"].waitForExistence(timeout: 5), "Makino parameters did not load from the CSV")
+        capture("21c-params-list", app: app)
+        let p1300 = app.buttons["code-row-1300"]
+        XCTAssertTrue(scrollTo(p1300, in: app), "No parameter 1300")
+        XCTAssertTrue(tap(p1300, until: app.staticTexts["code-detail-code"]), "Parameter 1300 did not open")
+        capture("21d-params-detail", app: app)
+        XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"]), "Back from 1300 did not happen")
+
         // Milltronics VM: its own G codes, with every letter explained.
         XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["machine-MilltronicsVM"]), "Back to G-Code did not happen")
         XCTAssertTrue(tap(app.buttons["machine-MilltronicsVM"], until: app.segmentedControls["codes-filter"].buttons["Probe"]), "Milltronics VM did not open")
