@@ -250,7 +250,7 @@ struct CodesScreen: View {
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.immediately)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: machine.kinds.contains(.macro) ? "Search G43, coolant, probe…" : "Search codes")
+                    prompt: machine.kinds.contains(.macro) ? machine.kinds.contains(.parameter) ? "Search G43, probe, 1430…" : "Search G43, coolant, probe…" : "Search codes")
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .navigationTitle(machine.name)
@@ -385,7 +385,7 @@ struct CodeDetailView: View {
                         .accessibilityIdentifier("letter-\(letter.letter)")
                     }
                 } header: {
-                    SectionTitle(entry.letters.contains { !$0.variable.isEmpty } ? "Letters → macro variable" : "Letters")
+                    SectionTitle(lettersTitle)
                 }
             }
 
@@ -451,6 +451,14 @@ struct CodeDetailView: View {
         let name: String
         let target: CodeEntry
         var id: String { name + "|" + target.id }
+    }
+
+    /// A parameter lists its bits or its axes; every other code lists its letters.
+    private var lettersTitle: String {
+        if entry.kind == .parameter {
+            return entry.letters.contains { $0.letter.hasPrefix("#") } ? "Bits" : "Values"
+        }
+        return entry.letters.contains { !$0.variable.isEmpty } ? "Letters → macro variable" : "Letters"
     }
 
     private var subtitle: String {
@@ -520,7 +528,7 @@ struct CodeFilesView: View {
                 Text("Tap a file to import, share, or restore the built-in copy.")
             }
             Section {
-                Text("Share a file, edit it in Excel, save it as CSV UTF-8, then import it here. Keep the header row. Columns are found by name: Code (Variable in Variables.csv) and Name are needed; Group, Summary, Letters, Availability, Related, and Keywords are used when present; any other column shows as its own section. In Letters, write each letter as \"X: what it does\" and split them with \";\". Add [#2] at the end to show the macro variable it fills. A file that cannot be read is not used, and the one in use stays.")
+                Text("Share a file, edit it in Excel, save it as CSV UTF-8, then import it here. Keep the header row. Columns are found by name: Code (Variable in Variables.csv) and Name are needed; Group, Summary, Letters, Availability, Related, and Keywords are used when present; any other column shows as its own section. In Letters, write each letter as \"X: what it does\" and split them with \";\". Add [#2] at the end to show the macro variable it fills, or [=1] in Parameters.csv to show the value set. A file that cannot be read is not used, and the one in use stays.")
                     .font(.footnote)
                     .foregroundStyle(Theme.secondary)
             } header: {
@@ -583,13 +591,14 @@ struct CodeFilesView: View {
         case .gCode: return "G codes"
         case .mCode: return "M codes"
         case .probe: return "Probe codes"
+        case .parameter: return "Parameters"
         case .macro, .variable: return kind.title
         }
     }
 
     private func countText(_ kind: CodeKind) -> String {
         let count = library.entries(machine, of: kind).count
-        let word = (kind == .macro || kind == .variable) ? "items" : "codes"
+        let word = (kind == .macro || kind == .variable || kind == .parameter) ? "items" : "codes"
         return "\(count) \(word)"
     }
 
