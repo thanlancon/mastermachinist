@@ -483,7 +483,9 @@ final class MaterialEditorModel: ObservableObject {
     /// True after changing the operation of a material whose numbers were typed: they were kept.
     @Published private(set) var keptNumbers = false
     /// The Machines list id these speeds are for. Empty for any machine.
-    @Published var machineID: String
+    @Published var machineID: String { didSet { held = nil } }
+    /// The calculated RPM and inputs from before the RPM was held at the machine's max. Cleared by the next change.
+    @Published private(set) var held: (rpm: Double, inputs: CuttingInputs)? = nil
     let toolType: ToolType
     let toolMaterial: CutToolMaterial
     @Published var name: String
@@ -635,6 +637,7 @@ final class MaterialEditorModel: ObservableObject {
         pending = []
         refresh(keeping: nil)
         showingDefaults = true
+        held = nil
         keptNumbers = false
     }
 
@@ -656,6 +659,7 @@ final class MaterialEditorModel: ObservableObject {
     func edited(_ field: Field) {
         pending.insert(field)
         showingDefaults = false
+        held = nil
     }
 
     /// Like NX: the tapped field is the source, and the others are worked out from it.
@@ -669,6 +673,7 @@ final class MaterialEditorModel: ObservableObject {
         case .chip: edit = .chip(chip, unit)
         case .feed: edit = .feed(feed, unit)
         }
+        held = nil
         inputs = CuttingMath.apply(edit, kind: feedKind, diameterInches: diameterInches, flutes: flutes, pitchInches: pitchInches, current: inputs)
         pending = []
         refresh(keeping: nil)
@@ -676,9 +681,22 @@ final class MaterialEditorModel: ObservableObject {
 
     /// Holds the RPM at a machine's maximum. Surface speed and feed follow at the same chip load.
     func hold(rpm limit: Double) {
+        calculatePending()
+        let before = (rpm: rpm, inputs: inputs)
+        guard before.rpm > limit else { return }
         rpm = limit
         calculate(from: .rpm)
         showingDefaults = false
+        held = before
+    }
+
+    /// Puts back the calculated RPM, speed, and feed.
+    func undoHold() {
+        guard let before = held else { return }
+        inputs = before.inputs
+        pending = []
+        refresh(keeping: nil)
+        held = nil
     }
 
     /// Save calculates from the last typed field, so a typed value is never silently dropped.
@@ -777,14 +795,15 @@ struct MaterialEditorView: View {
                         .accessibilityIdentifier("material-machine")
                     }
                     if let machine, tool.kind != .turning, machine.limits.maxRPM > 0, model.rpm > machine.limits.maxRPM {
-                        Button {
+                        machineLine("RPM \(SpeedFeedText.rpm(model.rpm)), \(FeedsStore.name(machine)) max \(SpeedFeedText.rpm(machine.limits.maxRPM))",
+                                    symbol: "exclamationmark.triangle.fill", color: .red, button: "Use max", identifier: "material-use-max-rpm") {
                             model.hold(rpm: machine.limits.maxRPM)
-                        } label: {
-                            Label("Over this machine's max. Use \(SpeedFeedText.rpm(machine.limits.maxRPM)) RPM", systemImage: "exclamationmark.triangle.fill")
-                                .font(.subheadline)
-                                .foregroundStyle(.red)
                         }
-                        .accessibilityIdentifier("material-use-max-rpm")
+                    } else if let held = model.held {
+                        machineLine("RPM held at \(SpeedFeedText.rpm(model.rpm)), calculated \(SpeedFeedText.rpm(held.rpm))",
+                                    symbol: "checkmark.circle.fill", color: .green, button: "Undo", identifier: "material-undo-max-rpm") {
+                            model.undoHold()
+                        }
                     }
                     Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
                         Text("Inch").tag(UnitSystem.inch)
@@ -921,6 +940,24 @@ struct MaterialEditorView: View {
     /// The Materials list entry this material's defaults come from: the one picked, or one with the same name.
     private var source: CutMaterial? {
         ToolSpeedDefaultsMath.source(id: model.sourceID, name: model.name, in: feeds.book)
+    }
+
+    /// One line under Machine with the real numbers, and a small button on the right.
+    private func machineLine(_ text: String, symbol: String, color: Color, button: String, identifier: String,
+                             action: @escaping () -> Void) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol).foregroundStyle(color)
+            Text(text)
+                .foregroundStyle(color == .red ? Color.red : Theme.label)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+            Spacer(minLength: 4)
+            Button(button, action: action)
+                .fontWeight(.semibold)
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier(identifier)
+        }
+        .font(.footnote)
     }
 
     /// The Library > Machines that run this tool: mills for mill tools, lathes for lathe tools.

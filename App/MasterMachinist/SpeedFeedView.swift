@@ -218,6 +218,20 @@ struct SpeedFeedScreen: View {
         }
     }
 
+    /// "Held for TRM20: RPM 10,000 (calculated 15,279), feed 120.0 ipm (calculated 183.3)."
+    private func fittedText(_ machine: MachineProfile, _ r: SpeedFeedResolved, _ result: SpeedFeedResult) -> String {
+        let name = FeedsStore.name(machine)
+        var parts: [String] = []
+        if let free = SpeedFeedMath.solve(input: r.input, machine: machine, fit: false) {
+            let rpm = (SpeedFeedText.rpm(result.rpm), SpeedFeedText.rpm(free.rpm))
+            if rpm.0 != rpm.1 { parts.append("RPM \(rpm.0) (calculated \(rpm.1))") }
+            let feed = (SpeedFeedText.feed(result.feed, unit), SpeedFeedText.feed(free.feed, unit))
+            if feed.0 != feed.1 { parts.append("feed \(feed.0) \(SpeedFeedText.feedUnit(unit)) (calculated \(feed.1))") }
+        }
+        if parts.isEmpty { return "\(result.fitted.map(\.title).joined(separator: ", ")) held inside \(name)'s limits." }
+        return "Held for \(name): \(parts.joined(separator: ", "))."
+    }
+
     private func pick(latheCut cut: LatheCut) {
         change { next in
             guard next.latheCut != cut else { return }
@@ -571,7 +585,7 @@ struct SpeedFeedScreen: View {
         } else if let machine, state.fit, !result.fitted.isEmpty {
             HStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.caption)
-                Text("Fitted to \(machine.name.isEmpty ? "the machine" : machine.name): \(result.fitted.map(\.title).joined(separator: ", ")) held inside its limits.")
+                Text(fittedText(machine, r, result))
                     .font(.caption)
                     .lineLimit(2)
                 Spacer(minLength: 4)

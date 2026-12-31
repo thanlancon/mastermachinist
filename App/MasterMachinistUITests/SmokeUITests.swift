@@ -606,10 +606,13 @@ final class SmokeUITests: XCTestCase {
         // 15,279 RPM is past the TRM20's 10,000: one tap holds it there.
         let hold = app.buttons["material-use-max-rpm"]
         XCTAssertTrue(hold.waitForExistence(timeout: 5), "No warning past the machine's max RPM")
+        XCTAssertTrue(app.staticTexts["RPM 15,279, TRM20 max 10,000"].exists, "The red line does not show the numbers")
         capture("op-3-over-max", app: app)
         hold.tap()
         XCTAssertTrue(waitForGone(hold, timeout: 5), "The RPM was not held at the machine's max")
         XCTAssertEqual(app.textFields["field-RPM"].value as? String, "10000")
+        XCTAssertTrue(app.staticTexts["RPM held at 10,000, calculated 15,279"].exists, "The calculated RPM is not shown after holding")
+        capture("op-3-held", app: app)
         pickMaterialOperation("Adaptive", in: app)
         XCTAssertTrue(app.staticTexts["material-kept-numbers"].waitForExistence(timeout: 5), "No note that the numbers were kept")
         XCTAssertEqual(app.textFields["field-SFM"].value as? String, "1309.0")
@@ -744,6 +747,8 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'sf-tile-rpm' AND label == '6,000'")).firstMatch.waitForExistence(timeout: 5),
                       "Fit to machine did not hold RPM at 6,000 (\(rpmTile.label))")
         XCTAssertTrue(app.descendants(matching: .any)["sf-fitted"].firstMatch.exists, "No fitted note")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'calculated 7,639'")).firstMatch.exists, "The fitted note does not show the calculated RPM")
+        capture("op-6-fitted", app: app)
 
         // Type an RPM; the put-back button lights up and puts it back.
         let rpm = app.textFields["field-RPM"]
