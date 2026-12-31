@@ -125,7 +125,7 @@ struct ToolDetailView: View {
                         materialRow(material, tool: tool, unit: unit)
                     }
                     .foregroundStyle(Theme.label)
-                    .accessibilityIdentifier("tool-material-\(material.name)")
+                    .accessibilityIdentifier("tool-material-\(material.title)")
                 }
                 Button {
                     addingMaterial = true
@@ -309,15 +309,23 @@ struct ToolDetailView: View {
                 columns.append(ShopFormat.percent(material.threadPercent ?? tool.threadPercent, locale: .current))
             }
         }
+        if let operation = material.operation { spoken.insert(operation.title, at: 1) }
         let cuts = cutLine(material, tool: tool, unit: unit)
         if !cuts.isEmpty { spoken.append(cuts) }
         if tool.kind == .tap, let percent = material.threadPercent {
             spoken.append("Thread \(ShopFormat.percent(percent, locale: .current))")
         }
         return HStack(spacing: 4) {
-            Text(material.name.isEmpty ? "Material" : material.name)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(material.name.isEmpty ? "Material" : material.name)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                if let operation = material.operation {
+                    Text(operation.title)
+                        .font(.caption)
+                        .foregroundStyle(Theme.secondary)
+                }
+            }
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(Array(columns.enumerated()), id: \.offset) { _, text in
                 Text(text)

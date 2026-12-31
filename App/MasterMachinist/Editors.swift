@@ -478,6 +478,11 @@ final class MaterialEditorModel: ObservableObject {
     @Published var sourceID: String
     /// True while the speeds are the Materials list defaults, untouched.
     @Published var showingDefaults = false
+    /// The operation these speeds are for. Nil when the tool has none, or for a material saved before 1.34.
+    @Published private(set) var operation: ToolOperation?
+    /// True after changing the operation of a material whose numbers were typed: they were kept.
+    @Published private(set) var keptNumbers = false
+    let toolType: ToolType
     let toolMaterial: CutToolMaterial
     @Published var name: String
     @Published var notes: String
@@ -519,6 +524,8 @@ final class MaterialEditorModel: ObservableObject {
         group = existing?.groupName ?? ""
         sourceID = existing?.sourceMaterialID ?? ""
         toolMaterial = tool.toolMaterial
+        toolType = tool.toolType
+        operation = existing == nil ? tool.toolType.operations.first : tool.toolType.operation(saved: existing?.operationRaw ?? "")
         name = existing?.name ?? ""
         notes = existing?.notes ?? ""
         self.unit = unit
@@ -581,10 +588,38 @@ final class MaterialEditorModel: ObservableObject {
     }
 
     /// The Materials list values for this tool's size and tool material, or nil when the tool has no size yet.
-    func defaults(for values: CutMaterialValues) -> ToolSpeedDefaults? {
+    func defaults(for values: CutMaterialValues) -> ToolSpeedDefaults? { defaults(for: values, in: unit) }
+
+    private func defaults(for values: CutMaterialValues, in unit: UnitSystem) -> ToolSpeedDefaults? {
         ToolSpeedDefaultsMath.defaults(kind: feedKind, diameterInches: diameterInches, flutes: flutes,
                                        pitchInches: pitchInches, toolMaterial: toolMaterial, material: values, unit: unit,
-                                       threadMill: isThreadMill)
+                                       threadMill: isThreadMill, type: toolType, operation: operation)
+    }
+
+    /// True when nothing is entered yet, or every number is still the starting value for the current operation
+    /// (rounded in either unit).
+    private func isUntouched(_ values: CutMaterialValues?) -> Bool {
+        guard pending.isEmpty else { return false }
+        let depth = Self.inches(doc, unit: unit)
+        let width = Self.inches(woc, unit: unit)
+        if inputs.surfaceFeetPerMinute == 0, inputs.chipInches == 0, depth == 0, width == 0 { return true }
+        guard let values else { return false }
+        return UnitSystem.allCases.contains { system in
+            guard let start = defaults(for: values, in: system) else { return false }
+            func same(_ a: Double, _ b: Double?) -> Bool { b.map { abs(a - $0) < 1e-6 } ?? (a == 0) }
+            return same(inputs.surfaceFeetPerMinute, start.surfaceFeetPerMinute) && same(inputs.chipInches, start.chipInches)
+                && same(depth, start.depthOfCutInches) && same(width, start.widthOfCutInches)
+        }
+    }
+
+    /// Picks the operation. Untouched starting values change to the new operation's; typed numbers are kept,
+    /// and Reset to default speeds loads the new ones.
+    func choose(_ next: ToolOperation?, source: CutMaterialValues?) {
+        guard next != operation else { return }
+        let untouched = isUntouched(source)
+        operation = next
+        keptNumbers = !untouched && source != nil
+        if untouched, let source { applyDefaults(source) }
     }
 
     /// Puts back the default speed, feed, DOC, WOC, and peck. Name, notes, and thread % stay.
@@ -597,6 +632,7 @@ final class MaterialEditorModel: ObservableObject {
         pending = []
         refresh(keeping: nil)
         showingDefaults = true
+        keptNumbers = false
     }
 
     /// The thread percent this material taps at: its own, or the tap's.
@@ -678,7 +714,8 @@ final class MaterialEditorModel: ObservableObject {
             widthOfCutInches: kind == .endMill ? Self.inches(woc, unit: unit) : 0,
             peckInches: kind == .drill ? Self.inches(peck, unit: unit) : 0,
             threadPercent: kind == .tap && useOwnPercent ? threadPercent : nil,
-            sourceID: sourceID
+            sourceID: sourceID,
+            operation: operation?.rawValue ?? ""
         )
     }
 }
@@ -712,6 +749,13 @@ struct MaterialEditorView: View {
                     if !model.group.isEmpty {
                         Text(model.group).font(.footnote).foregroundStyle(Theme.secondary)
                     }
+                    if !model.toolType.operations.isEmpty {
+                        Picker("Operation", selection: Binding(get: { model.operation }, set: { model.choose($0, source: source?.values) })) {
+                            if model.operation == nil { Text("None").tag(ToolOperation?.none) }
+                            ForEach(model.toolType.operations) { Text($0.title).tag(ToolOperation?.some($0)) }
+                        }
+                        .accessibilityIdentifier("material-operation")
+                    }
                     Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
                         Text("Inch").tag(UnitSystem.inch)
                         Text("Metric").tag(UnitSystem.metric)
@@ -720,6 +764,11 @@ struct MaterialEditorView: View {
                     .accessibilityIdentifier("material-units")
                 } header: {
                     SectionTitle("Material")
+                } footer: {
+                    if model.keptNumbers, let operation = model.operation {
+                        Text("Your numbers were kept. Tap Reset to default speeds to load the \(operation.title) starting values.")
+                            .accessibilityIdentifier("material-kept-numbers")
+                    }
                 }
                 Section {
                     CalcField(

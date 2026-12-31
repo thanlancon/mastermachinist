@@ -33,18 +33,30 @@ struct SpeedFeedScreen: View {
         return tools.first { $0.id == id && $0.kind != .turning }
     }
 
+    private var latheTool: SDTool? {
+        guard kind == .lathe, let id = state.latheToolID else { return nil }
+        return tools.first { $0.id == id && $0.kind == .turning }
+    }
+
+    /// The picked tool whose own materials are listed. A lathe tool with none uses the Materials list.
+    private var materialTool: SDTool? {
+        tool ?? latheTool.flatMap { $0.materials.isEmpty ? nil : $0 }
+    }
+
+    private var toolMaterialID: UUID? { kind == .mill ? state.toolMaterialID : state.latheMaterialID }
+
     private var toolMaterial: SDMaterial? {
-        guard let tool, let id = state.toolMaterialID else { return nil }
-        return tool.materials.first { $0.id == id }
+        guard let materialTool, let id = toolMaterialID else { return nil }
+        return materialTool.materials.first { $0.id == id }
     }
 
     private var bookMaterial: CutMaterial? {
-        guard tool == nil || kind == .lathe else { return nil }
+        guard materialTool == nil else { return nil }
         return state.bookMaterialID.flatMap { store.book.material(id: $0) }
     }
 
     private var resolved: SpeedFeedResolved {
-        SpeedFeedResolved(state: state, tool: tool, toolMaterial: toolMaterial, bookMaterial: bookMaterial, book: store.book, unit: unit)
+        SpeedFeedResolved(state: state, tool: tool, latheTool: latheTool, toolMaterial: toolMaterial, bookMaterial: bookMaterial, book: store.book, unit: unit)
     }
 
     var body: some View {
@@ -119,6 +131,10 @@ struct SpeedFeedScreen: View {
                 next.toolID = nil
                 next.toolMaterialID = nil
             }
+            if let id = next.latheToolID, !tools.contains(where: { $0.id == id }) {
+                next.latheToolID = nil
+                next.latheMaterialID = nil
+            }
             if let id = next.bookMaterialID, store.book.material(id: id) == nil { next.bookMaterialID = nil }
         }
     }
@@ -178,7 +194,7 @@ struct SpeedFeedScreen: View {
                 }
             } else {
                 ForEach(LatheCut.allCases) { cut in
-                    Button { change { $0.latheCut = cut; $0.fit = false } } label: {
+                    Button { pick(latheCut: cut) } label: {
                         if state.latheCut == cut { Label(cut.title, systemImage: "checkmark") } else { Text(cut.title) }
                     }
                 }
@@ -198,6 +214,38 @@ struct SpeedFeedScreen: View {
             if let tool, MillCut.of(tool.kind, tapType: tool.tapType) != cut {
                 next.toolID = nil
                 next.toolMaterialID = nil
+            }
+        }
+    }
+
+    private func pick(latheCut cut: LatheCut) {
+        change { next in
+            guard next.latheCut != cut else { return }
+            next.latheCut = cut
+            next.fit = false
+            guard let latheTool else { return }
+            if !latheTool.toolType.fits(cut) {
+                next.latheToolID = nil
+                next.latheMaterialID = nil
+            } else if let match = materials(of: latheTool).first(where: { latheTool.toolType.latheCut(for: $0.operation) == cut }) {
+                // Turn and Face each start from a material saved for that cut, when the tool has one.
+                next.latheMaterialID = match.id
+            }
+        }
+    }
+
+    /// Picks one of the tool's saved materials. On the lathe, a Facing material also switches the cut to Face.
+    private func pick(savedMaterial id: UUID?) {
+        change { next in
+            next.fit = false
+            guard kind == .lathe else {
+                next.toolMaterialID = id
+                return
+            }
+            next.latheMaterialID = id
+            if let latheTool, let material = latheTool.materials.first(where: { $0.id == id }), let operation = material.operation,
+               let cut = latheTool.toolType.latheCut(for: operation) {
+                next.latheCut = cut
             }
         }
     }
@@ -321,7 +369,7 @@ struct SpeedFeedScreen: View {
             }
         } else {
             Section {
-                Picker("Insert", selection: Binding(get: { state.insert }, set: { value in change { $0.insert = value; $0.latheToolPicked = true } })) {
+                Picker("Insert", selection: Binding(get: { state.insert }, set: { value in change { $0.insert = value; $0.latheToolPicked = true; $0.latheToolID = nil; $0.latheMaterialID = nil } })) {
                     ForEach(CutToolMaterial.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -340,20 +388,23 @@ struct SpeedFeedScreen: View {
                     Menu {
                         ForEach(latheTools) { tool in
                             Button {
-                                change { $0 = SpeedFeedState.picking(tool, from: $0, book: store.book) }
+                                change { $0 = SpeedFeedState.picking(tool, from: $0, book: store.book, cut: $0.latheCut) }
                             } label: {
                                 Text("\(tool.name.isEmpty ? tool.toolType.title : tool.name) (\(tool.toolType.title))")
                             }
                         }
+                        if latheTool != nil {
+                            Button("None") { change { $0.latheToolID = nil; $0.latheMaterialID = nil } }
+                        }
                     } label: {
-                        Label("Fill from My Tools", systemImage: "wrench.and.screwdriver")
+                        Label(latheTool.map { $0.name.isEmpty ? $0.toolType.title : $0.name } ?? "Fill from My Tools", systemImage: "wrench.and.screwdriver")
                     }
                     .accessibilityIdentifier("sf-lathe-tool")
                 }
             } header: {
                 SectionTitle("Tool")
             } footer: {
-                Text(latheTools.isEmpty ? "Add lathe tools in Library > My Tools (Machine type Lathe) to fill these from a tool." : "Picking a lathe tool sets the insert and nose radius.")
+                Text(latheTools.isEmpty ? "Add lathe tools in Library > My Tools (Machine type Lathe) to fill these from a tool." : "Picking a lathe tool sets the insert and nose radius, and uses its saved materials.")
             }
         }
     }
@@ -372,13 +423,13 @@ struct SpeedFeedScreen: View {
 
     /// Lathe tools from My Tools that fit the operation. Picking one sets the insert and nose radius.
     private var latheTools: [SDTool] {
-        tools.filter { $0.kind == .turning && $0.toolType.latheCut == state.latheCut }
+        tools.filter { $0.kind == .turning && $0.toolType.fits(state.latheCut) }
     }
 
     @ViewBuilder
     private func materialSection(_ r: SpeedFeedResolved) -> some View {
         Section {
-            if let tool {
+            if let tool = materialTool {
                 let list = materials(of: tool)
                 if list.isEmpty {
                     Label("This tool has no materials yet.", systemImage: "exclamationmark.circle")
@@ -391,12 +442,12 @@ struct SpeedFeedScreen: View {
                     .accessibilityIdentifier("sf-add-material")
                 } else {
                     Picker("Material", selection: Binding(
-                        get: { state.toolMaterialID },
-                        set: { value in change { $0.toolMaterialID = value; $0.fit = false } }
+                        get: { toolMaterialID },
+                        set: { pick(savedMaterial: $0) }
                     )) {
                         Text("None").tag(UUID?.none)
                         ForEach(list) { material in
-                            Text(material.name.isEmpty ? "Untitled" : material.name).tag(UUID?.some(material.id))
+                            Text(material.title).tag(UUID?.some(material.id))
                         }
                     }
                     .accessibilityIdentifier("sf-material")
@@ -419,7 +470,7 @@ struct SpeedFeedScreen: View {
                 .accessibilityIdentifier("sf-material")
             }
             if let summary = r.materialSummary(unit: unit) {
-                ValueRow(title: tool == nil ? "From list" : "From tool", value: summary)
+                ValueRow(title: materialTool == nil ? "From list" : "From tool", value: summary)
             }
             if kind == .mill, r.input.millCut == .endMill, r.materialLabel != nil {
                 ValueRow(title: "DOC / WOC", value: r.docWocText(unit: unit))
@@ -427,7 +478,7 @@ struct SpeedFeedScreen: View {
         } header: {
             SectionTitle("Material")
         } footer: {
-            Text(tool == nil ? "From Library > Materials." : "Only the materials saved on this tool are listed.")
+            Text(materialTool == nil ? "From Library > Materials." : "Only the materials saved on this tool are listed.")
         }
     }
 
@@ -928,7 +979,7 @@ struct SpeedFeedResolved {
     private var materialChip = 0.0
     private var docText = ""
 
-    init(state: SpeedFeedState, tool: SDTool?, toolMaterial: SDMaterial?, bookMaterial: CutMaterial?, book: CutMaterialBook,
+    init(state: SpeedFeedState, tool: SDTool?, latheTool: SDTool? = nil, toolMaterial: SDMaterial?, bookMaterial: CutMaterial?, book: CutMaterialBook,
          unit: UnitSystem = .inch) {
         // Filled-in values are rounded to the digits shown, so the result is what the numbers on screen give.
         let shown = { (inches: Double) in ShownNumber.length(inches, unit) }
@@ -951,9 +1002,12 @@ struct SpeedFeedResolved {
             set(.diameter, i.diameter, label: "tool", text: "\(name) in My Tools.")
             set(.flutes, Double(i.flutes), label: "tool", text: "\(name) in My Tools.")
         } else if !mill {
-            toolLabel = state.latheToolPicked ? "\(state.insert.title) insert" : nil
-            i.noseRadius = 1.0 / 32
-            set(.noseRadius, 0, label: "default", text: "Default 1/32 in (0.8 mm). Type your insert's radius.")
+            toolLabel = latheTool.map { $0.name.isEmpty ? $0.toolType.title : $0.name }
+                ?? (state.latheToolPicked ? "\(state.insert.title) insert" : nil)
+            let radius = latheTool?.specs.number(.cornerRadius) ?? 0
+            i.noseRadius = radius > 0 ? radius : 1.0 / 32
+            set(.noseRadius, 0, label: radius > 0 ? "tool" : "default",
+                text: radius > 0 ? "\(toolLabel ?? "The tool") in My Tools." : "Default 1/32 in (0.8 mm). Type your insert's radius.")
         }
 
         // Thread
@@ -975,8 +1029,8 @@ struct SpeedFeedResolved {
 
         // Material
         let toolMat: CutToolMaterial = (mill ? tool?.toolMaterial : nil) ?? state.insert
-        if mill, let tool, let material = toolMaterial {
-            materialLabel = material.name.isEmpty ? "Untitled" : material.name
+        if let tool = mill ? tool : latheTool, let material = toolMaterial {
+            materialLabel = material.title
             let where_ = "\(materialLabel ?? "") saved on \(toolLabel ?? "this tool")."
             i.surfaceFeetPerMinute = material.surfaceFeetPerMinute
             i.chip = material.chipInches
@@ -985,12 +1039,17 @@ struct SpeedFeedResolved {
             set(.feedPerRev, 0, label: "material", text: where_)
             if tool.kind == .endMill {
                 let d = i.diameter
-                i.depthOfCut = material.depthOfCutInches > 0 ? material.depthOfCutInches : shown(d * ToolSpeedDefaultsMath.millOperation.depthFraction)
-                i.widthOfCut = material.widthOfCutInches > 0 ? material.widthOfCutInches : shown(d * ToolSpeedDefaultsMath.millOperation.widthFraction)
+                let cut = material.operation ?? .profile
+                i.depthOfCut = material.depthOfCutInches > 0 ? material.depthOfCutInches : shown(cut.startingDepth(type: tool.toolType, diameter: d))
+                i.widthOfCut = material.widthOfCutInches > 0 ? material.widthOfCutInches : shown(cut.startingWidth(type: tool.toolType, diameter: d))
                 set(.depthOfCut, 0, label: material.depthOfCutInches > 0 ? "material" : "default",
-                    text: material.depthOfCutInches > 0 ? where_ : "Default: 1 × D (the material has no depth of cut).")
+                    text: material.depthOfCutInches > 0 ? where_ : "\(cut.title) starting value (the material has no depth of cut).")
                 set(.widthOfCut, 0, label: material.widthOfCutInches > 0 ? "material" : "default",
-                    text: material.widthOfCutInches > 0 ? where_ : "Default: 0.4 × D (the material has no width of cut).")
+                    text: material.widthOfCutInches > 0 ? where_ : "\(cut.title) starting value (the material has no width of cut).")
+            } else if tool.kind == .turning {
+                i.depthOfCut = material.depthOfCutInches > 0 ? material.depthOfCutInches : shown(TurningOperation.rough.depthOfCut)
+                set(.depthOfCut, 0, label: material.depthOfCutInches > 0 ? "material" : "default",
+                    text: material.depthOfCutInches > 0 ? where_ : "Default: 0.100 in per side, a roughing pass.")
             }
             if let source = ToolSpeedDefaultsMath.source(id: material.sourceMaterialID, name: material.name, in: book) {
                 i.unitPower = source.values.unitPower
@@ -1301,9 +1360,9 @@ struct SpeedFeedInfoSheet: View {
 
 extension SpeedFeedState {
     /// The state after picking a My Tools tool. A mill tool (or a lathe drill) becomes the picked tool with its first
-    /// material and sets the operation. A lathe tool switches to Lathe and its operation, and sets the insert, the
-    /// nose radius, and the Materials list entry of its first material.
-    static func picking(_ tool: SDTool, from current: SpeedFeedState, book: CutMaterialBook) -> SpeedFeedState {
+    /// material and sets the operation. A lathe tool switches to Lathe and its operation, sets the insert and the
+    /// nose radius, and picks its first saved material, or the first one saved for `wanted` when that cut is given.
+    static func picking(_ tool: SDTool, from current: SpeedFeedState, book: CutMaterialBook, cut wanted: LatheCut? = nil) -> SpeedFeedState {
         var next = current
         next.fit = false
         let materials = tool.materials.sorted { lhs, rhs in
@@ -1318,9 +1377,13 @@ extension SpeedFeedState {
             if cut == .thread {
                 next.thread.side = tool.toolType.isInside ? .inside : .outside
             }
-            let radius = tool.specs.number(.cornerRadius)
-            next.setTyped(.noseRadius, radius > 0 ? radius : nil)
-            if let first = materials.first,
+            next.latheToolID = tool.id
+            let picked = materials.first { tool.toolType.latheCut(for: $0.operation) == wanted } ?? materials.first
+            next.latheMaterialID = picked?.id
+            next.latheCut = wanted ?? tool.toolType.latheCut(for: picked?.operation) ?? cut
+            // Typed values for this cut would hide the tool's own numbers. The part's diameter and length stay.
+            for field in [SpeedFeedField.surfaceSpeed, .feedPerRev, .depthOfCut, .noseRadius, .rpm] { next.setTyped(field, nil) }
+            if let first = picked,
                let source = ToolSpeedDefaultsMath.source(id: first.sourceMaterialID, name: first.name, in: book) {
                 next.bookMaterialID = source.id
             }

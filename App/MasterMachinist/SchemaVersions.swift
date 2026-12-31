@@ -673,8 +673,117 @@ enum MasterMachinistSchemaV5: VersionedSchema {
     }
 }
 
+/// Frozen copy of 1.32 and 1.33.
 enum MasterMachinistSchemaV6: VersionedSchema {
     static var versionIdentifier = Schema.Version(6, 0, 0)
+
+    static var models: [any PersistentModel.Type] {
+        [SDTool.self, SDMaterial.self, SDCustomMaterial.self, SDPreference.self]
+    }
+
+    @Model
+    final class SDTool {
+        var id: UUID
+        var kindRaw: String
+        var name: String
+        var toolNumber: String
+        var maker: String
+        var notes: String
+        var isFavorite: Bool
+        var unitOverrideRaw: String
+        var diameterInches: Double
+        var fluteCount: Int
+        var coating: String
+        var pointAngleDegrees: Double
+        var tapTypeRaw: String = "straight"
+        var threadSize: String = ""
+        var threadSeriesRaw: String = ""
+        var majorDiameterInches: Double
+        var pitchInches: Double
+        var threadPercent: Double = 75
+        var toolMaterialRaw: String = "carbide"
+        var specsRaw: String = ""
+        var createdAt: Date
+        var updatedAt: Date
+
+        @Relationship(deleteRule: .cascade, inverse: \SDMaterial.tool)
+        var materials: [SDMaterial]
+
+        init(id: UUID = UUID()) {
+            self.id = id
+            self.kindRaw = "endMill"
+            self.name = ""
+            self.toolNumber = ""
+            self.maker = ""
+            self.notes = ""
+            self.isFavorite = false
+            self.unitOverrideRaw = ""
+            self.diameterInches = 0
+            self.fluteCount = 4
+            self.coating = ""
+            self.pointAngleDegrees = 118
+            self.majorDiameterInches = 0
+            self.pitchInches = 0
+            self.createdAt = Date()
+            self.updatedAt = Date()
+            self.materials = []
+        }
+    }
+
+    @Model
+    final class SDMaterial {
+        var id: UUID
+        var name: String
+        var groupName: String
+        var surfaceFeetPerMinute: Double
+        var chipInches: Double
+        var notes: String
+        var sortIndex: Int
+        var tool: SDTool?
+        var depthOfCutInches: Double = 0
+        var widthOfCutInches: Double = 0
+        var peckInches: Double = 0
+        var threadPercent: Double? = nil
+        var sourceMaterialID: String = ""
+
+        init(id: UUID = UUID()) {
+            self.id = id
+            self.name = ""
+            self.groupName = ""
+            self.surfaceFeetPerMinute = 0
+            self.chipInches = 0
+            self.notes = ""
+            self.sortIndex = 0
+        }
+    }
+
+    @Model
+    final class SDCustomMaterial {
+        var id: UUID
+        var groupName: String
+        var name: String
+
+        init(id: UUID = UUID(), groupName: String = "Custom", name: String = "") {
+            self.id = id
+            self.groupName = groupName
+            self.name = name
+        }
+    }
+
+    @Model
+    final class SDPreference {
+        var defaultUnitRaw: String
+        var dismissedBackupHint: Bool
+
+        init() {
+            self.defaultUnitRaw = UnitSystem.inch.rawValue
+            self.dismissedBackupHint = false
+        }
+    }
+}
+
+enum MasterMachinistSchemaV7: VersionedSchema {
+    static var versionIdentifier = Schema.Version(7, 0, 0)
 
     static var models: [any PersistentModel.Type] {
         [SDTool.self, SDMaterial.self, SDCustomMaterial.self, SDPreference.self]
@@ -683,12 +792,18 @@ enum MasterMachinistSchemaV6: VersionedSchema {
 
 enum MasterMachinistMigrationPlan: SchemaMigrationPlan {
     static var schemas: [any VersionedSchema.Type] {
-        [MasterMachinistSchemaV1.self, MasterMachinistSchemaV2.self, MasterMachinistSchemaV3.self, MasterMachinistSchemaV4.self, MasterMachinistSchemaV5.self, MasterMachinistSchemaV6.self]
+        [MasterMachinistSchemaV1.self, MasterMachinistSchemaV2.self, MasterMachinistSchemaV3.self, MasterMachinistSchemaV4.self, MasterMachinistSchemaV5.self, MasterMachinistSchemaV6.self, MasterMachinistSchemaV7.self]
     }
 
     static var stages: [MigrationStage] {
-        [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6]
+        [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7]
     }
+
+    /// V7 only adds a material's operation (empty by default).
+    static let v6ToV7 = MigrationStage.lightweight(
+        fromVersion: MasterMachinistSchemaV6.self,
+        toVersion: MasterMachinistSchemaV7.self
+    )
 
     /// V6 only adds a tool's sizes (specs, empty by default); the new tool types reuse the saved kind text.
     static let v5ToV6 = MigrationStage.lightweight(
@@ -836,5 +951,5 @@ extension MasterMachinistMigrationPlan {
 }
 
 enum MasterMachinistSchema {
-    typealias Current = MasterMachinistSchemaV6
+    typealias Current = MasterMachinistSchemaV7
 }

@@ -205,6 +205,9 @@ struct SpeedFeedState: Codable, Equatable {
     var insert = CutToolMaterial.carbide
     /// True once a lathe insert was picked by hand (the Tool button then shows it).
     var latheToolPicked = false
+    /// A My Tools lathe tool (1.34), and one of its saved materials.
+    var latheToolID: UUID?
+    var latheMaterialID: UUID?
     var millCut = MillCut.endMill
     var latheCut = LatheCut.turn
     /// Typed values by "<mode>.<field>", in inch units.

@@ -561,6 +561,79 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The material was not saved")
     }
 
+    /// One material saved for two operations on an end mill, then used on Speed & Feed.
+    func testMaterialOperations() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        goToLibrary("tools", in: app)
+        addTool("endMill", in: app)
+        clearAndType(app.textFields["tool-name"], "Half carbide", in: app)
+        clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
+        hideKeyboard(app)
+        let addMaterial = app.buttons["add-material"]
+        XCTAssertTrue(tap(app.buttons["save-tool"], until: addMaterial), "The tool was not saved")
+        let doc = app.textFields["field-DOC"]
+        let woc = app.textFields["field-WOC"]
+
+        for (operation, depth, width) in [("Facing", "0.0500", "0.3500"), ("Slot", "0.2500", "0.5000")] {
+            XCTAssertTrue(tap(addMaterial, until: app.buttons["material-choose"]))
+            app.buttons["material-choose"].tap()
+            let aluminum = app.buttons["pick-material-al-6061"]
+            XCTAssertTrue(aluminum.waitForExistence(timeout: 5))
+            aluminum.tap()
+            pickMaterialOperation(operation, in: app)
+            capture("op-1-form-\(operation)", app: app)
+            XCTAssertTrue(scrollTo(woc, in: app), "No WOC")
+            XCTAssertEqual(doc.value as? String, depth, "\(operation) DOC")
+            XCTAssertEqual(woc.value as? String, width, "\(operation) WOC")
+            XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The material was not saved")
+        }
+        let facing = app.buttons["tool-material-Aluminum 6061-T6 · Facing"]
+        let slot = app.buttons["tool-material-Aluminum 6061-T6 · Slot"]
+        XCTAssertTrue(facing.waitForExistence(timeout: 5), "No Facing row")
+        XCTAssertTrue(slot.exists, "No Slot row")
+        capture("op-2-tool-page", app: app)
+
+        // Typed numbers are kept when the operation changes.
+        XCTAssertTrue(tap(slot, until: app.textFields["field-SFM"]))
+        replaceText(app.textFields["field-SFM"], "800")
+        hideKeyboard(app)
+        app.buttons["calc-SFM"].tap()
+        pickMaterialOperation("Adaptive", in: app)
+        XCTAssertTrue(app.staticTexts["material-kept-numbers"].waitForExistence(timeout: 5), "No note that the numbers were kept")
+        XCTAssertEqual(app.textFields["field-SFM"].value as? String, "800.0")
+        capture("op-3-kept-numbers", app: app)
+        app.buttons["Cancel"].firstMatch.tap()
+
+        // Speed & Feed starts with the first saved material and names its operation.
+        let open = app.buttons["tool-open-speed-feed"]
+        XCTAssertTrue(scrollTo(open, in: app), "No Open in Speed & Feed button")
+        open.tap()
+        let chip = app.buttons["sf-chip-material"]
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "Speed & Feed did not open")
+        XCTAssertTrue(chip.label.contains("Facing"), "The Material button does not name the operation (\(chip.label))")
+        chip.tap()
+        let picker = app.buttons["sf-material"].firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5), "No material picker")
+        picker.tap()
+        let slotItem = app.buttons["Aluminum 6061-T6 · Slot"].firstMatch
+        XCTAssertTrue(slotItem.waitForExistence(timeout: 5), "No Slot in the material picker")
+        capture("op-4-speed-feed-picker", app: app)
+        slotItem.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'sf-chip-material' AND label CONTAINS 'Slot'")).firstMatch.waitForExistence(timeout: 5), "Slot was not picked")
+    }
+
+    /// Opens the Operation drop-down on the material form and picks one.
+    private func pickMaterialOperation(_ name: String, in app: XCUIApplication) {
+        let menu = app.descendants(matching: .any)["material-operation"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "No Operation on the material form")
+        menu.tap()
+        let item = app.buttons[name].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "No \(name) in the Operation list")
+        item.tap()
+    }
+
     func testMachineAndFeedFitsMachine() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
@@ -1059,6 +1132,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(aluminum.waitForExistence(timeout: 5))
         aluminum.tap()
         XCTAssertFalse(app.textFields["field-RPM"].exists, "A lathe tool's material should not ask for RPM")
+        pickMaterialOperation("Finish", in: app)
         XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The lathe material was not saved")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'in/rev'")).firstMatch.waitForExistence(timeout: 5), "No feed per rev on the lathe material row")
         capture("lib-5-lathe-tool", app: app)
@@ -1070,6 +1144,8 @@ final class SmokeUITests: XCTestCase {
         let kind = app.buttons["sf-kind"]
         XCTAssertTrue(kind.waitForExistence(timeout: 5), "Speed & Feed did not open")
         XCTAssertEqual(kind.value as? String, "Lathe")
+        let materialChip = app.buttons["sf-chip-material"]
+        XCTAssertTrue(materialChip.label.contains("Finish"), "The tool's saved material is not used (\(materialChip.label))")
         capture("lib-7-open-speed-feed", app: app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(tap(app.navigationBars.buttons["My Tools"], until: add))
