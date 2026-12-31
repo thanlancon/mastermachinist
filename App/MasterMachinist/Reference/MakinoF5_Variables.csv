@@ -1,91 +1,91 @@
 Variable,Name,Group,Summary,Access,Notes,Keywords
-#1,Argument A,Local (arguments),Type I letter: A. Type II letter: A.,Read/Write,Cleared when the macro ends.,argument; letter; A
-#2,Argument B,Local (arguments),Type I letter: B. Type II letter: B.,Read/Write,Cleared when the macro ends.,argument; letter; B
-#3,Argument C,Local (arguments),Type I letter: C. Type II letter: C.,Read/Write,Cleared when the macro ends.,argument; letter; C
-#4,Argument I,Local (arguments),Type I letter: I. Type II letter: I1.,Read/Write,Cleared when the macro ends.,argument; letter; I
-#5,Argument J,Local (arguments),Type I letter: J. Type II letter: J1.,Read/Write,Cleared when the macro ends.,argument; letter; J
-#6,Argument K,Local (arguments),Type I letter: K. Type II letter: K1.,Read/Write,Cleared when the macro ends.,argument; letter; K
-#7,Argument D,Local (arguments),Type I letter: D. Type II letter: I2.,Read/Write,Cleared when the macro ends.,argument; letter; D
-#8,Argument E,Local (arguments),Type I letter: E. Type II letter: J2.,Read/Write,Cleared when the macro ends.,argument; letter; E
-#9,Argument F,Local (arguments),Type I letter: F. Type II letter: K2.,Read/Write,Cleared when the macro ends.,argument; letter; F
-#10,Local variable,Local (arguments),Type I letter: (none). Type II letter: I3.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#11,Argument H,Local (arguments),Type I letter: H. Type II letter: J3.,Read/Write,Cleared when the macro ends.,argument; letter; H
-#12,Local variable,Local (arguments),Type I letter: (none). Type II letter: K3.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#13,Argument M,Local (arguments),Type I letter: M. Type II letter: I4.,Read/Write,Cleared when the macro ends.,argument; letter; M
-#14,Local variable,Local (arguments),Type I letter: (none). Type II letter: J4.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#15,Local variable,Local (arguments),Type I letter: (none). Type II letter: K4.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#16,Local variable,Local (arguments),Type I letter: (none). Type II letter: I5.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#17,Argument Q,Local (arguments),Type I letter: Q. Type II letter: J5.,Read/Write,Cleared when the macro ends.,argument; letter; Q
-#18,Argument R,Local (arguments),Type I letter: R. Type II letter: K5.,Read/Write,Cleared when the macro ends.,argument; letter; R
-#19,Argument S,Local (arguments),Type I letter: S. Type II letter: I6.,Read/Write,Cleared when the macro ends.,argument; letter; S
-#20,Argument T,Local (arguments),Type I letter: T. Type II letter: J6.,Read/Write,Cleared when the macro ends.,argument; letter; T
-#21,Argument U,Local (arguments),Type I letter: U. Type II letter: K6.,Read/Write,Cleared when the macro ends.,argument; letter; U
-#22,Argument V,Local (arguments),Type I letter: V. Type II letter: I7.,Read/Write,Cleared when the macro ends.,argument; letter; V
-#23,Argument W,Local (arguments),Type I letter: W. Type II letter: J7.,Read/Write,Cleared when the macro ends.,argument; letter; W
-#24,Argument X,Local (arguments),Type I letter: X. Type II letter: K7.,Read/Write,Cleared when the macro ends.,argument; letter; X
-#25,Argument Y,Local (arguments),Type I letter: Y. Type II letter: I8.,Read/Write,Cleared when the macro ends.,argument; letter; Y
-#26,Argument Z,Local (arguments),Type I letter: Z. Type II letter: J8.,Read/Write,Cleared when the macro ends.,argument; letter; Z
-#27,Local variable,Local (arguments),Type I letter: (none). Type II letter: K8.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#28,Local variable,Local (arguments),Type I letter: (none). Type II letter: I9.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#29,Local variable,Local (arguments),Type I letter: (none). Type II letter: J9.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#30,Local variable,Local (arguments),Type I letter: (none). Type II letter: K9.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#31,Local variable,Local (arguments),Type I letter: (none). Type II letter: I10.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#32,Local variable,Local (arguments),Type I letter: (none). Type II letter: J10.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#33,Local variable,Local (arguments),Type I letter: (none). Type II letter: K10.,Read/Write,Cleared when the macro ends.,argument; letter; 
-#100-#149,"Common, cleared at power off",Common,Shared by all macros. Standard set.,Read/Write,#100-#199 with the option.,volatile
-#500-#549,"Common, kept at power off",Common,Shared by all macros and kept. Standard set.,Read/Write,#500-#999 with the option.,non-volatile; permanent
-#1000-#1015,PMC input bits,System,Bits 0-15 of a signal read from the PMC.,Read,,
-#1032,"PMC input, 16 bits",System,All 16 bits at once. Also the next tool after M474.,Read,,M474
-#1100-#1115,PMC output bits,System,Bits 0-15 sent from the macro to the PMC.,Write,,
-#1132,"PMC output, 16 bits",System,All 16 bits at once.,Write,,
-#1133,"PMC output, 32 bits",System,All 32 bits at once.,Write,,
-#3000,Alarm,System,Value 0-200 plus a message up to 26 characters stops with alarm 3000+value.,Write,#3000=138(CUSTOM ALARM) shows 3138 CUSTOM ALARM.,alarm
-#3001,Millisecond timer,System,Counts ms while power is on; clears at power off. Max 65535.,Read/Write,,timer
-#3002,Hour timer,System,Counts hours while cycle start lamp is on; kept at power off.,Read/Write,,timer
-#3003,Single block and M-code wait,System,"0 single block on, wait; 1 single block off, wait; 2 on, no wait; 3 off, no wait.",Write,,single block
-#3004,"Feed hold, override, exact stop",System,"0 all on. Add 1 to turn off feed hold, 2 to turn off feed override, 4 to turn off exact stop.",Write,For example 3 = feed hold and override off.,feed hold; override
-#3006,Stop with message,System,Stops like M1 with a message up to 26 characters.,Write,,message
+#1,Argument A,Local (arguments),Holds the number given with letter A in a macro call. A5. puts 5. in #1.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given.",argument; letter; A
+#2,Argument B,Local (arguments),Holds the number given with letter B in a macro call. B5. puts 5. in #2.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given.",argument; letter; B
+#3,Argument C,Local (arguments),Holds the number given with letter C in a macro call. C5. puts 5. in #3.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given.",argument; letter; C
+#4,Argument I,Local (arguments),Holds the number given with letter I in a macro call. I5. puts 5. in #4.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds I number 1.",argument; letter; I
+#5,Argument J,Local (arguments),Holds the number given with letter J in a macro call. J5. puts 5. in #5.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds J number 1.",argument; letter; J
+#6,Argument K,Local (arguments),Holds the number given with letter K in a macro call. K5. puts 5. in #6.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds K number 1.",argument; letter; K
+#7,Argument D,Local (arguments),Holds the number given with letter D in a macro call. D5. puts 5. in #7.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds I number 2.",argument; letter; D
+#8,Argument E,Local (arguments),Holds the number given with letter E in a macro call. E5. puts 5. in #8.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds J number 2.",argument; letter; E
+#9,Argument F,Local (arguments),Holds the number given with letter F in a macro call. F5. puts 5. in #9.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds K number 2.",argument; letter; F
+#10,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds I number 3.",argument; letter; 
+#11,Argument H,Local (arguments),Holds the number given with letter H in a macro call. H5. puts 5. in #11.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds J number 3.",argument; letter; H
+#12,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds K number 3.",argument; letter; 
+#13,Argument M,Local (arguments),Holds the number given with letter M in a macro call. M5. puts 5. in #13.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds I number 4.",argument; letter; M
+#14,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds J number 4.",argument; letter; 
+#15,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds K number 4.",argument; letter; 
+#16,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds I number 5.",argument; letter; 
+#17,Argument Q,Local (arguments),Holds the number given with letter Q in a macro call. Q5. puts 5. in #17.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds J number 5.",argument; letter; Q
+#18,Argument R,Local (arguments),Holds the number given with letter R in a macro call. R5. puts 5. in #18.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds K number 5.",argument; letter; R
+#19,Argument S,Local (arguments),Holds the number given with letter S in a macro call. S5. puts 5. in #19.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds I number 6.",argument; letter; S
+#20,Argument T,Local (arguments),Holds the number given with letter T in a macro call. T5. puts 5. in #20.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds J number 6.",argument; letter; T
+#21,Argument U,Local (arguments),Holds the number given with letter U in a macro call. U5. puts 5. in #21.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds K number 6.",argument; letter; U
+#22,Argument V,Local (arguments),Holds the number given with letter V in a macro call. V5. puts 5. in #22.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds I number 7.",argument; letter; V
+#23,Argument W,Local (arguments),Holds the number given with letter W in a macro call. W5. puts 5. in #23.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds J number 7.",argument; letter; W
+#24,Argument X,Local (arguments),Holds the number given with letter X in a macro call. X5. puts 5. in #24.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds K number 7.",argument; letter; X
+#25,Argument Y,Local (arguments),Holds the number given with letter Y in a macro call. Y5. puts 5. in #25.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds I number 8.",argument; letter; Y
+#26,Argument Z,Local (arguments),Holds the number given with letter Z in a macro call. Z5. puts 5. in #26.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. Empty if the letter was not given. In a type II call it holds J number 8.",argument; letter; Z
+#27,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds K number 8.",argument; letter; 
+#28,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds I number 9.",argument; letter; 
+#29,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds J number 9.",argument; letter; 
+#30,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds K number 9.",argument; letter; 
+#31,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds I number 10.",argument; letter; 
+#32,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds J number 10.",argument; letter; 
+#33,Local variable,Local (arguments),A free variable for math inside a macro. No letter goes here in a normal (type I) call.,Read/Write,"Only this macro can see it, and it is cleared when the macro ends. In a type II call it holds K number 10.",argument; letter; 
+#100-#149,"Common, cleared at power off",Common,Free variables that every program can read and change. Cleared when the power goes off.,Read/Write,"#100-#199 with the option. Makino M codes use #100 to #110, so do not keep your own values there.",volatile
+#500-#549,"Common, kept at power off",Common,Free variables that every program can read and change. Kept when the power goes off.,Read/Write,"#500-#999 with the option. Probe programs keep calibration values in this range, so check before you use one.",non-volatile; permanent
+#1000-#1015,PMC input bits,System,On/off signals from the machine side (PMC) to the macro. Each one reads 0 or 1.,Read,PMC is the machine's built-in logic. What each signal means is set by Makino.,
+#1032,"PMC input, 16 bits",System,All 16 signals from the machine side (PMC) read as one number.,Read,"M464, M474, M946 and M947 put a tool or pot number here. Read it, then use M463.",M474
+#1100-#1115,PMC output bits,System,On/off signals from the macro to the machine side (PMC). Write 0 or 1.,Write,What each signal does is set by Makino. Do not write to one you do not know.,
+#1132,"PMC output, 16 bits",System,All 16 signals to the machine side (PMC) written as one number.,Write,What the signals do is set by Makino.,
+#1133,"PMC output, 32 bits",System,All 32 signals to the machine side (PMC) written as one number.,Write,What the signals do is set by Makino.,
+#3000,Alarm,System,Stops the machine with your own alarm. Give a number from 0 to 200 and a message up to 26 characters.,Write,"#3000=138(CUSTOM ALARM) shows 3138 CUSTOM ALARM. Needs a reset, so the program cannot go on.",alarm
+#3001,Millisecond timer,System,A timer that counts milliseconds while the power is on. Goes back to 0 at power off.,Read/Write,"Set it to 0, then read it to time something. Counts up to 65535, about 65 seconds.",timer
+#3002,Hour timer,System,A timer that counts hours while the cycle start light is on. Kept at power off.,Read/Write,Read it before and after a tool to track its cutting time.,timer
+#3003,Single block and M-code wait,System,"Turns off single block, or stops waiting for M codes to finish. 0 = normal, 1 = single block off, 2 = no waiting for M codes, 3 = both.",Write,Used in macros that must not stop part way. Put it back to 0 at the end. Reset also does.,single block
+#3004,"Feed hold, override, exact stop",System,"Turns off feed hold, feed override or exact stop. 0 = all work. Add 1 to turn off feed hold, 2 for feed override, 4 for exact stop.",Write,For example 3 turns off feed hold and feed override. Put it back to 0 at the end. Reset also does.,feed hold; override
+#3006,Stop with message,System,"Stops the program and shows your message, up to 26 characters. Cycle Start goes on.",Write,#3006=1(CHECK INSERT) stops and shows CHECK INSERT.,message
 #3011,Date,System,"Year, month, day as YYYYMMDD.",Read,12/25/2001 reads 20011225.,date
 #3012,Time,System,"Hours, minutes, seconds as HHMMSS.",Read,"3:56:25 pm reads 155625. (Your variables sheet shows 135625 for this, which looks like a typo.)",time
-#3901,Parts made,System,Machined part count.,Read/Write,,part count
-#3902,Parts required,System,Target part count.,Read/Write,,part count
-#4001,"Active G code, group 01",Modal info,Which of G0 G1 G2 G3 G33 is active.,Read,Modal info of the block read ahead.,modal
-#4002,"Active G code, group 02",Modal info,Which of G17 G18 G19 is active.,Read,Modal info of the block read ahead.,modal
-#4003,"Active G code, group 03",Modal info,Which of G90 G91 is active.,Read,Modal info of the block read ahead.,modal
-#4005,"Active G code, group 05",Modal info,Which of G94 G95 is active.,Read,Modal info of the block read ahead.,modal
-#4006,"Active G code, group 06",Modal info,Which of G20 G21 is active.,Read,Modal info of the block read ahead.,modal
-#4007,"Active G code, group 07",Modal info,Which of G40 G41 G42 is active.,Read,Modal info of the block read ahead.,modal
-#4008,"Active G code, group 08",Modal info,Which of G43 G44 G49 is active.,Read,Modal info of the block read ahead.,modal
-#4009,"Active G code, group 09",Modal info,Which of G73 G74 G76 G80-G89 is active.,Read,Modal info of the block read ahead.,modal
-#4010,"Active G code, group 10",Modal info,Which of G98 G99 is active.,Read,Modal info of the block read ahead.,modal
-#4011,"Active G code, group 11",Modal info,Which of G50 G51 is active.,Read,Modal info of the block read ahead.,modal
-#4012,"Active G code, group 12",Modal info,Which of G65 G66 G67 is active.,Read,Modal info of the block read ahead.,modal
-#4014,"Active G code, group 14",Modal info,Which of G54-G59 is active.,Read,Modal info of the block read ahead.,modal
-#4015,"Active G code, group 15",Modal info,Which of G61-G64 is active.,Read,Modal info of the block read ahead.,modal
-#4016,"Active G code, group 16",Modal info,Which of G68 G69 is active.,Read,Modal info of the block read ahead.,modal
-#4102,Last B code,Modal info,Last commanded B code.,Read,,modal
-#4107,Last D code,Modal info,Last commanded D code.,Read,,modal
-#4109,Last F code,Modal info,Last commanded F code.,Read,,modal
-#4111,Last H code,Modal info,Last commanded H code.,Read,,modal
-#4113,Last M code,Modal info,Last commanded M code.,Read,,modal
-#4114,Last Sequence number,Modal info,Last commanded Sequence number.,Read,,modal
-#4115,Last Program number,Modal info,Last commanded Program number.,Read,,modal
-#4119,Last S code,Modal info,Last commanded S code.,Read,,modal
-#4120,Last T code,Modal info,Last commanded T code.,Read,,modal
-#4130,Active extra work offset P number,Modal info,P number of the G54.1 offset in use.,Read,,modal
-#5001-#5008,Block end point,Position,Axes 1-8 (X Y Z then 4th). Coordinates: work. Tool comp included: no. Readable while moving: yes.,Read,,position
-#5021-#5028,Current position,Position,Axes 1-8 (X Y Z then 4th). Coordinates: machine. Tool comp included: yes. Readable while moving: no.,Read,,position
-#5041-#5048,Current position,Position,Axes 1-8 (X Y Z then 4th). Coordinates: work. Tool comp included: yes. Readable while moving: no.,Read,,position
-#5061-#5068,Skip (probe) position,Position,Axes 1-8 (X Y Z then 4th). Coordinates: work. Tool comp included: yes. Readable while moving: yes.,Read,,position
-#5081-#5088,Tool offset value,Position,Axes 1-8 (X Y Z then 4th). ,Read,,position
-#5101-#5108,Servo position error,Position,Axes 1-8 (X Y Z then 4th). ,Read,,position
-#2001-#2200,Tool offsets 1-200 (old numbers),Tool offsets,Memory A: offset. Memory B/C: wear (H wear in C).,Read/Write,Same as #10001-#10200.,tool offset
-#2201-#2400,Tool offsets 1-200 geometry (old numbers),Tool offsets,Memory B: geometry. Memory C: H geometry.,Read/Write,Same as #11001-#11200.,tool offset
-#10001-#10999,Tool length wear (H) 1-999,Tool offsets,Memory C: H wear. Memory A: the only offset. Memory B: wear.,Read/Write,Tool n = #10000+n.,H wear; length wear
-#11001-#11999,Tool length geometry (H) 1-999,Tool offsets,Memory C: H geometry. Memory B: geometry.,Read/Write,Tool n = #11000+n.,H; tool length
-#12001-#12999,Tool diameter wear (D) 1-999,Tool offsets,Memory C only.,Read/Write,Tool n = #12000+n.,D wear
-#13001-#13999,Tool diameter geometry (D) 1-999,Tool offsets,Memory C only.,Read/Write,Tool n = #13000+n.,D; cutter comp
-#5201-#5204,External work offset X Y Z B,Work offsets,Shifts every work offset. G10 L2 P0.,Read/Write,Kevin's sheet labels this row 53 P0.,EXT; external offset
+#3901,Parts made,System,How many parts have been made.,Read/Write,Write 0 to start the count again.,part count
+#3902,Parts required,System,How many parts are needed.,Read/Write,Compare it with #3901 to stop when the job is done.,part count
+#4001,"Active G code, group 01",Modal info,"Tells which move G code is on. Reads 0, 1, 2, 3 or 33.",Read,Shows what was on up to the block before. Save it at the top of a macro (#10=#4001) and put it back at the end (G#10).,modal
+#4002,"Active G code, group 02",Modal info,"Tells which plane G code is on. Reads 17, 18 or 19.",Read,Shows what was on up to the block before. Save it at the top of a macro (#10=#4002) and put it back at the end (G#10).,modal
+#4003,"Active G code, group 03",Modal info,Tells which absolute or incremental G code is on. Reads 90 or 91.,Read,Shows what was on up to the block before. Save it at the top of a macro (#10=#4003) and put it back at the end (G#10).,modal
+#4005,"Active G code, group 05",Modal info,Tells which feed type G code is on. Reads 94 or 95.,Read,Shows what was on up to the block before. Save it at the top of a macro (#10=#4005) and put it back at the end (G#10).,modal
+#4006,"Active G code, group 06",Modal info,Tells which inch or metric G code is on. Reads 20 or 21.,Read,Shows what was on up to the block before. Save it at the top of a macro (#10=#4006) and put it back at the end (G#10).,modal
+#4007,"Active G code, group 07",Modal info,"Tells which cutter comp G code is on. Reads 40, 41 or 42.",Read,Shows what was on up to the block before. Save it at the top of a macro (#10=#4007) and put it back at the end (G#10).,modal
+#4008,"Active G code, group 08",Modal info,"Tells which tool length comp G code is on. Reads 43, 44 or 49.",Read,Shows what was on up to the block before.,modal
+#4009,"Active G code, group 09",Modal info,"Tells which drilling cycle G code is on. Reads 73, 74, 76 or 80 to 89.",Read,Shows what was on up to the block before.,modal
+#4010,"Active G code, group 10",Modal info,Tells which cycle return level G code is on. Reads 98 or 99.,Read,Shows what was on up to the block before. Save it at the top of a macro (#10=#4010) and put it back at the end (G#10).,modal
+#4011,"Active G code, group 11",Modal info,Tells which scaling G code is on. Reads 50 or 51.,Read,Shows what was on up to the block before.,modal
+#4012,"Active G code, group 12",Modal info,"Tells which macro call G code is on. Reads 65, 66 or 67.",Read,Shows what was on up to the block before.,modal
+#4014,"Active G code, group 14",Modal info,Tells which work offset G code is on. Reads 54 to 59.,Read,Shows what was on up to the block before.,modal
+#4015,"Active G code, group 15",Modal info,Tells which stop or cutting mode G code is on. Reads 61 to 64.,Read,Shows what was on up to the block before. Save it at the top of a macro (#10=#4015) and put it back at the end (G#10).,modal
+#4016,"Active G code, group 16",Modal info,Tells which rotation G code is on. Reads 68 or 69.,Read,Shows what was on up to the block before.,modal
+#4102,Last B code,Modal info,The last B value (rotary axis or B code).,Read,Shows the value up to the block before.,modal
+#4107,Last D code,Modal info,The last D number (cutter comp offset).,Read,"Use it to find the active offset, for example #[13000+#4107] is its radius or diameter.",modal
+#4109,Last F code,Modal info,The last F value (feed).,Read,Save it at the top of a macro and put it back at the end (F#10).,modal
+#4111,Last H code,Modal info,The last H number (tool length offset).,Read,"Use it to find the active offset, for example #[11000+#4111] is its length.",modal
+#4113,Last M code,Modal info,The last M code.,Read,Shows the value up to the block before.,modal
+#4114,Last Sequence number,Modal info,The last N number (sequence number).,Read,Shows the value up to the block before.,modal
+#4115,Last Program number,Modal info,The number of the program that is running.,Read,Shows the value up to the block before.,modal
+#4119,Last S code,Modal info,The last S value (spindle speed).,Read,Save it before changing speed and put it back after (S#10).,modal
+#4120,Last T code,Modal info,The last T number.,Read,"After M6 this can be the next tool, not the one in the spindle. Use M464 for the spindle tool.",modal
+#4130,Active extra work offset P number,Modal info,The P number of the extra work offset (G54.1) in use.,Read,G54.1 P12 reads 12.,modal
+#5001-#5008,Block end point,Position,"Where the last block ended, measured from part zero. #5001 = X, #5002 = Y, #5003 = Z, #5004 = 4th axis.",Read,Does not count tool length or cutter comp. Can be read while the machine moves.,position
+#5021-#5028,Current position,Position,"Where the machine is now, measured from machine zero. #5021 = X, #5022 = Y, #5023 = Z, #5024 = 4th axis.",Read,"Counts tool length and cutter comp. Read it only when the machine is stopped, so put G53 or G4 before it.",position
+#5041-#5048,Current position,Position,"Where the machine is now, measured from part zero. #5041 = X, #5042 = Y, #5043 = Z, #5044 = 4th axis.",Read,"Counts tool length and cutter comp. Read it only when the machine is stopped, so put G53 or G4 before it.",position
+#5061-#5068,Skip (probe) position,Position,"Where the probe touched in the last G31 move, measured from part zero. #5061 = X, #5062 = Y, #5063 = Z, #5064 = 4th axis.",Read,If nothing was touched it holds the end point of the move. Counts tool length comp.,position
+#5081-#5088,Tool offset value,Position,"The tool offset now in use on each axis. #5081 = X, #5082 = Y, #5083 = Z, #5084 = 4th axis.",Read,"With G43 on, #5083 is the tool length offset. Read it only when the machine is stopped.",position
+#5101-#5108,Servo position error,Position,"How far each axis lags behind where it should be (servo error). #5101 = X, #5102 = Y, #5103 = Z, #5104 = 4th axis.",Read,For service use. It is close to 0 when the machine is stopped.,position
+#2001-#2200,Tool offsets 1-200 (old numbers),Tool offsets,"Tool length wear (H) for offsets 1 to 200, with the older numbers. #2001 is offset 1.",Read/Write,Same as #10001-#10200. If the control uses memory A this is the only offset. With memory B it is the wear.,tool offset
+#2201-#2400,Tool offsets 1-200 geometry (old numbers),Tool offsets,"Tool length (H) for offsets 1 to 200, with the older numbers. #2201 is offset 1.",Read/Write,Same as #11001-#11200. With memory B it is the geometry offset for both length and radius.,tool offset
+#10001-#10999,Tool length wear (H) 1-999,Tool offsets,Tool length wear (H) for offsets 1 to 999. Offset 5 is #10005.,Read/Write,"Memory A, B and C are ways the control can store offsets. Memory A has only this one offset. B has wear and geometry. C also splits length (H) and radius (D).",H wear; length wear
+#11001-#11999,Tool length geometry (H) 1-999,Tool offsets,Tool length (H) for offsets 1 to 999. Offset 5 is #11005.,Read/Write,With memory B it is the geometry offset for both length and radius.,H; tool length
+#12001-#12999,Tool diameter wear (D) 1-999,Tool offsets,Cutter comp wear (D) for offsets 1 to 999. Offset 5 is #12005.,Read/Write,"Used only with memory C, where length (H) and radius (D) are kept apart.",D wear
+#13001-#13999,Tool diameter geometry (D) 1-999,Tool offsets,Cutter comp size (D) for offsets 1 to 999. Offset 5 is #13005.,Read/Write,Used only with memory C. A machine setting picks radius or diameter.,D; cutter comp
+#5201-#5204,External work offset X Y Z B,Work offsets,"External offset. Shifts every work offset at once: X #5201, Y #5202, Z #5203, B #5204.",Read/Write,Set with G10 L2 P0. Normally 0. Your variables sheet labels this row 53 P0.,EXT; external offset
 #5221-#5224,G54 X Y Z B,Work offsets,"G54 work offset: X #5221, Y #5222, Z #5223, B #5224.",Read/Write,G10 L2 P1.,G54; work offset
 #5241-#5244,G55 X Y Z B,Work offsets,"G55 work offset: X #5241, Y #5242, Z #5243, B #5244.",Read/Write,G10 L2 P2.,G55; work offset
 #5261-#5264,G56 X Y Z B,Work offsets,"G56 work offset: X #5261, Y #5262, Z #5263, B #5264.",Read/Write,G10 L2 P3.,G56; work offset

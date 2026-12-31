@@ -1,288 +1,403 @@
 Code,Name,Group,Availability,Summary,Syntax,Letters,Example,Notes,Related,Keywords
-M0,Program Stop,Program flow,Common,Stops the program. Spindle and coolant stop. Cycle Start continues.,M0,,M0 (CHECK PART),Modal states are kept. Blocks after M0 are not read ahead.,M1; M30,stop; program stop
-M1,Optional Stop,Program flow,Common,Stops only when the Optional Stop button is on.,M1,,,Put one before each tool so the operator can stop between tools.,M0,optional stop
-M2,End of Program,Program flow,Common,Ends the program without rewinding.,M2,,,Rarely used; use M30.,M30,end
-M3,Spindle CW Start,Spindle,Common,Starts the spindle clockwise at speed S.,S_ M3,S: spindle speed in RPM,S8000 M3,Start it before you approach the part; the control does not wait for full speed. No M5 needed to switch M3/M4.,M4; M5,spindle on; CW; forward
-M4,Spindle CCW Start,Spindle,Common,Starts the spindle counterclockwise.,S_ M4,S: spindle speed in RPM,,,M3; M5,spindle reverse; CCW
-M5,Spindle Stop,Spindle,Common,Stops the spindle.,M5,,,,M3,spindle stop
+M0,Program Stop,Program flow,Common,"Stops the program, spindle and coolant. Cycle Start turns them back on and continues.",M0,,M0 (CHECK PART),Modal states are kept. Blocks after M0 are not read ahead.,M1; M30,stop; program stop
+M1,Optional Stop,Program flow,Common,"Stops like M0, but only when the Optional Stop button is on. If it is off, the program runs straight through.",M1,,M1 (CHECK SIZE),Put one before each tool so the operator can stop between tools.,M0,optional stop
+M2,End of Program,Program flow,Common,Ends the program. Also stops the spindle and coolant and turns mirror image off.,M2,,M2,"The training manual says M2 does not go back to the top of the program. M30 does, so most programs end with M30.",M30,end
+M3,Spindle CW Start,Spindle,Common,Starts the spindle clockwise at speed S (normal right-hand tools).,S_ M3,S: spindle speed in RPM,S8000 M3,"Give an S first or the machine alarms. Start it before you approach the part, because the control does not wait for full speed. No M5 is needed to switch between M3 and M4.",M4; M5,spindle on; CW; forward
+M4,Spindle CCW Start,Spindle,Common,Starts the spindle counterclockwise at speed S (left-hand tools).,S_ M4,S: spindle speed in RPM,S800 M4,Same rules as M3.,M3; M5,spindle reverse; CCW
+M5,Spindle Stop,Spindle,Common,Stops the spindle.,M5,,M5,"If a move is in the same block, the move finishes first.",M3,spindle stop
 M6,Automatic Tool Change,Tool change and tool data,Common,Tool change. Calls Makino's tool change program.,T_ M6,T: tool number to put in the spindle,T5 M6,"On your F5, M6 runs O9001: G28 Z home, G30 X Y (tool change position), G30 Z, then the change. Keep the tool clear of the part. Coolant stops for the change (the training manual says M6 turns the coolant motor off. The M code list says coolant resumes after).",T; M19; M474,tool change; ATC
-M7,Mist Coolant/Air Blow ON,Coolant and air,Common,Mist coolant or air blow on.,M7,,,Makino post uses M07 for air blast.,M8; M9,air blast; mist
-M8,Nozzle Coolant ON,Coolant and air,Common,Flood (nozzle) coolant on.,M8,,,,M7; M9; M26,coolant on; flood
-M9,Coolant OFF,Coolant and air,Common,All coolant off.,M9,,,,M7; M8; M26,coolant off
-M10,4th Axis Clamp,Axis clamp and mirror,Option,4th axis clamp.,M10,,,Only with a rotary table.,M11,clamp; rotary
-M11,4th Axis Unclamp,Axis clamp and mirror,Option,4th axis unclamp.,M11,,,Unclamp before a rotary move.,M10,unclamp; rotary
-M12,5th Axis Clamp,Axis clamp and mirror,Option,,,,,,,
-M13,5th Axis Unclamp,Axis clamp and mirror,Option,,,,,,,
-M14,"BTS Arm Advance (Movable BTS), Tool Length Sensor Cover Open",Measuring,Option,,,,,,,
-M16,4th Axis Mirror Image ON,Axis clamp and mirror,Option,,,,,,,
-M18,"BTS Arm Retract (Movable BTS), Tool Length Sensor Cover Close",Measuring,Option,,,,,,,
-M19,Spindle Orientation Stop,Spindle,Common,Spindle orient stop (key at the set angle).,M19,,,"Used inside G76/G87. Cancelled by M3, M4, M5 or a new S.",G76; G87,orient; spindle orientation
-M20,BTS Check,Measuring,Option,,,,,,,
-M21,X Axis Mirror Image ON,Axis clamp and mirror,Common,X axis mirror image on.,M21,,,Return X to zero before turning it on in G90. Ignored for manual moves.,M22; M23; G51.1,mirror X
-M22,Y Axis Mirror Image ON,Axis clamp and mirror,Common,Y axis mirror image on.,M22,,,,M21; M23,mirror Y
-M23,Mirror Image OFF,Axis clamp and mirror,Common,Mirror image off.,M23,,,,M21; M22,mirror off
-M26,Through Spindle Coolant ON,Coolant and air,Option,Through-spindle coolant on.,M26,,,Needs a through-coolant tool. Turn off with M9.,M9; M8,TSC; through spindle coolant
-M27,"Tap Oil Mist, Tap Oil Jet Mode On",Coolant and air,Option,Tap oil mist / tap oil jet on.,M27,,,,M9,tap oil
-M29,Unconditional Power Out,User I/O and other,Option,,,,,,,
-M30,Part Program End and Repeat,Program flow,Common,Ends the program and rewinds to the top.,M30,,,Can turn on the work-end lamp or power-off if those switches are set.,M2; M99,end of program; rewind
-M31,Workpiece Auto Measuring Mode,Pallet and workpiece changer,Other machines,,,,,,,
-M32,Tool Length Auto Measuring Mode,Measuring,Option,,,,,,,
-M33,Tool Length Circuit Check,Tool change and tool data,Option,,,,,,,
-M34,Workpiece Auto Measuring Spare Tool Call,Pallet and workpiece changer,Other machines,,,,,,,
-M35,Workpiece Auto Measuring Pallet Unload,Pallet and workpiece changer,Other machines,,,,,,,
-M36,Prior Tool Check,Tool change and tool data,Option,,,,,,,
-M37,Tool Data Register Mode OFF,Tool change and tool data,Common,Turns tool data register mode off.,M37,,,Ends M448/M449/M57 mode.,M448; M449,
-M38,AC/SL Data Temporary Alter Mode ON,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M39,AC/SL Data Temporary Alter Mode OFF,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M41,SL Coefficient Setting 125%,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M42,SL Coefficient Setting 150%,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M43,SL Coefficient Setting 200%,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M44,SL and AC Coefficient 0%,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M45,Tool Length Circuit Check,Tool change and tool data,Option,,,,,,,
-M46,SL Lower Limit Coefficient Setting 125%,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M47,SL Lower Limit Coefficient Setting 0%,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M48,M49 Mode Cancel,Override and modes,Common,Cancels M49 (feed override dial works again).,M48,,,Power-on state.,M49,feed override
-M49,Feedrate Override Cancel,Override and modes,Common,Locks feed override at 100%.,M49,,,Not needed with G84/G74.,M48,feed override cancel
-M50,"AC Coefficient 100%, SL Coefficient 200%","Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M51,Auto Reject Mode ON (M52 Mode Cancel),"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M52,Auto Reject Mode OFF (Reject Inhibit for Alarm),"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M54,Tool Offset Data Negative Register Mode,Tool change and tool data,Common,Tool offset data negative register mode.,,,,,,
-M56,Tool Offset Data Transfer Command,Tool change and tool data,Common,Tool offset data transfer.,,,,,,
-M57,Tool No. Register Mode,Tool change and tool data,Common,Tool number register mode.,,,,Same as M448 S4.,M448,
-M58,M59 Mode Cancel,Override and modes,Common,Cancels M59 (spindle override dial works again).,M58,,,,M59,spindle override
-M59,Spindle Speed Override Cancel,Override and modes,Common,Locks spindle override at 100%.,M59,,,,M58,spindle override cancel
-M60,Pallet Change,Pallet and workpiece changer,Other machines,,,,,,,
-M61,Pallet Change,Pallet and workpiece changer,Other machines,,,,,,,
-M62,Pallet Change,Pallet and workpiece changer,Other machines,,,,,,,
-M63,Pallet Change,Pallet and workpiece changer,Other machines,,,,,,,
-M64,Pallet Change,Pallet and workpiece changer,Other machines,,,,,,,
-M65,Pallet Change,Pallet and workpiece changer,Other machines,,,,,,,
-M74,Custom Macro Interruption Invalid,Program flow,Common,Custom macro interrupt off.,M74,,,,M75,
-M75,Custom Macro Interruption Valid,Program flow,Common,Custom macro interrupt on.,M75,,,,M74,
-M77,Through Spindle Air ON,Coolant and air,Option,Through-spindle air on.,M77,,,,M9; M26,through spindle air
-M80,Pallet Change,Pallet and workpiece changer,Other machines,,,,,,,
-M84,Pallet 1 Load Check,Pallet and workpiece changer,Other machines,,,,,,,
-M85,Auto Measuring Approach Mode,Measuring,Option,,,,,,,
-M86,Auto Measuring Rapid Mode,Measuring,Option,,,,,,,
-M88,APC Shutter Open,Pallet and workpiece changer,Other machines,,,,,,,
-M89,APC Shutter Close,Pallet and workpiece changer,Other machines,,,,,,,
-M94,Tool Data Delete Mode ON,Tool change and tool data,Common,Tool data delete mode on.,,,,,M450,
-M95,Pallet 2 Load Check,Pallet and workpiece changer,Other machines,,,,,,,
-M97,Ceiling Shower Coolant ON,Coolant and air,Option,,,,,,,
-M98,Sub Program Call,Program flow,Common,Calls a sub program.,M98 P_ L_,P: sub program number; L: times to repeat (1 if left out),M98 P1000 L3,P: program number; L: times to repeat.,M99; G65,sub program; subroutine
-M99,Return to Main Program,Program flow,Common,Ends a sub program and returns. In a main program it loops to the top.,M99 (P_),P: sequence number (N) to jump back to (optional),,With P: returns to sequence number N_ of the caller.,M98,return; loop
-M100,Cleaning Air Off,Coolant and air,Option,,,,,,,
-M101,Cleaning Air On,Coolant and air,Option,,,,,,,
-M105,Direct Spare Tool Change,Tool change and tool data,Option,,,,,,,
-M106,Direct Spare Tool Change Inhibit Mode,Tool change and tool data,Option,,,,,,,
-M107,Direct Spare Tool Change Permit Mode,Tool change and tool data,Option,,,,,,,
-M132,Override 100% or Less,Override and modes,Option,,,,,,,
-M135,Rigid Tap Mode ON,Spindle,Common,Rigid tap mode on.,M135 S_,S: spindle speed in RPM for rigid tapping,"M135 S500
-G84 ...",Put it with S in a block before G84/G74.,G84; G74,rigid tap
-M138,5th Axis Mirror Image ON,Axis clamp and mirror,Option,,,,,,,
-M139,6th Axis Mirror Image ON,Axis clamp and mirror,Option,,,,,,,
-M140,First Block Skip ON,Block skip,Common,First block skip on.,,,,,M141; M142,
-M141,First Block Skip OFF,Block skip,Common,First block skip off.,,,,,M140,
-M142,First Block Skip Return,Block skip,Option,,,,,,,
-M150,Block Skip 2 to 9 OFF,Block skip,Option,,,,,,,
-M152,Block Skip 2 ON,Block skip,Option,,,,,,,
-M153,Block Skip 3 ON,Block skip,Option,,,,,,,
-M154,Block Skip 4 ON,Block skip,Option,,,,,,,
-M155,Block Skip 5 ON,Block skip,Option,,,,,,,
-M156,Block Skip 6 ON,Block skip,Option,,,,,,,
-M157,Block Skip 7 ON,Block skip,Option,,,,,,,
-M158,Block Skip 8 ON,Block skip,Option,,,,,,,
-M159,Block Skip 9 ON,Block skip,Option,,,,,,,
-M186,Count Sum of Machined Parts,Program flow,Common,Adds to the machined parts counter.,M186 T_ S_,T: how many to add. 1 if left out; S: which counter group. All M186 counters if left out,M186 T1,,#3901,part count
-M187,Dry Run ON,Override and modes,Common,Dry run on.,,,,,M188,dry run
-M188,Dry Run OFF,Override and modes,Common,Dry run off.,,,,,M187,dry run
-M198,Subprogram Call to an External I/O Device.,User I/O and other,Option,,,,,,,
-M235,TL Mode OFF,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M236,TL Mode ON,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M237,SL Mode OFF,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M238,SL Mode ON,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
+M7,Mist Coolant/Air Blow ON,Coolant and air,Common,Mist coolant or air blow on.,M7,,,Makino's post uses M7 for air blast. Turn off with M9.,M8; M9,air blast; mist
+M8,Nozzle Coolant ON,Coolant and air,Common,Flood (nozzle) coolant on.,M8,,M8,Turn off with M9.,M7; M9; M26,coolant on; flood
+M9,Coolant OFF,Coolant and air,Common,Turns all coolant and air off.,M9,,M9,"If a move is in the same block, the move finishes first.",M7; M8; M26,coolant off
+M10,4th Axis Clamp,Axis clamp and mirror,Option,Clamps the 4th axis (rotary table) so it cannot turn while cutting.,M10,,"M11
+G91 G1 B90. F500. M10",The clamp happens after the move in the same block. Unclamp with M11 before the next rotary move.,M11,clamp; rotary
+M11,4th Axis Unclamp,Axis clamp and mirror,Option,Unclamps the 4th axis (rotary table) so it can turn.,M11,,"M11
+G91 G1 B90. F500. M10","Use it before a rotary move, then clamp again with M10.",M10,unclamp; rotary
+M12,5th Axis Clamp,Axis clamp and mirror,Option,Clamps the 5th axis so it cannot turn while cutting.,M12,,"M13
+G91 G1 A30. F500. M12",The clamp happens after the move in the same block. Unclamp with M13.,,
+M13,5th Axis Unclamp,Axis clamp and mirror,Option,Unclamps the 5th axis so it can turn.,M13,,"M13
+G91 G1 A30. F500. M12","Use it before a 5th axis move, then clamp again with M12.",,
+M14,"BTS Arm Advance (Movable BTS), Tool Length Sensor Cover Open",Measuring,Option,"Moves the broken tool sensor (BTS) arm out, or opens the cover of the tool length sensor.",M14,,M14,Which one it does depends on the sensor your machine has. M18 puts it back.,,
+M16,4th Axis Mirror Image ON,Axis clamp and mirror,Option,"Mirrors the 4th axis, so plus and minus rotary moves are swapped.",M16,,"G28 B0 M11
+M16
+G0 B45. M10","Put it in its own block, after sending the 4th axis to its reference point. M23 turns it off.",,
+M18,"BTS Arm Retract (Movable BTS), Tool Length Sensor Cover Close",Measuring,Option,"Moves the broken tool sensor (BTS) arm back in, or closes the cover of the tool length sensor.",M18,,M18,Goes with M14.,,
+M19,Spindle Orientation Stop,Spindle,Common,Stops the spindle turned to its set angle (key position).,M19,,M19,"G76 and G87 do this on their own to shift the tool off the wall. M3, M4, M5 or a new S ends it.",G76; G87,orient; spindle orientation
+M20,BTS Check,Measuring,Option,Checks the tool with the broken tool sensor (BTS). Alarms if the tool is broken or short.,M20,,M20,The tool must be at the sensor first. BTS means broken tool sensor.,,
+M21,X Axis Mirror Image ON,Axis clamp and mirror,Common,"Mirrors the X axis, so plus and minus X moves are swapped.",M21,,"G0 X0.
+M21","Own block. In G90, go to X0 first. Moves by hand are not mirrored. M23 turns it off.",M22; M23; G51.1,mirror X
+M22,Y Axis Mirror Image ON,Axis clamp and mirror,Common,"Mirrors the Y axis, so plus and minus Y moves are swapped.",M22,,"G0 Y0.
+M22","Own block. In G90, go to Y0 first. Moves by hand are not mirrored. M23 turns it off.",M21; M23,mirror Y
+M23,Mirror Image OFF,Axis clamp and mirror,Common,"Turns off mirror image on every axis (X, Y and rotary).",M23,,M23,"If a move is in the same block, the move finishes first. M2 and M30 also turn mirror off.",M21; M22,mirror off
+M26,Through Spindle Coolant ON,Coolant and air,Option,Turns on coolant through the center of the tool.,M26,,M26,Needs a holder and tool with a coolant hole. Turn off with M9.,M9; M8,TSC; through spindle coolant
+M27,"Tap Oil Mist, Tap Oil Jet Mode On",Coolant and air,Option,Puts a short shot of tapping oil on the tap each time the spindle changes direction.,M27,,M27,"Stays on until M9, M2 or M30. The shot length is a set time.",M9,tap oil
+M29,Unconditional Power Out,User I/O and other,Option,"Turns the machine power off, if the Power Out switch on the panel is on.",M29,,M29,For running with nobody at the machine.,,
+M30,Part Program End and Repeat,Program flow,Common,Ends the program and goes back to the top. Stops the spindle and coolant and turns mirror image off.,M30,,M30,Turns on the work-end lamp or shuts off the power if those switches are on. With a pallet changer it can go on to the next ready pallet.,M2; M99,end of program; rewind
+M31,Workpiece Auto Measuring Mode,Pallet and workpiece changer,Other machines,Marks the start of an automatic part measuring program.,M31,,,Used inside Makino's measuring macros. M910 ends the mode.,,
+M32,Tool Length Auto Measuring Mode,Measuring,Option,Marks the start of an automatic tool length measuring program.,M32,,,Used inside Makino's measuring macros. You do not program it yourself.,,
+M33,Tool Length Circuit Check,Tool change and tool data,Option,Self test of the tool length sensor wiring. Alarms if something is wrong.,M33,,,Used inside Makino's measuring macros. M45 is the same test without the cleaning air.,,
+M34,Workpiece Auto Measuring Spare Tool Call,Pallet and workpiece changer,Other machines,"Marks the tool used before the probe as broken, so the next call for that tool loads its spare.",M34,,,Used by the part measuring macro when a feature is out of size.,,
+M35,Workpiece Auto Measuring Pallet Unload,Pallet and workpiece changer,Other machines,"Marks the tool used before the probe as broken, then changes tool and pallet to start the next job.",M35,,,Used by the part measuring macro when a feature is out of size.,,
+M36,Prior Tool Check,Tool change and tool data,Option,Checks that every tool the program needs is in the magazine before cutting. Alarms if one is missing or has a tool alarm.,M36 / T_ / T_ / M37,"T: tool number to look for, one per block","M36
+T1
+T2
+T3
+M37","Put it at the top of the program. While it is on, T only checks the tool and does not call it. M37 ends the list.",,
+M37,Tool Data Register Mode OFF,Tool change and tool data,Common,"Ends a tool data list started by M36, M57, M94, M448 or M449.",M37,,"M448 S4
+S1 T101
+M37","While a list is open, S and T are data, not spindle speed and tool call. M37 makes them normal again.",M448; M449,
+M38,AC/SL Data Temporary Alter Mode ON,"Tool monitoring (AC, SL, TL)",Option,"Sets adaptive control (AC) and spindle load (SL) limits for the tool in the spindle, for now only.",M38 / S_ / S_ / S_ / M39,"S: 1st S = AC level, 2nd S = SL upper limit, 3rd S = SL lower limit, each in 0.1%. S9999 keeps the tool page value","M38
+S100 (AC 10.0%)
+S125 (SL UPPER 12.5%)
+S30 (SL LOWER 3.0%)
+M39","AC changes feed to hold a load. SL alarms when the load goes past a limit. Lasts until the next M6, M2 or M30.",,
+M39,AC/SL Data Temporary Alter Mode OFF,"Tool monitoring (AC, SL, TL)",Option,Ends the list of load limits started by M38.,M39,,"M38
+S100
+S125
+S30
+M39","The limits stay in use until the next M6, M2 or M30.",,
+M41,SL Coefficient Setting 125%,"Tool monitoring (AC, SL, TL)",Option,Sets the spindle load (SL) alarm at 125% of the highest load learned in study mode.,M41,,M41,Study mode runs the first part and remembers each tool's load. Lower % alarms sooner.,,
+M42,SL Coefficient Setting 150%,"Tool monitoring (AC, SL, TL)",Option,Sets the spindle load (SL) alarm at 150% of the highest load learned in study mode.,M42,,M42,Study mode runs the first part and remembers each tool's load.,,
+M43,SL Coefficient Setting 200%,"Tool monitoring (AC, SL, TL)",Option,Sets the spindle load (SL) alarm at 200% of the highest load learned in study mode.,M43,,M43,Study mode runs the first part and remembers each tool's load.,,
+M44,SL and AC Coefficient 0%,"Tool monitoring (AC, SL, TL)",Option,"Sets spindle load (SL) and adaptive control (AC) to 0%, so load is not watched.",M44,,M44,Use it for a cut you do not want monitored in study mode.,,
+M45,Tool Length Circuit Check,Tool change and tool data,Option,"Self test of the tool length sensor wiring, without the cleaning air.",M45,,,Same as M33 but no air blow. Used inside Makino's measuring macros.,,
+M46,SL Lower Limit Coefficient Setting 125%,"Tool monitoring (AC, SL, TL)",Option,Sets the low spindle load (SL) limit at 125% of the load with the spindle turning free.,M46,,M46,"A load under the limit means the tool is not cutting, so it may be broken.",,
+M47,SL Lower Limit Coefficient Setting 0%,"Tool monitoring (AC, SL, TL)",Option,"Sets the low spindle load (SL) limit to 0%, so low load is not watched.",M47,,M47,Turns off the check set by M46.,,
+M48,M49 Mode Cancel,Override and modes,Common,Makes the feed override dial work again after M49 or M132.,M48,,M48,This is the power-on state.,M49,feed override
+M49,Feedrate Override Cancel,Override and modes,Common,Locks the feed at 100%. The feed override dial does nothing.,M49,,M49,"Stays on until M48, M2 or M30. Not needed with G84 or G74, because they lock it themselves.",M48,feed override cancel
+M50,"AC Coefficient 100%, SL Coefficient 200%","Tool monitoring (AC, SL, TL)",Option,Sets adaptive control (AC) to 100% and the spindle load (SL) alarm to 200% of the load learned in study mode.,M50,,M50,AC changes feed to hold a load. SL alarms when the load is too high.,,
+M51,Auto Reject Mode ON (M52 Mode Cancel),"Tool monitoring (AC, SL, TL)",Option,Turns auto reject on. A tool alarm stops this part and the machine goes to the next pallet or face.,M51,,M51,For running with nobody at the machine. M52 turns it off.,,
+M52,Auto Reject Mode OFF (Reject Inhibit for Alarm),"Tool monitoring (AC, SL, TL)",Option,Turns auto reject off. A tool alarm stops the machine and waits for the operator.,M52,,M52,Use it where you do not want the part skipped. M51 turns it back on.,,
+M54,Tool Offset Data Negative Register Mode,Tool change and tool data,Common,Makes the next tool offset value in M448 or M449 a minus number.,M54 T_,"T: the value, stored as minus","M448 S103
+S1 M54 T1234
+M448","Works for one value only. Put it in the same block or the block just before. A minus sign, like T-1234, is the simpler way.",,
+M56,Tool Offset Data Transfer Command,Tool change and tool data,Common,Copies the spindle tool's length and radius from the tool data page into the H and D offsets.,H_ D_ / M56,H: length offset number to fill; D: radius offset number to fill,"H1 D1
+M56","H0 or D0 means do not copy that one. Your tool change program O9001 does this after every M6, so H1 D1 fits any tool.",,
+M57,Tool No. Register Mode,Tool change and tool data,Common,Starts a list that writes tool numbers into magazine pots.,M57 / S_ T_ / M37,S: pot number; T: tool number to put in that pot,"M57
+S1 T1010
+S10 T1100
+M37","Same as M448 S4. With T alone it fills pots 1, 2, 3 in order. Pick the magazine first with M450.",M448,
+M58,M59 Mode Cancel,Override and modes,Common,Makes the spindle speed override dial work again after M59.,M58,,M58,,M59,spindle override
+M59,Spindle Speed Override Cancel,Override and modes,Common,Locks the spindle speed at 100%. The spindle override dial does nothing.,M59,,M59,Stays on until M58.,M58,spindle override cancel
+M60,Pallet Change,Pallet and workpiece changer,Other machines,One step of Makino's pallet change program.,M60,,,Used only inside the pallet programs O9810 and O9820. Never program it alone.,,
+M61,Pallet Change,Pallet and workpiece changer,Other machines,One step of Makino's pallet change program.,M61,,,Used only inside the pallet programs O9810 and O9820. Never program it alone.,,
+M62,Pallet Change,Pallet and workpiece changer,Other machines,One step of Makino's pallet change program.,M62,,,Used only inside the pallet programs O9810 and O9820. Never program it alone.,,
+M63,Pallet Change,Pallet and workpiece changer,Other machines,One step of Makino's pallet change program.,M63,,,Used only inside the pallet programs O9810 and O9820. Never program it alone.,,
+M64,Pallet Change,Pallet and workpiece changer,Other machines,One step of Makino's pallet change program.,M64,,,Used only inside the pallet programs O9810 and O9820. Never program it alone.,,
+M65,Pallet Change,Pallet and workpiece changer,Other machines,One step of Makino's pallet change program.,M65,,,Used only inside the pallet programs O9810 and O9820. Never program it alone.,,
+M74,Custom Macro Interruption Invalid,Program flow,Common,Stops an outside signal from breaking into the program to run an interrupt macro.,M74,,M74,M75 allows it again.,M75,
+M75,Custom Macro Interruption Valid,Program flow,Common,Lets an outside signal break into the program and run an interrupt macro.,M75,,M75,"Use it only for the section where the interrupt is wanted, then M74.",M74,
+M77,Through Spindle Air ON,Coolant and air,Option,Blows air through the center of the tool.,M77,,M77,Needs a holder and tool with a hole. The M code list names no off code for it. M9 is the usual one.,M9; M26,through spindle air
+M80,Pallet Change,Pallet and workpiece changer,Other machines,One step of Makino's pallet change program.,M80,,,Used only inside the pallet programs O9810 and O9820. Never program it alone.,,
+M84,Pallet 1 Load Check,Pallet and workpiece changer,Other machines,Checks that pallet 1 is the one on the table. Alarms if it is pallet 2.,M84,,M84,If the table is empty it checks that the waiting pallet is ready.,,
+M85,Auto Measuring Approach Mode,Measuring,Option,Slow approach step of the automatic measuring macro.,M85,,,Tells the machine the probe is coming up to the sensor or part. Used inside measuring macros only.,,
+M86,Auto Measuring Rapid Mode,Measuring,Option,Rapid step of the automatic measuring macro.,M86,,,Tells the machine the measuring move is at rapid. Used inside measuring macros only.,,
+M88,APC Shutter Open,Pallet and workpiece changer,Other machines,Opens the pallet changer (APC) shutter.,M88,,M88,M89 closes it.,,
+M89,APC Shutter Close,Pallet and workpiece changer,Other machines,Closes the pallet changer (APC) shutter.,M89,,M89,M88 opens it.,,
+M94,Tool Data Delete Mode ON,Tool change and tool data,Common,"Starts a list that erases tool data. Every value for the pot is deleted, the tool number too.",M94 / S_ / M37,S: pot number to erase,"M450 S1
+M94
+S1
+S2
+M37","Pick the magazine first with M450. There is no undo, so check the pot numbers.",M450,
+M95,Pallet 2 Load Check,Pallet and workpiece changer,Other machines,Checks that pallet 2 is the one on the table. Alarms if it is pallet 1.,M95,,M95,If the table is empty it checks that the waiting pallet is ready.,,
+M97,Ceiling Shower Coolant ON,Coolant and air,Option,Turns on the shower coolant from the ceiling to wash chips down.,M97,,M97,The M code list names no off code for it. M9 is the usual one.,,
+M98,Sub Program Call,Program flow,Common,"Runs a sub program, then comes back to the next block.",M98 P_ L_,P: sub program number; L: times to repeat (1 if left out),M98 P1000 L3,Also works as one number: M98 P31000 runs O1000 three times. Sub programs can call others up to 4 deep. End the sub program with M99.,M99; G65,sub program; subroutine
+M99,Return to Main Program,Program flow,Common,Ends a sub program and returns. In a main program it loops to the top.,M99 (P_),P: sequence number (N) to jump back to (optional),,Without P it goes back to the block after the call. With P it goes back to that N number in the calling program.,M98,return; loop
+M100,Cleaning Air Off,Coolant and air,Option,Turns the cleaning air off.,M100,,,Used inside Makino's tool measuring macros.,,
+M101,Cleaning Air On,Coolant and air,Option,Turns the cleaning air on to blow the tool clean before measuring.,M101,,,Used inside Makino's tool measuring macros.,,
+M105,Direct Spare Tool Change,Tool change and tool data,Option,"If the tool in the spindle has a tool life alarm, swaps it for its spare now.",M105,,M105,"Put it at a safe spot, such as between passes. Nothing happens if the tool is still good.",,
+M106,Direct Spare Tool Change Inhibit Mode,Tool change and tool data,Option,Turns off the automatic spare tool swap started by M107.,M106,,M106,,,
+M107,Direct Spare Tool Change Permit Mode,Tool change and tool data,Option,Lets the machine watch tool life and swap in the spare tool by itself while the program runs.,M107,,M107,M106 turns it off. M105 does the check one time only.,,
+M132,Override 100% or Less,Override and modes,Option,Lets the feed override dial go down but not over 100%.,M132,,M132,Ends with M48. M132 S_ can set a different top limit. Makino uses that in measuring macros and it needs machine parameter 1029 = 1.,,
+M135,Rigid Tap Mode ON,Spindle,Common,"Turns on rigid tapping, so the spindle and Z move are locked together.",M135 S_,S: spindle speed in RPM for rigid tapping,"S500
+M135 S500
+G99 G84 X1. Y1. Z-.5 R.2 F25.
+G80",Put it with S just before G84 or G74. G80 ends the tapping cycle. No M3 is needed.,G84; G74,rigid tap
+M138,5th Axis Mirror Image ON,Axis clamp and mirror,Option,"Mirrors the 5th axis, so its plus and minus moves are swapped.",M138,,"G28 A0
+M138","Own block, after sending the axis to its reference point. M23 turns it off.",,
+M139,6th Axis Mirror Image ON,Axis clamp and mirror,Option,"Mirrors the 6th axis, so its plus and minus moves are swapped.",M139,,,"Own block, after sending the axis to its reference point. M23 turns it off.",,
+M140,First Block Skip ON,Block skip,Common,"Turns block skip 1 on, so blocks that start with / are skipped. Remembers the panel setting first.",M140,,,Mostly used inside measuring macros. M142 puts the panel setting back.,M141; M142,
+M141,First Block Skip OFF,Block skip,Common,"Turns block skip 1 off, so blocks that start with / are run. Remembers the panel setting first.",M141,,,Mostly used inside measuring macros. M142 puts the panel setting back.,M140,
+M142,First Block Skip Return,Block skip,Option,Puts block skip 1 back to how it was before M140 or M141.,M142,,,,,
+M150,Block Skip 2 to 9 OFF,Block skip,Option,"Turns block skips 2 to 9 off, so blocks that start with /2 to /9 are run.",M150,,M150,Does not change block skip 1 (plain /).,,
+M152,Block Skip 2 ON,Block skip,Option,"Turns block skip 2 on, so blocks that start with /2 are skipped.",M152,,"M152
+/2 G0 X1. (SKIPPED)",M150 turns it off.,,
+M153,Block Skip 3 ON,Block skip,Option,"Turns block skip 3 on, so blocks that start with /3 are skipped.",M153,,"M153
+/3 G0 X1. (SKIPPED)",M150 turns it off.,,
+M154,Block Skip 4 ON,Block skip,Option,"Turns block skip 4 on, so blocks that start with /4 are skipped.",M154,,"M154
+/4 G0 X1. (SKIPPED)",M150 turns it off.,,
+M155,Block Skip 5 ON,Block skip,Option,"Turns block skip 5 on, so blocks that start with /5 are skipped.",M155,,"M155
+/5 G0 X1. (SKIPPED)",M150 turns it off.,,
+M156,Block Skip 6 ON,Block skip,Option,"Turns block skip 6 on, so blocks that start with /6 are skipped.",M156,,"M156
+/6 G0 X1. (SKIPPED)",M150 turns it off.,,
+M157,Block Skip 7 ON,Block skip,Option,"Turns block skip 7 on, so blocks that start with /7 are skipped.",M157,,"M157
+/7 G0 X1. (SKIPPED)",M150 turns it off.,,
+M158,Block Skip 8 ON,Block skip,Option,"Turns block skip 8 on, so blocks that start with /8 are skipped.",M158,,"M158
+/8 G0 X1. (SKIPPED)",M150 turns it off.,,
+M159,Block Skip 9 ON,Block skip,Option,"Turns block skip 9 on, so blocks that start with /9 are skipped.",M159,,"M159
+/9 G0 X1. (SKIPPED)",M150 turns it off.,,
+M186,Count Sum of Machined Parts,Program flow,Common,Adds to the machined parts counter.,M186 T_ S_,T: how many to add. 1 if left out; S: which counter group. All M186 counters if left out,M186 T1,"Put it at the end of the part, before M30.",#3901,part count
+M187,Dry Run ON,Override and modes,Common,"Turns dry run on. Moves run at the dry run feed, not the programmed F.",M187,,M187,For testing a program without a part. M188 turns it off.,M188,dry run
+M188,Dry Run OFF,Override and modes,Common,Turns dry run off. The programmed feeds are used again.,M188,,M188,,M187,dry run
+M198,Subprogram Call to an External I/O Device.,User I/O and other,Option,"Runs a program stored outside the control, such as on the data server, then comes back.",M198 P_,P: number of the program to run,M198 P1234,"Like M98, but the program does not have to be in the control memory. End it with M99.",,
+M235,TL Mode OFF,"Tool monitoring (AC, SL, TL)",Option,Turns tool life (TL) checking off.,M235,,M235,M236 turns it back on.,,
+M236,TL Mode ON,"Tool monitoring (AC, SL, TL)",Option,Turns tool life (TL) checking on.,M236,,M236,The machine counts each tool's use and alarms when its life is used up.,,
+M237,SL Mode OFF,"Tool monitoring (AC, SL, TL)",Option,Turns spindle load (SL) checking off.,M237,,M237,Use it for a cut that would trip the alarm for no good reason. M238 turns it back on.,,
+M238,SL Mode ON,"Tool monitoring (AC, SL, TL)",Option,Turns spindle load (SL) checking on.,M238,,M238,"Alarms when the load goes past the tool's limit, which can mean a dull or broken tool.",,
 M250,GI/Super-GI High Accuracy Mode,GI / Super-GI modes,Common,GI / Super-GI high accuracy mode (Makino look-ahead control).,M250,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
 M251,GI/Super-GI High Performance Mode,GI / Super-GI modes,Common,GI / Super-GI high performance mode (Makino look-ahead control).,M251,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
 M252,GI/Super-GI Ultra High Accuracy Mode,GI / Super-GI modes,Common,GI / Super-GI ultra high accuracy mode (Makino look-ahead control).,M252,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
 M253,GI/Super-GI Additional Axis Contouring Mode,GI / Super-GI modes,Common,GI / Super-GI additional axis contouring mode (Makino look-ahead control).,M253,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
-M254,GI/Super-GI M254 Mode,GI / Super-GI modes,Common,Switches GI / Super-GI to the M254 mode. The M code list does not say more.,M254,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
-M255,GI/Super-GI M255 Mode,GI / Super-GI modes,Common,Switches GI / Super-GI to the M255 mode. The M code list does not say more.,M255,,,"The Makino post puts M250 after the coolant line to turn on SGI. Mode names here are from the Makino M code list; the older training manual calls M250 standard, M251 high speed and M252 high accuracy.",M259,SGI; GI; look ahead; high speed machining
-M259,GI Initial Mode,GI / Super-GI modes,Common,GI initial mode (GI off / back to start state).,M259,,,,M250,SGI off
-M270,Non Contact Type Spindle Measurement,Measuring,Option,,,,,,,
-M276,Extend Stroke Change Signal OFF,User I/O and other,Option,,,,,,,
-M277,Extend Stroke Change Signal ON,User I/O and other,Option,,,,,,,
-M283,SL Lower Limit Mode OFF,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M284,SL Lower Limit Mode ON,"Tool monitoring (AC, SL, TL)",Option,,,,,,,
-M291,Floating M Code Exchange Prohibition Mode OFF,User I/O and other,Option,,,,,,,
-M292,Floating M Code Exchange Prohibition Mode ON,User I/O and other,Option,,,,,,,
-M302,Fin Check for M303 or M304,User I/O and other,Option,,,,,,,
-M303,Spindle CW Without DEN-Waiting,Spindle,Option,,,,,,,
-M304,Spindle CCW Without DEN-Waiting,Spindle,Option,,,,,,,
-M307,Coolant/Spindle Stop & Release,Coolant and air,Option,,,,,,,
-M308,Coolant/Spindle Resume,Coolant and air,Option,,,,,,,
-M310,Spindle Status Reserve & Stop,Spindle,Option,,,,,,,
-M311,Spindle Resume,Spindle,Option,,,,,,,
-M312,Coolant Stop & Reserve,Coolant and air,Option,,,,,,,
-M313,Coolant Resume,Coolant and air,Option,,,,,,,
-M314,Spindle Rotation Before Measuring,Measuring,Option,,,,,,,
-M315,Oil Controller Off,Coolant and air,Option,,,,,,,
-M316,Oil Controller On,Coolant and air,Option,,,,,,,
-M317,Spindle Rotation for Alignment,Spindle,Option,,,,,,,
-M318,Spindle Optional Angle Orient Externally,Spindle,Option,,,,,,,
-M319,Pre-Orientation,Spindle,Option,,,,,,,
-M322,Spindle Rotation for Measuring,Measuring,Option,,,,,,,
-M325,Cs Axis Contouring Mode OFF,Axis clamp and mirror,Option,,,,,,,
-M326,Cs Axis Contouring Mode ON,Axis clamp and mirror,Option,,,,,,,
-M327,Spindle Unlock,Spindle,Option,,,,,,,
-M328,Spindle Lock,Spindle,Option,,,,,,,
-M330,Improved Spindle Reverse Orient Externally,Spindle,Option,,,,,,,
-M331,Draw Bar Probe Retract,Measuring,Option,,,,,,,
-M332,Draw Bar Probe Advance,Measuring,Option,,,,,,,
-M359,Work Info Output,Macro data output,Option,,,,,,,
-M377,Tool Measuring Laser OFF,Measuring,Option,Turns the tool measuring laser off (closes the shutter and turns off the laser air).,M377,,,,M378; G65 P9862 B1,laser
-M378,Tool Measuring Laser ON,Measuring,Option,Turns the tool measuring laser on (opens the shutter and turns on the laser air).,M378,,,,M377; G65 P9862 B1,laser
-M389,Tailstock Pressure Change,Pallet and workpiece changer,Other machines,,,,,,,
-M390,Spindle Tool Clamp,Spindle,Common,Spindle tool clamp.,,,,,M391,
-M391,Spindle Tool Unclamp,Spindle,Common,Spindle tool unclamp.,,,,,M390,
-M392,Spindle Tool Unclamp Ready,Tool change and tool data,Option,,,,,,,
-M398,Through Spindle Mist ON,Coolant and air,Option,Through-spindle mist on.,,,,,,
-M399,Mist Blow ON,Coolant and air,Option,Mist blow on.,,,,,,
-M417,Machine Table Pallet 1 Check,Pallet and workpiece changer,Other machines,,,,,,,
-M418,Machine Table Pallet 2 Check,Pallet and workpiece changer,Other machines,,,,,,,
-M419,Machine Table Pallet Check End,Pallet and workpiece changer,Other machines,,,,,,,
-M430,Pallet Contact Check,Pallet and workpiece changer,Other machines,,,,,,,
-M436,Signal Light 1 Unconditional ON,User I/O and other,Option,,,,,,,
-M437,Signal Light 2 Unconditional ON,User I/O and other,Option,,,,,,,
-M448,Tool Data Register Mode (Type1),Tool change and tool data,Common,"Tool data register mode, type 1: pick the data kind first, then pot and value.","M448 S(data kind) T(cutter)
+M254,GI/Super-GI M254 Mode,GI / Super-GI modes,Common,Switches GI / Super-GI to the M254 mode. The M code list does not say more.,M254,,,"The manuals give no more detail. Use M250, M251 or M252 unless Makino tells you otherwise.",M259,SGI; GI; look ahead; high speed machining
+M255,GI/Super-GI M255 Mode,GI / Super-GI modes,Common,Switches GI / Super-GI to the M255 mode. The M code list does not say more.,M255,,,"The manuals give no more detail. Use M250, M251 or M252 unless Makino tells you otherwise.",M259,SGI; GI; look ahead; high speed machining
+M259,GI Initial Mode,GI / Super-GI modes,Common,Puts GI / Super-GI back to the mode it starts in.,M259,,M259,Use it to cancel M250 to M255.,M250,SGI off
+M270,Non Contact Type Spindle Measurement,Measuring,Option,Checks the spindle with the non-contact tool measuring unit.,M270,,,Used inside Makino's tool measuring macros.,,
+M276,Extend Stroke Change Signal OFF,User I/O and other,Option,"Turns the longer stroke signal off, back to the normal travel limits.",M276,,,Used inside the tool change macro only.,,
+M277,Extend Stroke Change Signal ON,User I/O and other,Option,"Turns the longer stroke signal on, so an axis can reach the tool change position.",M277,,,Used inside the tool change macro only.,,
+M283,SL Lower Limit Mode OFF,"Tool monitoring (AC, SL, TL)",Option,Stops watching for low spindle load (SL).,M283,,M283,M284 turns it back on.,,
+M284,SL Lower Limit Mode ON,"Tool monitoring (AC, SL, TL)",Option,Watches for low spindle load (SL). Alarms if the load drops under the tool's low limit.,M284,,M284,A very low load can mean the tool is broken and not cutting.,,
+M291,Floating M Code Exchange Prohibition Mode OFF,User I/O and other,Option,Lets the control swap M codes again after M292.,M291,,,Only for Makino's one-touch macros. Not for machining programs.,,
+M292,Floating M Code Exchange Prohibition Mode ON,User I/O and other,Option,Stops the control from swapping one M code for another.,M292,,,Only for Makino's one-touch macros. Not for machining programs. Reset or M291 ends it.,,
+M302,Fin Check for M303 or M304,User I/O and other,Option,Waits here until the spindle started by M303 or M304 is up to speed.,M302,,"S2000 M303
+G0 G90 Y0. Z1. M302
+G1 Z-.1 F20.","Always use it as a pair with M303 or M304, before the tool touches the part.",,
+M303,Spindle CW Without DEN-Waiting,Spindle,Option,Starts the spindle clockwise and goes to the next block without waiting for it.,S_ M303,S: spindle speed in RPM,"S2000 M303
+G0 G90 Y0. Z1. M302
+G1 Z-.1 F20.",Saves time by moving while the spindle speeds up. M302 must follow before cutting.,,
+M304,Spindle CCW Without DEN-Waiting,Spindle,Option,Starts the spindle counterclockwise and goes to the next block without waiting for it.,S_ M304,S: spindle speed in RPM,"S2000 M304
+G0 G90 Y0. Z1. M302
+G1 Z-.1 F20.",Same as M303 the other way. M302 must follow before cutting.,,
+M307,Coolant/Spindle Stop & Release,Coolant and air,Option,Stops the spindle and coolant and remembers how they were running.,M307,,"M307
+G91 G28 Y0 Z0
+T5 M6
+M308",Handy around a tool change to keep coolant from splashing. M308 starts them again.,,
+M308,Coolant/Spindle Resume,Coolant and air,Option,Starts the spindle and coolant again the way they were before M307.,M308,,"M307
+G91 G28 Y0 Z0
+T5 M6
+M308",Always goes with M307.,,
+M310,Spindle Status Reserve & Stop,Spindle,Option,Stops the spindle and remembers its speed and direction.,M310,,"M310
+G91 G28 Z0
+M311",M311 starts it again. Use the two as a pair.,,
+M311,Spindle Resume,Spindle,Option,Starts the spindle again at the speed and direction saved by M310.,M311,,"M310
+G91 G28 Z0
+M311",Always goes with M310.,,
+M312,Coolant Stop & Reserve,Coolant and air,Option,Stops the coolant and remembers which coolant was on.,M312,,"M312
+M313",M313 turns it back on. Use the two as a pair.,,
+M313,Coolant Resume,Coolant and air,Option,Turns the coolant saved by M312 back on.,M313,,"M312
+M313",Always goes with M312.,,
+M314,Spindle Rotation Before Measuring,Measuring,Option,"Spins the spindle clockwise for a set time to throw off coolant, then stops it at its set angle.",M314,,,"Used inside tool measuring macros, before the tool is measured.",,
+M315,Oil Controller Off,Coolant and air,Option,Turns the spindle oil cooler off.,M315,,,"For service only, with the spindle stopped and the machine in maintenance mode.",,
+M316,Oil Controller On,Coolant and air,Option,Turns the spindle oil cooler on.,M316,,,"For service only, with the spindle stopped and the machine in maintenance mode.",,
+M317,Spindle Rotation for Alignment,Spindle,Option,Turns the spindle slowly so you can line it up with an indicator.,M317,,M317,,,
+M318,Spindle Optional Angle Orient Externally,Spindle,Option,Stops the spindle at the angle in #100.,#100=angle / M466 / M318,,"#100=45.
+M466
+M318","Angle is 0 to 360 degrees in 0.1 steps. M466 sends #100 to the machine, so it must come first.",,
+M319,Pre-Orientation,Spindle,Option,"Starts turning the spindle to its tool change angle early and stops the coolant, without waiting.",M319,,"M319
+G91 G28 Z0
+T5 M6","Saves time, because the spindle is ready when Z gets home. M6 checks that it finished.",,
+M322,Spindle Rotation for Measuring,Measuring,Option,Turns the spindle slowly while the tool length is measured.,M322,,,Used inside tool measuring macros.,,
+M325,Cs Axis Contouring Mode OFF,Axis clamp and mirror,Option,Turns off C axis mode. The spindle is a normal spindle again.,M325,,M325,Own block.,,
+M326,Cs Axis Contouring Mode ON,Axis clamp and mirror,Option,"Turns the spindle into a C axis, so it can be moved to angles and cut while turning slowly.",M326,,M326,Own block. M325 turns it off.,,
+M327,Spindle Unlock,Spindle,Option,Unlocks the spindle after measuring.,M327,,,"Used inside measuring macros, with M328.",,
+M328,Spindle Lock,Spindle,Option,Locks the spindle so it cannot turn while measuring.,M328,,,"Used inside measuring macros, with M327.",,
+M330,Improved Spindle Reverse Orient Externally,Spindle,Option,Makes the next M318 turn the spindle the other way to reach its angle.,M330,,"#100=45.
+M466
+M330
+M318","Works for one M318, then it is cancelled.",,
+M331,Draw Bar Probe Retract,Measuring,Option,Pulls the draw bar probe back.,M331,,M331,M332 moves it out.,,
+M332,Draw Bar Probe Advance,Measuring,Option,Moves the draw bar probe out.,M332,,M332,M331 pulls it back.,,
+M359,Work Info Output,Macro data output,Option,Puts the number of the program to run into #100 for a robot loaded job.,M359,,,Used only with Makino's robot interface (type A).,,
+M377,Tool Measuring Laser OFF,Measuring,Option,Turns the tool measuring laser off (closes the shutter and turns off the laser air).,M377,,,Used inside the laser programs. M378 turns it on.,M378; G65 P9862 B1,laser
+M378,Tool Measuring Laser ON,Measuring,Option,Turns the tool measuring laser on (opens the shutter and turns on the laser air).,M378,,,Used inside the laser programs. M377 turns it off.,M377; G65 P9862 B1,laser
+M389,Tailstock Pressure Change,Pallet and workpiece changer,Other machines,Changes how hard the tailstock pushes on the part.,M389,,,Listed in the M code list with no more detail.,,
+M390,Spindle Tool Clamp,Spindle,Common,Clamps the tool in the spindle.,M390,,,For special machines only. Your F5 does this on its own during M6.,M391,
+M391,Spindle Tool Unclamp,Spindle,Common,Lets go of the tool in the spindle.,M392 / M391,,"M392
+M391",WARNING: the tool can fall out. For special machines only. It works only right after M392.,M390,
+M392,Spindle Tool Unclamp Ready,Tool change and tool data,Option,Gets the machine ready for M391 to let go of the tool.,M392,,"M392
+M391",WARNING: M391 after this drops the tool. For special machines only.,,
+M398,Through Spindle Mist ON,Coolant and air,Option,Sends oil mist through the center of the tool.,M398,,M398,Needs a holder and tool with a hole. The M code list names no off code for it. M9 is the usual one.,,
+M399,Mist Blow ON,Coolant and air,Option,Blows mist at the tool.,M399,,M399,The M code list names no off code for it. M9 is the usual one.,,
+M417,Machine Table Pallet 1 Check,Pallet and workpiece changer,Other machines,Checks if pallet 1 is on the table and sets block skip 1 to match.,M417,,"M417
+G53
+/M98 P1000 (PALLET 1)
+M419","Pallet 1 on the table = skip off, so / blocks run. Pallet 2 = skip on, so / blocks are skipped. Alarms if neither. G53 stops read-ahead.",,
+M418,Machine Table Pallet 2 Check,Pallet and workpiece changer,Other machines,Checks if pallet 2 is on the table and sets block skip 1 to match.,M418,,"M418
+G53
+/M98 P2000 (PALLET 2)
+M419","Pallet 2 on the table = skip off, so / blocks run. Pallet 1 = skip on, so / blocks are skipped. Alarms if neither. G53 stops read-ahead.",,
+M419,Machine Table Pallet Check End,Pallet and workpiece changer,Other machines,Puts block skip 1 back to the panel setting after M417 or M418.,M419,,"M417
+G53
+/M98 P1000
+M419",,,
+M430,Pallet Contact Check,Pallet and workpiece changer,Other machines,Checks that the pallet is seated flat on the table. Alarms if not.,M430,,M430,The pallet change already does this on its own.,,
+M436,Signal Light 1 Unconditional ON,User I/O and other,Option,Turns signal light 1 on.,M436,,M436,The Light Off switch on the panel turns it off.,,
+M437,Signal Light 2 Unconditional ON,User I/O and other,Option,Turns signal light 2 on.,M437,,M437,The Light Off switch on the panel turns it off.,,
+M448,Tool Data Register Mode (Type1),Tool change and tool data,Common,"Writes tool data from the program. Pick one kind of data, then give each pot its value.","M448 S(data kind) T(cutter)
 S(pot) T(value)
 ...
-M448 (or M37, M30)",,"M448 S4 T1
+M448 (or M37, M30)",S: first block = data kind. Next blocks = pot number; T: first block = cutter number (1 if left out). Next blocks = the value to store,"M448 S4 T1
 S1 T101
 S2 T102
 M448","Data kinds include 3 pot kind, 4 tool number, 102 tool type, 103 length geometry, 104 length wear, 105 radius geometry, 106 radius wear, 107-118 tool life, 119-121 SL/AC limits. Magazine set by M450. M448 S4 = M57. Also: 29 tool diameter (check), 129 first use, 137 H standard, 139 corner radius. Kind 102 values: 1 drill, 2 ball end mill, 3 end mill, 4 boring bar, 7 tap, 8 reamer, 9 face mill, 10 probe, 15 air turbine, 17 angle head. Sizes are in 0.0001 mm or 0.00001 in steps.",M449; M450; M37,tool data; tool register; pot
-M449,Tool Data Register Mode (Type2),Tool change and tool data,Common,"Tool data register mode, type 2: pick the pot first, then data kind and value. Good for many values on one tool.","M449 S(pot) T(cutter)
+M449,Tool Data Register Mode (Type2),Tool change and tool data,Common,"Writes tool data from the program. Pick one pot, then give each kind of data its value.","M449 S(pot) T(cutter)
 S(data kind) T(value)
 ...
-M449",,"M449 S1 T1
+M449",S: first block = pot number. Next blocks = data kind; T: first block = cutter number (1 if left out). Next blocks = the value to store,"M449 S1 T1
 S103 T-81234
-M449",Same data kinds as M448.,M448; M450,tool data; tool register
-M450,ATC Magazine No. Setting for Tool Data Register Mode,Tool change and tool data,Common,"Sets the magazine number used by M448, M449, M57, M94.",M450 S_,"S: ATC magazine number. S0 = tools outside the magazine, S1 = magazine 1, S2 = magazine 2",M450 S1,"No S = magazine 1. Kept until reset. Use before M448, M449, M57 or M94.",M448; M449,magazine
-M451,Tool Cutter No. Setting,Tool change and tool data,Option,,,,,,,
-M457,Spindle Speed Output,Spindle,Option,,,,,,,
-M462,Pallet No. Send,Pallet and workpiece changer,Other machines,,,,,,,
-M463,Print-out Mode Output,Macro data output,Common,Restores measuring print-out status after M474.,M463,,,,M474,
-M464,Specified Spindle Tool Output,Tool change and tool data,Option,,,,,,,
-M465,Spindle Tool No. 0 Output,Tool change and tool data,Option,,,,,,,
-M466,Macro Variable (#100) Read,Macro data output,Common,Reads macro variable #100.,,,,,,
-M471,Metallic Cutting Mode ON,User I/O and other,Common,Metallic cutting mode on.,M471,,,Listed for F5 in the Pro5 M code sheet.,,metal cutting mode
+M449","Best for many values on one tool. Same data kinds as M448, for example 103 = length and 105 = radius. Magazine set by M450.",M448; M450,tool data; tool register
+M450,ATC Magazine No. Setting for Tool Data Register Mode,Tool change and tool data,Common,"Picks which tool magazine M448, M449, M57 and M94 work on.",M450 S_,"S: ATC magazine number. S0 = tools outside the magazine, S1 = magazine 1, S2 = magazine 2",M450 S1,"No S = magazine 1. Kept until reset. Use before M448, M449, M57 or M94.",M448; M449,magazine
+M451,Tool Cutter No. Setting,Tool change and tool data,Option,"Picks which cutter to use on a tool with more than one cutting edge set, such as a stepped tool.",M451 S_ / H_ D_ / M56,S: cutter number; H: length offset number; D: radius offset number,"M451 S2
+H1 D1
+M56",M56 after it loads that cutter's length and radius. A tool change puts it back to cutter 1.,,
+M457,Spindle Speed Output,Spindle,Option,Writes the spindle speed to #100 and its direction to #101.,M457,,"M457
+G53",For macros that save the spindle state. G53 stops read-ahead so the values are fresh.,,
+M462,Pallet No. Send,Pallet and workpiece changer,Other machines,Writes the number of the pallet on the table to #100 and its face to #101.,M462,,"M462
+G53
+IF [#100 EQ 1] GOTO 10",G53 stops read-ahead so the value is fresh.,,
+M463,Print-out Mode Output,Macro data output,Common,"Puts #1000, #1001 and #1032 back to their normal use (measuring print-out).",M463,,"M464
+G53
+#100=#1032
+M463","Use it after M464, M465, M474, M946 or M947, once you have read #1032.",M474,
+M464,Specified Spindle Tool Output,Tool change and tool data,Option,Writes the number of the tool in the spindle to #1032.,M464,,"M464
+G53
+#100=#1032
+M463",G53 stops read-ahead so the value is fresh. End with M463.,,
+M465,Spindle Tool No. 0 Output,Tool change and tool data,Option,Writes 0 to #1032 in place of a tool number.,M465,,"M465
+G53
+M463",End with M463.,,
+M466,Macro Variable (#100) Read,Macro data output,Common,Sends the value in #100 to the machine side.,M466,,"#100=45.
+M466
+M318",Use it before M318 (spindle angle) or M608 (pallet number).,,
+M471,Metallic Cutting Mode ON,User I/O and other,Common,Turns on Makino's setup for cutting metal.,M471,,,"From the Pro5 M code sheet, which gives only the name and lists it for the F5.",,metal cutting mode
 M474,Next Tool Output,Macro data output,Common,Writes the next tool number (T) to #1032.,"M474
 G53
 #100=#1032
-M463",,,Put a dummy block like G53 between M474 and reading #1032 to stop read-ahead. Then M463.,M463; #1032,next tool
-M480,Macro Variables Reading Request to MOS,Macro data output,Option,,,,,,,
-M483,Machine Data Output to Macro Variable,Macro data output,Common,"Outputs machine data to macro variables (alarms, tool data, parameters, signals).","#100=data kind
+M463",,,Put a dummy block like G53 between M474 and #1032 so the value is fresh. End with M463.,M463; #1032,next tool
+M480,Macro Variables Reading Request to MOS,Macro data output,Option,Asks the MOS cell computer to send new values for macro variables.,M480,,"M480
+G53",MOS is the Makino computer that runs a cell of machines. Alarms if it does not answer in about 60 seconds. Does nothing if system mode is off.,,
+M483,Machine Data Output to Macro Variable,Macro data output,Common,"Reads machine data, such as tool data or a parameter, into #110.","#100=data kind
 #101=detail 1
 #102=detail 2
 M483
 G53",,,"The answer lands in #110. Tool data: #100=1, #101 pot (0 = spindle, -1 = next), #102 data kind (same numbers as M448, for example 4 tool number, 129 first use), #103 cutter (1 if empty). Add G53 after M483 to stop read-ahead unless M483 is set non-buffered (NC parameter 3416 to 3420).",M474,machine data
-M486,Tailstock Retract,Pallet and workpiece changer,Other machines,,,,,,,
-M487,Tailstock Advance,Pallet and workpiece changer,Other machines,,,,,,,
-M492,Robot First Item Inspection Request,Pallet and workpiece changer,Other machines,,,,,,,
-M548,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M549,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M550,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M551,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M552,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M553,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M554,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M555,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M556,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M557,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M558,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M559,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M580,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M581,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M582,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M583,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M584,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M585,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M586,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M587,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M588,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M589,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M590,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M591,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M592,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M593,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M594,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M595,M Code for Special User I/O Interface,User I/O and other,Option,,,,,,,
-M600,Pallet Change Sub M Code,Pallet and workpiece changer,Other machines,,,,,,,
-M601,Axis Index Program End,Axis clamp and mirror,Option,,,,,,,
-M602,Routine Function DNC Program End,User I/O and other,Option,,,,,,,
-M603,Tool Retract End,Tool change and tool data,Option,,,,,,,
-M604,Work Chuck Clamp,Pallet and workpiece changer,Other machines,,,,,,,
-M605,Work Chuck Unclamp,Pallet and workpiece changer,Other machines,,,,,,,
-M608,Respective Load,User I/O and other,Option,,,,,,,
-M609,Respective Unload,User I/O and other,Option,,,,,,,
-M612,Workpiece Change,Pallet and workpiece changer,Other machines,,,,,,,
-M613,Workpiece Unload,Pallet and workpiece changer,Other machines,,,,,,,
-M614,Workpiece Load,Pallet and workpiece changer,Other machines,,,,,,,
-M631,AWC Indexed Workpiece Select Command,Pallet and workpiece changer,Other machines,,,,,,,
-M638,ATC Shutter Close,Tool change and tool data,Option,,,,,,,
-M639,ATC Shutter Open,Tool change and tool data,Option,,,,,,,
-M661,ATC & B Axis Simultaneous Operation,Tool change and tool data,Other machines,,,,,,,
-M662,ATC & B Axis Simultaneous Operation Finish Confirm,Tool change and tool data,Other machines,,,,,,,
-M706,Angle Plate/Table Washing Coolant OFF,Coolant and air,Option,,,,,,,
-M707,Angle Plate/Table Washing Coolant ON,Coolant and air,Option,,,,,,,
-M708,Additional Nozzle Coolant ON,Coolant and air,Option,,,,,,,
-M709,Coolant Stop without DEN Waiting,Coolant and air,Option,,,,,,,
-M710,Mist Collector OFF,Coolant and air,Option,,,,,,,
-M711,Mist Collector ON,Coolant and air,Option,,,,,,,
-M722,Stylus Cleaning Air OFF,Coolant and air,Option,,,,,,,
-M723,Stylus Cleaning Air ON,Coolant and air,Option,,,,,,,
-M732,Coolant Pressure Set 1,Coolant and air,Option,,,,,,,
-M733,Coolant Pressure Set 2,Coolant and air,Option,,,,,,,
-M734,Coolant Pressure Set 3,Coolant and air,Option,,,,,,,
-M735,Coolant Pressure Set 4,Coolant and air,Option,,,,,,,
-M736,Lighting ON,Maintenance and machine,Common,Work light on.,,,,,M737,light
-M737,Lighting OFF,Maintenance and machine,Common,Work light off.,,,,,M736,light
-M740,Inner Chip Conveyor OFF,Maintenance and machine,Option,Inner chip conveyor off.,,,,,M741,chip conveyor
-M741,Inner Chip Conveyor ON,Maintenance and machine,Option,Inner chip conveyor on.,,,,,M740,chip conveyor
-M742,Oil Skimmer OFF,Coolant and air,Option,,,,,,,
-M743,Oil Skimmer ON,Coolant and air,Option,,,,,,,
-M745,Spindle Upper Nozzle Coolant ON,Coolant and air,Option,,,,,,,
-M747,Measuring Head Cleaning Air ON,Coolant and air,Option,,,,,,,
-M748,IMM Cleaning Air ON,Coolant and air,Option,,,,,,,
-M749,IMM Cleaning Air OFF,Coolant and air,Option,,,,,,,
-M750,IMM Cleaning Air ON Mode,Coolant and air,Option,,,,,,,
-M751,IMM Cleaning Air OFF Mode,Coolant and air,Option,,,,,,,
-M755,Telescopic Coolant ON,Coolant and air,Option,,,,,,,
-M756,Air Blow ON,Coolant and air,Option,,,,,,,
-M757,Telescopic Coolant OFF,Coolant and air,Option,,,,,,,
-M775,Tool Cleaning Air OFF,Coolant and air,Option,,,,,,,
-M776,Tool Cleaning Air ON,Coolant and air,Option,,,,,,,
-M790,Set Amount of Oil to Little (MQL),Coolant and air,Option,,,,,,,
-M791,Set Amount of Oil to Standard (MQL),Coolant and air,Option,,,,,,,
-M792,Set Amount of Oil to Large (MQL),Coolant and air,Option,,,,,,,
-M793,Set Mist Pressure to High (MQL),Coolant and air,Option,,,,,,,
-M794,Set Mist Pressure to Standard (MQL),Coolant and air,Option,,,,,,,
-M910,Workpiece Automatic Measuring Mode Cancel,Pallet and workpiece changer,Other machines,,,,,,,
-M911,Measuring Head Alarm Check,Measuring,Option,,,,,,,
-M912,Single Cutter Measuring Function,Measuring,Option,,,,,,,
-M919,Counting No. of Machined Parts,User I/O and other,Option,,,,,,,
-M920,Tool Length Measuring Data Read,Measuring,Option,,,,,,,
-M921,Tool Radius Measuring Data Read,Measuring,Option,,,,,,,
-M922,"M920, M921 Data Incremental Mode",User I/O and other,Option,,,,,,,
-M940,Auto End Due to Illegal Work Measurement,Measuring,Option,,,,,,,
-M941,MP7 Measuring Head Check,Measuring,Option,,,,,,,
-M946,Spindle Tool Pot No. Output,Tool change and tool data,Option,,,,,,,
-M947,Next Tool Pot No. Output,Tool change and tool data,Option,,,,,,,
-M948,M Code for ATC,Tool change and tool data,Option,,,,,,,
-M950,Non Contact Type Measurement Device Zero Set,Measuring,Option,,,,,,,
-M963,Measuring Probe Power OFF & Check,Measuring,Option,,,,,,,
-M964,Measuring Probe Power ON & Check,Measuring,Option,,,,,,,
-M965,Measuring Probe Power OFF,Measuring,Option,,,,,,,
-M966,Measuring Probe Power ON,Measuring,Option,,,,,,,
-M968,Cutting Condition Auto Select,User I/O and other,Option,,,,,,,
-M984,High Speed Counter Type Tool Measurement,Measuring,Option,,,,,,,
-M994,Rotary Axis Coordinate Calculate Function,Axis clamp and mirror,Option,,,,,,,
+M486,Tailstock Retract,Pallet and workpiece changer,Other machines,"Moves the tailstock back, away from the part.",M486,,,Listed in the M code list with no more detail.,,
+M487,Tailstock Advance,Pallet and workpiece changer,Other machines,"Moves the tailstock in, to hold the part.",M487,,,Listed in the M code list with no more detail.,,
+M492,Robot First Item Inspection Request,Pallet and workpiece changer,Other machines,"Checks the life of the spindle tool, then asks the robot to have the first part inspected.",M492,,,Only for a machine loaded by a robot.,,
+M548,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M548,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M549,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M549,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M550,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M550,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M551,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M551,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M552,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M552,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M553,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M553,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M554,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M554,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M555,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M555,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M556,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M556,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M557,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M557,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M558,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M558,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M559,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M559,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M580,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO1 off.,M580,,M580,UMDO1 is a spare wire on the machine for your own device. M581 turns it on.,,
+M581,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO1 on.,M581,,M581,"UMDO1 is a spare wire on the machine for your own device, such as a fixture clamp. What it does depends on how it was wired. Other outputs in the same group turn off. M580 turns it off.",,
+M582,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO2 off.,M582,,M582,UMDO2 is a spare wire on the machine for your own device. M583 turns it on.,,
+M583,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO2 on.,M583,,M583,"UMDO2 is a spare wire on the machine for your own device, such as a fixture clamp. What it does depends on how it was wired. Other outputs in the same group turn off. M582 turns it off.",,
+M584,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO3 off.,M584,,M584,UMDO3 is a spare wire on the machine for your own device. M585 turns it on.,,
+M585,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO3 on.,M585,,M585,"UMDO3 is a spare wire on the machine for your own device, such as a fixture clamp. What it does depends on how it was wired. Other outputs in the same group turn off. M584 turns it off.",,
+M586,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO4 off.,M586,,M586,UMDO4 is a spare wire on the machine for your own device. M587 turns it on.,,
+M587,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO4 on.,M587,,M587,"UMDO4 is a spare wire on the machine for your own device, such as a fixture clamp. What it does depends on how it was wired. Other outputs in the same group turn off. M586 turns it off.",,
+M588,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO5 off.,M588,,M588,UMDO5 is a spare wire on the machine for your own device. M589 turns it on.,,
+M589,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO5 on.,M589,,M589,"UMDO5 is a spare wire on the machine for your own device, such as a fixture clamp. What it does depends on how it was wired. Other outputs in the same group turn off. M588 turns it off.",,
+M590,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO6 off.,M590,,M590,UMDO6 is a spare wire on the machine for your own device. M591 turns it on.,,
+M591,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO6 on.,M591,,M591,"UMDO6 is a spare wire on the machine for your own device, such as a fixture clamp. What it does depends on how it was wired. Other outputs in the same group turn off. M590 turns it off.",,
+M592,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO7 off.,M592,,M592,UMDO7 is a spare wire on the machine for your own device. M593 turns it on.,,
+M593,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO7 on.,M593,,M593,"UMDO7 is a spare wire on the machine for your own device, such as a fixture clamp. What it does depends on how it was wired. Other outputs in the same group turn off. M592 turns it off.",,
+M594,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO8 off.,M594,,M594,UMDO8 is a spare wire on the machine for your own device. M595 turns it on.,,
+M595,M Code for Special User I/O Interface,User I/O and other,Option,Turns user output UMDO8 on.,M595,,M595,"UMDO8 is a spare wire on the machine for your own device, such as a fixture clamp. What it does depends on how it was wired. Other outputs in the same group turn off. M594 turns it off.",,
+M600,Pallet Change Sub M Code,Pallet and workpiece changer,Other machines,One step of the pallet change sub program.,M600,,,Used inside Makino's pallet change program only.,,
+M601,Axis Index Program End,Axis clamp and mirror,Option,Marks the end of a program that turned the table to another face.,M601,,,Used by Makino's cell programs.,,
+M602,Routine Function DNC Program End,User I/O and other,Option,Marks the end of a one-touch program sent by DNC.,M602,,,Normally not used.,,
+M603,Tool Retract End,Tool change and tool data,Option,Marks the start of a program that writes tool or setup data.,M603,,,Not for machining programs. Normally not used.,,
+M604,Work Chuck Clamp,Pallet and workpiece changer,Other machines,Closes the work chuck to hold the part.,M604,,M604,M605 opens it.,,
+M605,Work Chuck Unclamp,Pallet and workpiece changer,Other machines,Opens the work chuck to let the part go.,M605,,M605,Stop the spindle and be clear of the part first. M604 closes it.,,
+M608,Respective Load,User I/O and other,Option,"Loads the pallet that is ready, or the pallet number you put in #100.",M608,,"#100=2
+M466
+M608","M466 sends #100 to the machine. The axes must be at the pallet change position (G91 G30 P3) first. For V33, V56 and V77 machines.",,
+M609,Respective Unload,User I/O and other,Option,Puts the pallet on the table back in its storage place.,M609,,M609,"The axes must be at the pallet change position (G91 G30 P3) first. For V33, V56 and V77 machines.",,
+M612,Workpiece Change,Pallet and workpiece changer,Other machines,Swaps the finished part on the table with the next one.,M612,,M612,For machines with an automatic work changer.,,
+M613,Workpiece Unload,Pallet and workpiece changer,Other machines,Takes the part off the table and puts it in storage.,M613,,M613,For machines with an automatic work changer.,,
+M614,Workpiece Load,Pallet and workpiece changer,Other machines,Takes a part from storage and puts it on the table.,M614,,M614,For machines with an automatic work changer. M631 picks which part.,,
+M631,AWC Indexed Workpiece Select Command,Pallet and workpiece changer,Other machines,Picks which part the work changer (AWC) loads next.,M631 S_,S: part number in storage,"M631 S3
+M614",,,
+M638,ATC Shutter Close,Tool change and tool data,Option,Closes the tool changer (ATC) shutter.,M638,,,The tool change does this on its own.,,
+M639,ATC Shutter Open,Tool change and tool data,Option,Opens the tool changer (ATC) shutter.,M639,,,The tool change does this on its own.,,
+M661,ATC & B Axis Simultaneous Operation,Tool change and tool data,Other machines,"Changes the tool while the B axis is turning, to save time.",M661,,,M662 must follow to be sure both are done.,,
+M662,ATC & B Axis Simultaneous Operation Finish Confirm,Tool change and tool data,Other machines,Waits until the tool change and B axis move started by M661 are both done.,M662,,,Always goes with M661.,,
+M706,Angle Plate/Table Washing Coolant OFF,Coolant and air,Option,Turns off the coolant that washes the table or angle plate.,M706,,M706,,,
+M707,Angle Plate/Table Washing Coolant ON,Coolant and air,Option,Turns on the coolant that washes chips off the table or angle plate.,M707,,M707,M706 turns it off.,,
+M708,Additional Nozzle Coolant ON,Coolant and air,Option,Turns on the extra coolant nozzle.,M708,,M708,Turn off with M9.,,
+M709,Coolant Stop without DEN Waiting,Coolant and air,Option,"Turns all coolant off right away, without waiting for the move in the same block to end.",M709,,G0 Z2. M709,M9 waits for the move to end first. M709 saves a little time.,,
+M710,Mist Collector OFF,Coolant and air,Option,Turns the mist collector off.,M710,,M710,,,
+M711,Mist Collector ON,Coolant and air,Option,Turns the mist collector on.,M711,,M711,M710 turns it off.,,
+M722,Stylus Cleaning Air OFF,Coolant and air,Option,Turns off the air that cleans the probe tip.,M722,,M722,,,
+M723,Stylus Cleaning Air ON,Coolant and air,Option,Turns on the air that cleans the probe tip (stylus).,M723,,M723,Clean the tip before measuring. M722 turns it off.,,
+M732,Coolant Pressure Set 1,Coolant and air,Option,Turns coolant on at pressure setting 1.,M732,,M732,The pressure of each setting is set on the machine. Turn off with M9.,,
+M733,Coolant Pressure Set 2,Coolant and air,Option,Turns coolant on at pressure setting 2.,M733,,M733,The pressure of each setting is set on the machine. Turn off with M9.,,
+M734,Coolant Pressure Set 3,Coolant and air,Option,Turns coolant on at pressure setting 3.,M734,,M734,The pressure of each setting is set on the machine. Turn off with M9.,,
+M735,Coolant Pressure Set 4,Coolant and air,Option,Turns coolant on at pressure setting 4.,M735,,M735,The pressure of each setting is set on the machine. Turn off with M9.,,
+M736,Lighting ON,Maintenance and machine,Common,Turns the light inside the machine on.,M736,,M736,,M737,light
+M737,Lighting OFF,Maintenance and machine,Common,Turns the light inside the machine off.,M737,,M737,,M736,light
+M740,Inner Chip Conveyor OFF,Maintenance and machine,Option,Stops the chip conveyor inside the machine.,M740,,M740,,M741,chip conveyor
+M741,Inner Chip Conveyor ON,Maintenance and machine,Option,Starts the chip conveyor inside the machine.,M741,,M741,M740 stops it.,M740,chip conveyor
+M742,Oil Skimmer OFF,Coolant and air,Option,Turns the oil skimmer off.,M742,,M742,,,
+M743,Oil Skimmer ON,Coolant and air,Option,"Turns on the oil skimmer, which takes oil off the top of the coolant tank.",M743,,M743,M742 turns it off.,,
+M745,Spindle Upper Nozzle Coolant ON,Coolant and air,Option,Turns on the coolant nozzle above the spindle nose.,M745,,M745,Turn off with M9.,,
+M747,Measuring Head Cleaning Air ON,Coolant and air,Option,Blows air on the measuring head for one second to clean it.,M747,,,Used inside measuring macros.,,
+M748,IMM Cleaning Air ON,Coolant and air,Option,Turns the IMM cleaning air on.,M748,,M748,IMM is a Makino option. The manual does not explain the letters. M749 turns the air off.,,
+M749,IMM Cleaning Air OFF,Coolant and air,Option,Turns the IMM cleaning air off.,M749,,M749,"The manual's text says on, but the code's name is off and M748 is on.",,
+M750,IMM Cleaning Air ON Mode,Coolant and air,Option,IMM cleaning air comes on by itself whenever the program is running and the spindle is turning.,M750,,M750,M751 turns this off.,,
+M751,IMM Cleaning Air OFF Mode,Coolant and air,Option,Ends M750. The IMM cleaning air no longer comes on by itself.,M751,,M751,,,
+M755,Telescopic Coolant ON,Coolant and air,Option,Turns on the coolant from the telescopic nozzle.,M755,,M755,M757 turns it off.,,
+M756,Air Blow ON,Coolant and air,Option,Turns the air blow on.,M756,,M756,The M code list names no off code for it. M9 is the usual one.,,
+M757,Telescopic Coolant OFF,Coolant and air,Option,Turns off the coolant from the telescopic nozzle.,M757,,M757,,,
+M775,Tool Cleaning Air OFF,Coolant and air,Option,Turns off the air that cleans the tool at the measuring unit.,M775,,,For the measuring unit that checks tools while they turn.,,
+M776,Tool Cleaning Air ON,Coolant and air,Option,Turns on the air that cleans the tool at the measuring unit.,M776,,,For the measuring unit that checks tools while they turn. M775 turns it off.,,
+M790,Set Amount of Oil to Little (MQL),Coolant and air,Option,Sets a small amount of oil for MQL.,M790,,M790,MQL is a fine oil mist used in place of flood coolant.,,
+M791,Set Amount of Oil to Standard (MQL),Coolant and air,Option,Sets the normal amount of oil for MQL.,M791,,M791,MQL is a fine oil mist used in place of flood coolant.,,
+M792,Set Amount of Oil to Large (MQL),Coolant and air,Option,Sets a large amount of oil for MQL.,M792,,M792,MQL is a fine oil mist used in place of flood coolant.,,
+M793,Set Mist Pressure to High (MQL),Coolant and air,Option,Sets high mist pressure for MQL.,M793,,M793,MQL is a fine oil mist used in place of flood coolant.,,
+M794,Set Mist Pressure to Standard (MQL),Coolant and air,Option,Sets normal mist pressure for MQL.,M794,,M794,MQL is a fine oil mist used in place of flood coolant.,,
+M910,Workpiece Automatic Measuring Mode Cancel,Pallet and workpiece changer,Other machines,Ends automatic part measuring mode (M31).,M910,,,Used inside Makino's measuring macros.,,
+M911,Measuring Head Alarm Check,Measuring,Option,Checks the part probe. Alarms if its battery is low or it is not on.,M911,,M911,Run it before a measuring cycle.,,
+M912,Single Cutter Measuring Function,Measuring,Option,Turns on finding one cutting edge at a time while measuring a tool with several edges.,M912 S_,"S: 1 = by touch (electric contact), 2 = by the interrupt signal. Leave S out to end the mode","M912 S1
+M912",Used inside tool measuring macros.,,
+M919,Counting No. of Machined Parts,User I/O and other,Option,Adds to or takes away from the tool life count of the spindle tool.,M919 S_,S: how much to add or take away (1 if left out),M919 S1,Machine parameter 1019 picks add or take away.,,
+M920,Tool Length Measuring Data Read,Measuring,Option,Writes the length in #100 to the tool data page and sets length wear to 0.,M920,,"#100=measured length
+#109=0
+M920
+G53","#109 picks the tool: 0 = the one in the spindle, or a tool number. Used inside tool measuring macros. Not for machines that use PTN tool management.",,
+M921,Tool Radius Measuring Data Read,Measuring,Option,Writes the radius in #100 to the tool data page and sets radius wear to 0.,M921,,"#100=measured radius
+#109=0
+M921
+G53","#109 picks the tool: 0 = the one in the spindle, or a tool number. Used inside tool measuring macros. Not for machines that use PTN tool management.",,
+M922,"M920, M921 Data Incremental Mode",User I/O and other,Option,"Makes the next M920 or M921 add #100 to the old value, not replace it.",M922,,"#100=.002
+#109=0
+M922
+M920
+G53",Works one time only.,,
+M940,Auto End Due to Illegal Work Measurement,Measuring,Option,"Handles a bad part measurement: alarm, call the operator, or skip the part (auto reject).",M940,,,"Unlike M34, it does not mark the last tool as broken. Used inside part measuring macros.",,
+M941,MP7 Measuring Head Check,Measuring,Option,Checks the MP7 part probe and writes its state to macro variables.,M941,,,Used inside measuring macros to see if the probe is on and touching.,,
+M946,Spindle Tool Pot No. Output,Tool change and tool data,Option,Writes the pot number of the spindle tool to #1032.,M946,,"M946
+G53
+#100=#1032
+M463",G53 stops read-ahead so the value is fresh. End with M463.,,
+M947,Next Tool Pot No. Output,Tool change and tool data,Option,Writes the pot number of the next tool to #1032.,M947,,"M947
+G53
+#100=#1032
+M463",G53 stops read-ahead so the value is fresh. End with M463.,,
+M948,M Code for ATC,Tool change and tool data,Option,One step of Makino's tool change program (ATC).,M948,,,Used only inside the tool change macro. The manual gives no more detail. Never program it alone.,,
+M950,Non Contact Type Measurement Device Zero Set,Measuring,Option,Sets zero on the non-contact tool measuring unit.,M950,,,Used inside tool measuring macros.,,
+M963,Measuring Probe Power OFF & Check,Measuring,Option,"Turns the part probe off, waits 2 seconds and checks that it is off.",M963,,M963,M965 does the same without the check.,,
+M964,Measuring Probe Power ON & Check,Measuring,Option,"Turns the part probe on, waits 2 seconds and checks that it is on.",M964,,M964,M966 does the same without the check.,,
+M965,Measuring Probe Power OFF,Measuring,Option,Turns the part probe off without checking it.,M965,,M965,,,
+M966,Measuring Probe Power ON,Measuring,Option,Turns the part probe on without checking it.,M966,,M966,,,
+M968,Cutting Condition Auto Select,User I/O and other,Option,Picks cutting conditions automatically for Makino's FF-PATH software.,M968,,,Used inside the FF-PATH macro only.,,
+M984,High Speed Counter Type Tool Measurement,Measuring,Option,Measures a tool with the high speed counter type of measuring unit.,M984,,,Used inside tool measuring macros only.,,
+M994,Rotary Axis Coordinate Calculate Function,Axis clamp and mirror,Option,Works out where the part zero moves to when a rotary axis turns.,M994,,,Used inside Makino's rotary axis macro only.,,
