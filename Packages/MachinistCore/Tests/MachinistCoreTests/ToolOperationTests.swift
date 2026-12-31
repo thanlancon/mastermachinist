@@ -68,7 +68,7 @@ final class ToolOperationTests: XCTestCase {
     func testBackupKeepsTheOperationAndSearchFindsIt() throws {
         var tool = ToolSnapshot(id: UUID(), kind: .endMill, name: "Half", diameterInches: 0.5, fluteCount: 3)
         tool.materials = [
-            MaterialSnapshot(id: UUID(), name: "6061", surfaceFeetPerMinute: 1000, operation: "facing"),
+            MaterialSnapshot(id: UUID(), name: "6061", surfaceFeetPerMinute: 1000, operation: "facing", machineID: "default-TRM20"),
             MaterialSnapshot(id: UUID(), name: "6061", surfaceFeetPerMinute: 900, sortIndex: 1),
         ]
         let library = LibrarySnapshot(tools: [tool])
@@ -76,6 +76,8 @@ final class ToolOperationTests: XCTestCase {
         XCTAssertEqual(json.tools.first?.materials.map(\.operation), ["facing", ""])
         let csv = try BackupCodec.decodeCSV(BackupCodec.encodeCSV(library))
         XCTAssertEqual(csv.tools.first?.materials.map(\.operation), ["facing", ""])
+        XCTAssertEqual(json.tools.first?.materials.map(\.machineID), ["default-TRM20", ""])
+        XCTAssertEqual(csv.tools.first?.materials.map(\.machineID), ["default-TRM20", ""])
         XCTAssertTrue(LibraryText.matches(tool, query: "facing"))
         XCTAssertFalse(LibraryText.matches(tool, query: "slot"))
     }

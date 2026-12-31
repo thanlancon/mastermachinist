@@ -363,7 +363,7 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(tap.toolType, .threadMill, "A thread milling tap shows as a Thread mill")
     }
 
-    /// A 1.32 or 1.33 (V6) store opens with V7: sizes and speeds stay, and materials have no operation yet.
+    /// A 1.32 or 1.33 (V6) store opens with V7: sizes and speeds stay, and materials have no operation or machine yet.
     func testV6StoreOpensWithV7KeepingSpeeds() throws {
         let folder = try makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -399,6 +399,7 @@ final class MigrationTests: XCTestCase {
         XCTAssertEqual(material.sourceMaterialID, "al-6061")
         XCTAssertEqual(material.operationRaw, "")
         XCTAssertNil(material.operation)
+        XCTAssertEqual(material.machineID, "")
         material.operationRaw = "finish"
         XCTAssertEqual(material.title, "6061 · Finish")
         material.operationRaw = "slot"

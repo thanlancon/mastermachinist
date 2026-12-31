@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 import MachinistCore
 
-/// A tool in the Library. Schema V7 (1.34): each material can name its operation. Since V6 (1.32): kind text holds an NX tool type, and specs hold its sizes. Every value is the tool's own copy; nothing links to a chart.
+/// A tool in the Library. Schema V7 (1.34): each material can name its operation and machine. Since V6 (1.32): kind text holds an NX tool type, and specs hold its sizes. Every value is the tool's own copy; nothing links to a chart.
 /// DOC, WOC, and peck live on each material. A tap saves a thread percent, and its drills are worked out from it.
 @Model
 final class SDTool {
@@ -209,6 +209,8 @@ final class SDMaterial {
     var sourceMaterialID: String = ""
     /// The operation its speeds are for (V7), a ToolOperation raw value. Empty when none.
     var operationRaw: String = ""
+    /// The Machines list id of the machine its speeds are for (V7). Empty for any machine.
+    var machineID: String = ""
 
     /// The operation, when the tool's type can do it.
     var operation: ToolOperation? { tool?.toolType.operation(saved: operationRaw) }
@@ -251,7 +253,8 @@ final class SDMaterial {
             peckInches: peckInches,
             threadPercent: threadPercent,
             sourceID: sourceMaterialID,
-            operation: operationRaw
+            operation: operationRaw,
+            machineID: machineID
         )
     }
 
@@ -269,6 +272,7 @@ final class SDMaterial {
         threadPercent = snapshot.threadPercent
         sourceMaterialID = snapshot.sourceID
         operationRaw = snapshot.operation
+        machineID = snapshot.machineID
     }
 }
 

@@ -86,6 +86,8 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var sourceID: String
     /// The operation these speeds are for, as a ToolOperation raw value (1.34). Empty when none.
     public var operation: String
+    /// The Machines list id of the machine these speeds are for (1.34). Empty for any machine.
+    public var machineID: String
     /// A tap drill read from a backup made before 1.7. The tool turns it into a thread percent. Never written.
     var legacyTapDrillInches: Double?
 
@@ -102,7 +104,8 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         peckInches: Double = 0,
         threadPercent: Double? = nil,
         sourceID: String = "",
-        operation: String = ""
+        operation: String = "",
+        machineID: String = ""
     ) {
         self.id = id
         self.name = name
@@ -117,12 +120,13 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         self.threadPercent = threadPercent
         self.sourceID = sourceID
         self.operation = operation
+        self.machineID = machineID
         self.legacyTapDrillInches = nil
     }
 
     enum CodingKeys: String, CodingKey {
         case id, name, group, surfaceFeetPerMinute, chipInches, notes, sortIndex
-        case depthOfCutInches, widthOfCutInches, peckInches, threadPercent, sourceID, operation
+        case depthOfCutInches, widthOfCutInches, peckInches, threadPercent, sourceID, operation, machineID
     }
 
     /// Names used by backups from 1.0 to 1.6.
@@ -146,6 +150,7 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         threadPercent = try values.decodeIfPresent(Double.self, forKey: .threadPercent)
         sourceID = try values.decodeIfPresent(String.self, forKey: .sourceID) ?? ""
         operation = try values.decodeIfPresent(String.self, forKey: .operation) ?? ""
+        machineID = try values.decodeIfPresent(String.self, forKey: .machineID) ?? ""
         if threadPercent == nil {
             let current = try legacy.decodeIfPresent(Double.self, forKey: .tapDrillInches)
             let older = try legacy.decodeIfPresent(Double.self, forKey: .drillInches)
@@ -171,6 +176,7 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         try values.encodeIfPresent(threadPercent, forKey: .threadPercent)
         if !sourceID.isEmpty { try values.encode(sourceID, forKey: .sourceID) }
         if !operation.isEmpty { try values.encode(operation, forKey: .operation) }
+        if !machineID.isEmpty { try values.encode(machineID, forKey: .machineID) }
     }
 }
 
@@ -810,7 +816,7 @@ public enum BackupCodec {
         "material_doc_in", "material_woc_in", "material_peck_in", "material_thread_percent",
         "material_notes", "sort_index",
         "created_at", "updated_at", "default_unit",
-        "tool_material", "material_source", "specs", "material_operation",
+        "tool_material", "material_source", "specs", "material_operation", "material_machine",
     ]
 
     public static func encodeCSV(_ snapshot: LibrarySnapshot) -> String {
@@ -846,6 +852,7 @@ public enum BackupCodec {
                     row["material_thread_percent"] = material.threadPercent.map(number) ?? ""
                     row["material_source"] = material.sourceID
                     row["material_operation"] = material.operation
+                    row["material_machine"] = material.machineID
                 }
                 lines.append(emit(row))
             }
@@ -958,7 +965,8 @@ public enum BackupCodec {
                     peckInches: double(row["material_peck_in", default: ""]),
                     threadPercent: optionalDouble(row["material_thread_percent", default: ""]),
                     sourceID: row["material_source", default: ""],
-                    operation: row["material_operation", default: ""]
+                    operation: row["material_operation", default: ""],
+                    machineID: row["material_machine", default: ""]
                 )
                 if material.threadPercent == nil {
                     material.legacyTapDrillInches = optionalDouble(field(row, "material_tap_drill_in", "material_drill_in"))

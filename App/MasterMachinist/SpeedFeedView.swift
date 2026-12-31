@@ -238,6 +238,7 @@ struct SpeedFeedScreen: View {
     private func pick(savedMaterial id: UUID?) {
         change { next in
             next.fit = false
+            if let material = materialTool?.materials.first(where: { $0.id == id }) { next.useMachine(of: material) }
             guard kind == .lathe else {
                 next.toolMaterialID = id
                 return
@@ -319,7 +320,14 @@ struct SpeedFeedScreen: View {
 
     private func machineRow(_ id: String?, _ name: String) -> some View {
         Button {
-            change { $0.machineID = id }
+            change { next in
+                next.machineID = id
+                // The same material and operation saved for this machine has its own numbers: use those.
+                if let id, let current = toolMaterial, current.machineID != id,
+                   let match = materialTool?.materials.first(where: { $0.machineID == id && $0.title == current.title }) {
+                    if kind == .mill { next.toolMaterialID = match.id } else { next.latheMaterialID = match.id }
+                }
+            }
         } label: {
             HStack {
                 Text(name).foregroundStyle(Theme.label)
@@ -453,7 +461,7 @@ struct SpeedFeedScreen: View {
                     )) {
                         Text("None").tag(UUID?.none)
                         ForEach(list) { material in
-                            Text(material.title).tag(UUID?.some(material.id))
+                            Text(store.title(material)).tag(UUID?.some(material.id))
                         }
                     }
                     .accessibilityIdentifier("sf-material")
@@ -1365,6 +1373,13 @@ struct SpeedFeedInfoSheet: View {
 }
 
 extension SpeedFeedState {
+    /// Picks the machine a saved material is for. A material for any machine leaves the machine alone.
+    mutating func useMachine(of material: SDMaterial?) {
+        guard let material, let machine = FeedsStore.shared.machine(for: material),
+              SpeedFeedMachineKind.of(machine.type) == kind else { return }
+        machineID = machine.id
+    }
+
     /// The state after picking a My Tools tool. A mill tool (or a lathe drill) becomes the picked tool with its first
     /// material and sets the operation. A lathe tool switches to Lathe and its operation, sets the insert and the
     /// nose radius, and picks its first saved material, or the first one saved for `wanted` when that cut is given.
@@ -1384,8 +1399,10 @@ extension SpeedFeedState {
                 next.thread.side = tool.toolType.isInside ? .inside : .outside
             }
             next.latheToolID = tool.id
-            let picked = materials.first { tool.toolType.latheCut(for: $0.operation) == wanted } ?? materials.first
+            let fitting = materials.filter { wanted == nil || tool.toolType.latheCut(for: $0.operation) == wanted }
+            let picked = fitting.first { $0.machineID == next.machineID } ?? fitting.first ?? materials.first
             next.latheMaterialID = picked?.id
+            next.useMachine(of: picked)
             next.latheCut = wanted ?? tool.toolType.latheCut(for: picked?.operation) ?? cut
             // Typed values for this cut would hide the tool's own numbers. The part's diameter and length stay.
             for field in [SpeedFeedField.surfaceSpeed, .feedPerRev, .depthOfCut, .noseRadius, .rpm] { next.setTyped(field, nil) }
@@ -1398,7 +1415,10 @@ extension SpeedFeedState {
         next.kind = .mill
         next.toolID = tool.id
         next.millCut = MillCut.of(tool.kind, tapType: tool.tapType)
-        next.toolMaterialID = materials.first?.id
+        // A material saved for the machine already picked comes first.
+        let picked = materials.first { $0.machineID == next.machineID } ?? materials.first
+        next.toolMaterialID = picked?.id
+        next.useMachine(of: picked)
         if tool.kind == .tap {
             next.thread = ThreadEntry(standard: tool.threadSeries?.family == .metric ? .metric : .imperial, side: .inside, sizeID: nil)
         }

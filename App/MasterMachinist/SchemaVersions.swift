@@ -799,7 +799,7 @@ enum MasterMachinistMigrationPlan: SchemaMigrationPlan {
         [v1ToV2, v2ToV3, v3ToV4, v4ToV5, v5ToV6, v6ToV7]
     }
 
-    /// V7 only adds a material's operation (empty by default).
+    /// V7 only adds a material's operation and machine (empty by default).
     static let v6ToV7 = MigrationStage.lightweight(
         fromVersion: MasterMachinistSchemaV6.self,
         toVersion: MasterMachinistSchemaV7.self

@@ -54,7 +54,7 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(ipm.value as? String, "48.90")
         // From RPM: SFM and IPM follow. The number pad covers the RPM row, so move the form up first.
         let rowStart = sfm.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-        rowStart.press(forDuration: 0.05, thenDragTo: rowStart.withOffset(CGVector(dx: 0, dy: -120)))
+        rowStart.press(forDuration: 0.05, thenDragTo: rowStart.withOffset(CGVector(dx: 0, dy: -180)))
         replaceText(rpm, "5000")
         hideKeyboard(app)
         XCTAssertEqual(sfm.value as? String, "800.0", "Typing RPM alone should not change SFM")
@@ -585,6 +585,7 @@ final class SmokeUITests: XCTestCase {
             XCTAssertTrue(aluminum.waitForExistence(timeout: 5))
             aluminum.tap()
             pickMaterialOperation(operation, in: app)
+            if operation == "Slot" { pickFromForm("material-machine", "TRM20", in: app) }
             capture("op-1-form-\(operation)", app: app)
             XCTAssertTrue(scrollTo(woc, in: app), "No WOC")
             XCTAssertEqual(doc.value as? String, depth, "\(operation) DOC")
@@ -592,19 +593,26 @@ final class SmokeUITests: XCTestCase {
             XCTAssertTrue(tap(app.buttons["save-material"], until: addMaterial), "The material was not saved")
         }
         let facing = app.buttons["tool-material-Aluminum 6061-T6 · Facing"]
-        let slot = app.buttons["tool-material-Aluminum 6061-T6 · Slot"]
+        let slot = app.buttons["tool-material-Aluminum 6061-T6 · Slot · TRM20"]
         XCTAssertTrue(facing.waitForExistence(timeout: 5), "No Facing row")
         XCTAssertTrue(slot.exists, "No Slot row")
         capture("op-2-tool-page", app: app)
 
         // Typed numbers are kept when the operation changes.
         XCTAssertTrue(tap(slot, until: app.textFields["field-SFM"]))
-        replaceText(app.textFields["field-SFM"], "800")
+        replaceText(app.textFields["field-SFM"], "2000")
         hideKeyboard(app)
         app.buttons["calc-SFM"].tap()
+        // 15,279 RPM is past the TRM20's 10,000: one tap holds it there.
+        let hold = app.buttons["material-use-max-rpm"]
+        XCTAssertTrue(hold.waitForExistence(timeout: 5), "No warning past the machine's max RPM")
+        capture("op-3-over-max", app: app)
+        hold.tap()
+        XCTAssertTrue(waitForGone(hold, timeout: 5), "The RPM was not held at the machine's max")
+        XCTAssertEqual(app.textFields["field-RPM"].value as? String, "10000")
         pickMaterialOperation("Adaptive", in: app)
         XCTAssertTrue(app.staticTexts["material-kept-numbers"].waitForExistence(timeout: 5), "No note that the numbers were kept")
-        XCTAssertEqual(app.textFields["field-SFM"].value as? String, "800")
+        XCTAssertEqual(app.textFields["field-SFM"].value as? String, "1309.0")
         capture("op-3-kept-numbers", app: app)
         app.buttons["Cancel"].firstMatch.tap()
 
@@ -619,20 +627,26 @@ final class SmokeUITests: XCTestCase {
         let picker = app.descendants(matching: .any)["sf-material"].firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 5), "No material picker")
         picker.tap()
-        let slotItem = app.buttons["Aluminum 6061-T6 · Slot"].firstMatch
+        let slotItem = app.buttons["Aluminum 6061-T6 · Slot · TRM20"].firstMatch
         XCTAssertTrue(slotItem.waitForExistence(timeout: 5), "No Slot in the material picker")
         capture("op-4-speed-feed-picker", app: app)
         slotItem.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'sf-chip-material' AND label CONTAINS 'Slot'")).firstMatch.waitForExistence(timeout: 5), "Slot was not picked")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'sf-chip-machine' AND label CONTAINS 'TRM20'")).firstMatch.waitForExistence(timeout: 5), "The material's machine was not picked")
+        capture("op-5-speed-feed-machine", app: app)
     }
 
     /// Opens the Operation drop-down on the material form and picks one.
     private func pickMaterialOperation(_ name: String, in app: XCUIApplication) {
-        let menu = app.descendants(matching: .any)["material-operation"].firstMatch
-        XCTAssertTrue(menu.waitForExistence(timeout: 5), "No Operation on the material form")
+        pickFromForm("material-operation", name, in: app)
+    }
+
+    private func pickFromForm(_ identifier: String, _ name: String, in app: XCUIApplication) {
+        let menu = app.descendants(matching: .any)[identifier].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "No \(identifier) on the material form")
         menu.tap()
         let item = app.buttons[name].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "No \(name) in the Operation list")
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "No \(name) in the \(identifier) list")
         item.tap()
     }
 

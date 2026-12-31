@@ -125,7 +125,7 @@ struct ToolDetailView: View {
                         materialRow(material, tool: tool, unit: unit)
                     }
                     .foregroundStyle(Theme.label)
-                    .accessibilityIdentifier("tool-material-\(material.title)")
+                    .accessibilityIdentifier("tool-material-\(FeedsStore.shared.title(material))")
                 }
                 Button {
                     addingMaterial = true
@@ -309,7 +309,8 @@ struct ToolDetailView: View {
                 columns.append(ShopFormat.percent(material.threadPercent ?? tool.threadPercent, locale: .current))
             }
         }
-        if let operation = material.operation { spoken.insert(operation.title, at: 1) }
+        let use = FeedsStore.shared.useLine(material)
+        if !use.isEmpty { spoken.insert(use, at: 1) }
         let cuts = cutLine(material, tool: tool, unit: unit)
         if !cuts.isEmpty { spoken.append(cuts) }
         if tool.kind == .tap, let percent = material.threadPercent {
@@ -320,8 +321,9 @@ struct ToolDetailView: View {
                 Text(material.name.isEmpty ? "Material" : material.name)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                if let operation = material.operation {
-                    Text(operation.title)
+                if !use.isEmpty {
+                    Text(use)
+                        .lineLimit(1)
                         .font(.caption)
                         .foregroundStyle(Theme.secondary)
                 }

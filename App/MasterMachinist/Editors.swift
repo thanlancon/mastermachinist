@@ -482,6 +482,8 @@ final class MaterialEditorModel: ObservableObject {
     @Published private(set) var operation: ToolOperation?
     /// True after changing the operation of a material whose numbers were typed: they were kept.
     @Published private(set) var keptNumbers = false
+    /// The Machines list id these speeds are for. Empty for any machine.
+    @Published var machineID: String
     let toolType: ToolType
     let toolMaterial: CutToolMaterial
     @Published var name: String
@@ -525,6 +527,7 @@ final class MaterialEditorModel: ObservableObject {
         sourceID = existing?.sourceMaterialID ?? ""
         toolMaterial = tool.toolMaterial
         toolType = tool.toolType
+        machineID = existing?.machineID ?? ""
         operation = existing == nil ? tool.toolType.operations.first : tool.toolType.operation(saved: existing?.operationRaw ?? "")
         name = existing?.name ?? ""
         notes = existing?.notes ?? ""
@@ -671,6 +674,13 @@ final class MaterialEditorModel: ObservableObject {
         refresh(keeping: nil)
     }
 
+    /// Holds the RPM at a machine's maximum. Surface speed and feed follow at the same chip load.
+    func hold(rpm limit: Double) {
+        rpm = limit
+        calculate(from: .rpm)
+        showingDefaults = false
+    }
+
     /// Save calculates from the last typed field, so a typed value is never silently dropped.
     func calculatePending() {
         guard !pending.isEmpty else { return }
@@ -715,7 +725,8 @@ final class MaterialEditorModel: ObservableObject {
             peckInches: kind == .drill ? Self.inches(peck, unit: unit) : 0,
             threadPercent: kind == .tap && useOwnPercent ? threadPercent : nil,
             sourceID: sourceID,
-            operation: operation?.rawValue ?? ""
+            operation: operation?.rawValue ?? "",
+            machineID: machineID
         )
     }
 }
@@ -742,19 +753,38 @@ struct MaterialEditorView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Name", text: $model.name)
-                        .accessibilityIdentifier("material-name")
+                    HStack {
+                        TextField("Name", text: $model.name)
+                            .accessibilityIdentifier("material-name")
+                        if !model.group.isEmpty {
+                            Text(model.group).font(.footnote).foregroundStyle(Theme.secondary).lineLimit(1)
+                        }
+                    }
                     Button("Choose from the Materials list") { showMaterials = true }
                         .accessibilityIdentifier("material-choose")
-                    if !model.group.isEmpty {
-                        Text(model.group).font(.footnote).foregroundStyle(Theme.secondary)
-                    }
                     if !model.toolType.operations.isEmpty {
                         Picker("Operation", selection: Binding(get: { model.operation }, set: { model.choose($0, source: source?.values) })) {
                             if model.operation == nil { Text("None").tag(ToolOperation?.none) }
                             ForEach(model.toolType.operations) { Text($0.title).tag(ToolOperation?.some($0)) }
                         }
                         .accessibilityIdentifier("material-operation")
+                    }
+                    if !machines.isEmpty {
+                        Picker("Machine", selection: Binding(get: { machine?.id ?? "" }, set: { model.machineID = $0 })) {
+                            Text("Any machine").tag("")
+                            ForEach(machines) { Text(FeedsStore.name($0)).tag($0.id) }
+                        }
+                        .accessibilityIdentifier("material-machine")
+                    }
+                    if let machine, tool.kind != .turning, machine.limits.maxRPM > 0, model.rpm > machine.limits.maxRPM {
+                        Button {
+                            model.hold(rpm: machine.limits.maxRPM)
+                        } label: {
+                            Label("Over this machine's max. Use \(SpeedFeedText.rpm(machine.limits.maxRPM)) RPM", systemImage: "exclamationmark.triangle.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(.red)
+                        }
+                        .accessibilityIdentifier("material-use-max-rpm")
                     }
                     Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
                         Text("Inch").tag(UnitSystem.inch)
@@ -892,6 +922,17 @@ struct MaterialEditorView: View {
     private var source: CutMaterial? {
         ToolSpeedDefaultsMath.source(id: model.sourceID, name: model.name, in: feeds.book)
     }
+
+    /// The Library > Machines that run this tool: mills for mill tools, lathes for lathe tools.
+    private var machines: [MachineProfile] {
+        let lathe = tool.toolType.machine == .lathe
+        return feeds.bench.machines
+            .filter { (SpeedFeedMachineKind.of($0.type) == .lathe) == lathe }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The picked machine. Nil for any machine, or when it was deleted.
+    private var machine: MachineProfile? { machines.first { $0.id == model.machineID } }
 
     /// The Materials list, grouped like the Library's Materials screen, filtered by the search.
     private var materialGroups: [(String, [CutMaterial])] {
