@@ -665,6 +665,56 @@ final class SmokeUITests: XCTestCase {
         capture("op-5-speed-feed-machine", app: app)
     }
 
+    /// Typed numbers on Speed & Feed become a new tool, then a second save replaces them.
+    func testSaveToTool() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launch()
+        app.tabBars.buttons["CNC"].tap()
+        let section = app.buttons["cnc-speedFeed"]
+        XCTAssertTrue(section.waitForExistence(timeout: 5), "No Speed & Feed on CNC")
+        section.tap()
+        clearAndType(app.textFields["field-Diameter"], "0.5", in: app)
+        clearAndType(app.textFields["field-Flutes"], "4", in: app)
+        clearAndType(app.textFields["field-Surface speed"], "1000", in: app)
+        clearAndType(app.textFields["field-Chip load"], "0.004", in: app)
+        if app.buttons["keyboard-done"].exists { app.buttons["keyboard-done"].firstMatch.tap() }
+
+        let save = app.buttons["sf-save-to-tool"]
+        XCTAssertTrue(scrollTo(save, in: app), "No Save to tool button")
+        let confirm = app.buttons["save-tool-confirm"]
+        XCTAssertTrue(tap(save, until: confirm), "Save to tool did not open")
+        XCTAssertFalse(confirm.isEnabled, "It should ask for a material first")
+        let material = app.textFields["save-tool-material"]
+        material.tap()
+        material.typeText("6061")
+        hideKeyboard(app)
+        pickFromForm("save-tool-operation", "Facing", in: app)
+        capture("save-1-new-tool", app: app)
+        XCTAssertEqual(confirm.label, "Save")
+        confirm.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'sf-chip-material' AND label CONTAINS 'Facing'")).firstMatch.waitForExistence(timeout: 10), "The saved material was not picked")
+        XCTAssertEqual(app.staticTexts["sf-tile-rpm"].label, "7,639")
+        capture("save-2-saved", app: app)
+
+        // A new speed for the same material and operation replaces the old one.
+        let speed = app.textFields["field-Surface speed"]
+        XCTAssertTrue(scrollTo(speed, in: app), "No Surface speed")
+        typeNumber(speed, "800", shows: "800", in: app)
+        XCTAssertTrue(scrollTo(save, in: app), "No Save to tool button")
+        XCTAssertTrue(tap(save, until: confirm), "Save to tool did not open again")
+        XCTAssertEqual(confirm.label, "Replace")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '1000' AND label CONTAINS '800'")).firstMatch.waitForExistence(timeout: 5), "Old and new speeds are not side by side")
+        capture("save-3-replace", app: app)
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'sf-tile-rpm' AND label == '6,112'")).firstMatch.waitForExistence(timeout: 10), "The new speed is not in use")
+
+        // One tool with one material in My Tools.
+        goToLibrary("tools", in: app)
+        XCTAssertTrue(app.staticTexts["0.5 in end mill"].waitForExistence(timeout: 5), "The new tool is not in My Tools")
+        capture("save-4-my-tools", app: app)
+    }
+
     /// Opens the Operation drop-down on the material form and picks one.
     private func pickMaterialOperation(_ name: String, in app: XCUIApplication) {
         pickFromForm("material-operation", name, in: app)
@@ -1244,8 +1294,11 @@ final class SmokeUITests: XCTestCase {
         // A row can exist while it is still under the floating tab bar, where a tap would hit the tab bar.
         // Speed & Feed keeps its top part pinned; a list row can slide under it and still count as hittable.
         let header = app.descendants(matching: .any)["sf-header"].firstMatch
+        let found = element.waitForExistence(timeout: 2)
+        // Looked up once: it searches everything on screen, and on a slow simulator it timed out when repeated after each drag.
+        let hasHeader = header.exists
         func underHeader() -> Bool {
-            guard header.exists, element.exists else { return false }
+            guard hasHeader, element.exists else { return false }
             if !element.identifier.isEmpty,
                header.descendants(matching: .any).matching(identifier: element.identifier).count > 0 { return false }
             return element.frame.minY < header.frame.maxY + 2
@@ -1254,9 +1307,11 @@ final class SmokeUITests: XCTestCase {
             guard element.exists, element.isHittable, !underHeader() else { return false }
             let bar = app.tabBars.firstMatch
             guard bar.exists, bar.frame.height > 0 else { return true }
+            // Behind a sheet the tab bar still exists but covers nothing; without this every scroll in a sheet runs to the end.
+            guard bar.buttons.firstMatch.isHittable else { return true }
             return element.frame.maxY < bar.frame.minY - 4
         }
-        if element.waitForExistence(timeout: 2) && clear() { return true }
+        if found && clear() { return true }
         let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
         // Short drags, so a row near the top is not scrolled past (rows off screen are not loaded).
         for _ in 0..<40 {

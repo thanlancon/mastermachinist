@@ -14,6 +14,9 @@ struct SpeedFeedScreen: View {
     @State private var open: Set<Chip> = []
     @State private var info: SpeedFeedField?
     @State private var addingMaterial: SDTool?
+    @State private var savingToTool = false
+    /// "Saved to Half carbide", until something changes.
+    @State private var savedNote: String?
 
     enum Chip: String, Hashable { case machine, tool, material }
 
@@ -69,6 +72,7 @@ struct SpeedFeedScreen: View {
             inputSections(r, result)
             if let result { loadSection(r, result) }
             if kind == .lathe, let result, result.rpm > 0 { programSection(r, result) }
+            saveSection(r, result)
             Section {
                 ForEach(result?.warnings ?? [], id: \.self) { warning in
                     Label(warning, systemImage: "exclamationmark.triangle.fill")
@@ -112,6 +116,14 @@ struct SpeedFeedScreen: View {
         .sheet(item: $addingMaterial) { tool in
             MaterialEditorView(tool: tool, existing: nil, unit: unit)
         }
+        .sheet(isPresented: $savingToTool) {
+            if let numbers = SpeedFeedSaved(input: r.input, result: result) {
+                SpeedFeedSaveView(input: r.input, numbers: numbers, thread: r.thread,
+                                  toolMaterial: tool?.toolMaterial ?? state.insert, unit: unit,
+                                  tools: tools.filter { $0.toolType.runs(r.input) }, tool: tool ?? latheTool,
+                                  saved: toolMaterial, materialName: bookMaterial?.values.name ?? "", machineID: state.machineID, onSave: usedSaved)
+            }
+        }
         .onAppear(perform: fixPicks)
         .task { store.absorbManufacturers(tools.map(\.maker)) }
     }
@@ -119,7 +131,45 @@ struct SpeedFeedScreen: View {
     private func change(_ edit: (inout SpeedFeedState) -> Void) {
         var next = store.speedFeed
         edit(&next)
-        if next != store.speedFeed { store.speedFeed = next }
+        if next != store.speedFeed {
+            store.speedFeed = next
+            savedNote = nil
+        }
+    }
+
+    private func saveSection(_ r: SpeedFeedResolved, _ result: SpeedFeedResult?) -> some View {
+        Section {
+            Button {
+                savingToTool = true
+            } label: {
+                Text("Save to tool")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+            }
+            .disabled(SpeedFeedSaved(input: r.input, result: result) == nil)
+            .accessibilityIdentifier("sf-save-to-tool")
+        } footer: {
+            if let savedNote {
+                Text(savedNote).accessibilityIdentifier("sf-saved-note")
+            }
+        }
+    }
+
+    /// After saving, the screen shows the tool and material just saved. The part's own sizes stay typed.
+    private func usedSaved(_ tool: SDTool, _ material: SDMaterial) {
+        let r = resolved.input
+        change { next in
+            let machineID = next.machineID
+            let kept = next.typed(.lengthOfCut)
+            next = SpeedFeedState.picking(tool, from: next, book: store.book, cut: kind == .lathe ? next.latheCut : nil)
+            if next.kind == .lathe { next.latheMaterialID = material.id } else { next.toolMaterialID = material.id }
+            next.machineID = machineID
+            next.useMachine(of: material)
+            next.setTyped(.lengthOfCut, kept)
+            // The saved numbers were worked out at this diameter, so show the same RPM.
+            if kind == .mill, !r.isThread, abs(tool.cuttingDiameterInches - r.diameter) > 1e-6 { next.setTyped(.diameter, r.diameter) }
+        }
+        savedNote = "Saved to \(tool.name.isEmpty ? tool.toolType.title : tool.name): \(store.title(material))."
     }
 
     /// Drops picks that no longer exist.
