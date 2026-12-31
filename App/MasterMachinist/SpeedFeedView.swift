@@ -478,6 +478,9 @@ struct SpeedFeedScreen: View {
                             Text(store.title(material)).tag(UUID?.some(material.id))
                         }
                     }
+                    // The section title already says Material; the whole row is for the name.
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("sf-material")
                 }
             } else {

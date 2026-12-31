@@ -784,6 +784,7 @@ struct MaterialEditorView: View {
                             Text(model.group).font(.footnote).foregroundStyle(Theme.secondary).lineLimit(1)
                         }
                     }
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     Button("Choose from the Materials list") { showMaterials = true }
                         .accessibilityIdentifier("material-choose")
                     if !model.toolType.operations.isEmpty {
@@ -811,12 +812,6 @@ struct MaterialEditorView: View {
                             model.undoHold()
                         }
                     }
-                    Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
-                        Text("Inch").tag(UnitSystem.inch)
-                        Text("Metric").tag(UnitSystem.metric)
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("material-units")
                 } header: {
                     SectionTitle("Material")
                 } footer: {
@@ -885,7 +880,19 @@ struct MaterialEditorView: View {
                         .accessibilityIdentifier("material-reset-defaults")
                     }
                 } header: {
-                    SectionTitle("Speeds and feeds")
+                    // Small and beside the title, so the fields stay above the number pad.
+                    HStack {
+                        SectionTitle("Speeds and feeds")
+                        Spacer()
+                        Picker("Units", selection: Binding(get: { model.unit }, set: { model.changeUnit(to: $0) })) {
+                            Text("Inch").tag(UnitSystem.inch)
+                            Text("Metric").tag(UnitSystem.metric)
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("material-units")
+                        .frame(width: 130)
+                        .textCase(nil)
+                    }
                 } footer: {
                     Text(speedFooter)
                 }
@@ -945,6 +952,7 @@ struct MaterialEditorView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(copying != nil ? "Copy material" : existing == nil ? "Add material" : "Edit material")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -995,6 +1003,7 @@ struct MaterialEditorView: View {
                 .accessibilityIdentifier(identifier)
         }
         .font(.footnote)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
 
     /// The Library > Machines that run this tool: mills for mill tools, lathes for lathe tools.

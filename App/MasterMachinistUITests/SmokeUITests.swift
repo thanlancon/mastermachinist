@@ -53,15 +53,15 @@ final class SmokeUITests: XCTestCase {
         XCTAssertEqual(rpm.value as? String, "6112")
         XCTAssertEqual(ipm.value as? String, "48.90")
         // From RPM: SFM and IPM follow. The number pad covers the RPM row, so move the form up first.
-        let rowStart = sfm.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-        rowStart.press(forDuration: 0.05, thenDragTo: rowStart.withOffset(CGVector(dx: 0, dy: -180)))
+        moveForm(from: sfm, by: -120)
         replaceText(rpm, "5000")
         hideKeyboard(app)
         XCTAssertEqual(sfm.value as? String, "800.0", "Typing RPM alone should not change SFM")
         app.buttons["calc-RPM"].tap()
         XCTAssertEqual(sfm.value as? String, "654.5")
         XCTAssertEqual(ipm.value as? String, "40.00")
-        // Back to 800 SFM from the SFM calculator.
+        // Back to 800 SFM from the SFM calculator, with SFM clear of the title bar.
+        for _ in 0..<4 where sfm.frame.minY < 200 { moveForm(from: rpm, by: 120) }
         replaceText(sfm, "800")
         hideKeyboard(app)
         app.buttons["calc-SFM"].tap()
@@ -1188,6 +1188,12 @@ final class SmokeUITests: XCTestCase {
         capture("lib-6-lathe-list", app: app)
         // Leave My Tools on Mill for the next run.
         app.buttons["library-machine"].tap()
+    }
+
+    /// Drags a form slowly and holds at the end, so it moves by that much and does not coast.
+    private func moveForm(from element: XCUIElement, by distance: CGFloat) {
+        let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)), withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 
     private func waitForGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {

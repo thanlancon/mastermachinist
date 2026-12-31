@@ -332,6 +332,7 @@ struct ToolDetailView: View {
                 Text(material.name.isEmpty ? "Material" : material.name)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 if !use.isEmpty {
                     Text(use)
                         .lineLimit(1)
