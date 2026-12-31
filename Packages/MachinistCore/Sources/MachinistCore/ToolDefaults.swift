@@ -120,7 +120,7 @@ public enum ToolSpeedDefaultsMath {
             let setup = CutSetup(toolType: .endMill, toolMaterial: toolMaterial, diameter: d, flutes: max(1, flutes),
                                  operation: millOperation, widthOfCut: woc, depthOfCut: doc)
             guard let result = FeedsSpeedsMath.calculate(setup: setup, material: material) else { return nil }
-            return ToolSpeedDefaults(surfaceFeetPerMinute: result.targetSFM, chipInches: result.chipLoad,
+            return ToolSpeedDefaults(surfaceFeetPerMinute: result.targetSFM, chipInches: result.chipLoad * cut.chipFactor,
                                      depthOfCutInches: doc, widthOfCutInches: woc)
         case .drill:
             let setup = CutSetup(toolType: .drill, toolMaterial: toolMaterial, diameter: d, flutes: 2)
@@ -137,13 +137,13 @@ public enum ToolSpeedDefaultsMath {
     }
 
     /// Lathe tools: the Materials list turning speed for the insert and its turning feed per revolution,
-    /// adjusted for the pass (Finish: 1.2 × speed, half the feed), and the operation's depth of cut.
+    /// adjusted for the operation (Finish: 1.2 × speed, half the feed), and the operation's depth of cut.
     /// Surface speed is 0 when the material has no turning speed.
     public static func turning(toolMaterial: CutToolMaterial, material: CutMaterialValues, operation: ToolOperation? = nil) -> ToolSpeedDefaults {
         let sfm = toolMaterial == .hss ? material.turnHSSSFM : material.turnCarbideSFM
         let cut = operation ?? .rough
-        return ToolSpeedDefaults(surfaceFeetPerMinute: max(0, sfm) * cut.turningPass.speedFactor,
-                                 chipInches: sfm > 0 ? max(0, material.turnFeed) * cut.turningPass.feedFactor : 0,
+        return ToolSpeedDefaults(surfaceFeetPerMinute: max(0, sfm) * cut.turningSpeedFactor,
+                                 chipInches: sfm > 0 ? max(0, material.turnFeed) * cut.turningFeedFactor : 0,
                                  depthOfCutInches: sfm > 0 ? cut.turningDepth : nil)
     }
 

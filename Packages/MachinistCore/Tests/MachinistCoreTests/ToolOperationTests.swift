@@ -14,6 +14,7 @@ final class ToolOperationTests: XCTestCase {
         XCTAssertEqual(try mill(.endMill, nil), try mill(.endMill, .profile))
         let expected: [(ToolOperation, Double, Double)] = [
             (.facing, 0.05, 0.35), (.profile, 0.5, 0.2), (.slot, 0.25, 0.5), (.adaptive, 1, 0.05), (.finish, 0.5, 0.025),
+            (.pocket, 0.25, 0.25), (.helical, 0.05, 0.5), (.plunge, 0.5, 0.25), (.finishFloor, 0.01, 0.25),
         ]
         for (operation, depth, width) in expected {
             let start = try mill(.endMill, operation)
@@ -23,6 +24,9 @@ final class ToolOperationTests: XCTestCase {
         // A light width thins the chip, so the feed per tooth goes up; facing and slotting run the base chip.
         XCTAssertEqual(try mill(.endMill, .facing).chipInches, 0.004, accuracy: 1e-9)
         XCTAssertEqual(try mill(.endMill, .slot).chipInches, 0.004, accuracy: 1e-9)
+        // Going down into the part starts at half feed.
+        XCTAssertEqual(try mill(.endMill, .helical).chipInches, 0.002, accuracy: 1e-9)
+        XCTAssertEqual(try mill(.endMill, .plunge).chipInches, 0.002, accuracy: 1e-9)
         XCTAssertGreaterThan(try mill(.endMill, .adaptive).chipInches, 0.006)
     }
 
@@ -42,6 +46,10 @@ final class ToolOperationTests: XCTestCase {
         XCTAssertEqual(finish.chipInches, old.chipInches / 2, accuracy: 1e-9)
         XCTAssertEqual(finish.depthOfCutInches, 0.025)
         XCTAssertEqual(ToolSpeedDefaultsMath.turning(toolMaterial: .carbide, material: aluminum, operation: .facing).depthOfCutInches, 0.05)
+        let semi = ToolSpeedDefaultsMath.turning(toolMaterial: .carbide, material: aluminum, operation: .semiFinish)
+        XCTAssertEqual(semi.chipInches, old.chipInches * 0.75, accuracy: 1e-9)
+        XCTAssertEqual(semi.depthOfCutInches, 0.05)
+        XCTAssertEqual(ToolType.odTurn.latheCut(for: .finishFacing), .face)
         XCTAssertEqual(ToolType.odTurn.latheCut(for: .facing), .face)
         XCTAssertEqual(ToolType.odTurn.latheCut(for: .finish), .turn)
         XCTAssertTrue(ToolType.odTurn.fits(.face))
