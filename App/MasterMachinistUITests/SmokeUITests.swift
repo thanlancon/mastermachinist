@@ -427,22 +427,138 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["code-row-G71"].waitForExistence(timeout: 5), "No G71 for the TRL16")
     }
 
-    func testSettingsCodeFilesScreen() throws {
+    /// Settings > Export: pick categories, then items, then the share sheet. Each list's ⋯ menu opens it for that list.
+    func testExportScreens() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
         app.launch()
         app.tabBars.buttons["Settings"].tap()
-        // Each machine has its own row under G-Code files in Settings.
-        let link = app.buttons["code-files-MilltronicsVM"]
-        XCTAssertTrue(scrollTo(link, in: app), "No Milltronics VM under G-Code files in Settings")
-        XCTAssertTrue(tap(link, until: app.buttons["code-file-probe"]), "Milltronics VM files did not open")
-        XCTAssertTrue(app.buttons["code-file-gCode"].exists)
-        capture("22-code-files", app: app)
-        // Tapping a file offers import, share, and restore.
-        app.buttons["code-file-probe"].tap()
-        XCTAssertTrue(app.buttons["Import Probe.csv"].waitForExistence(timeout: 5), "No import choice for the Probe file")
-        XCTAssertTrue(app.buttons["Share the file in use"].exists)
-        capture("22b-code-file-choices", app: app)
+        let export = app.buttons["settings-export"]
+        XCTAssertTrue(export.waitForExistence(timeout: 5), "No Export to a file in Settings")
+        capture("ie-01-settings", app: app)
+        let run = app.buttons["export-run"]
+        XCTAssertTrue(tap(export, until: run), "The Export screen did not open")
+        // No tools yet, so every other category starts picked: three of My shop's, three machines' codes, and NX.
+        let materials = app.buttons["pick-materials"]
+        XCTAssertTrue(materials.waitForExistence(timeout: 5))
+        XCTAssertEqual(materials.value as? String, "All picked")
+        app.buttons["pick-codes-TRL16"].tap()
+        XCTAssertEqual(app.buttons["pick-codes-TRL16"].value as? String, "Not picked")
+
+        // Turn one material off.
+        let firstItem = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'item-'")).firstMatch
+        XCTAssertTrue(tap(app.buttons["open-materials"], until: firstItem), "The materials did not open")
+        firstItem.tap()
+        XCTAssertEqual(firstItem.value as? String, "Not picked")
+        capture("ie-03-export-items", app: app)
+        app.buttons["items-done"].tap()
+        XCTAssertTrue(materials.waitForExistence(timeout: 5))
+        XCTAssertEqual(materials.value as? String, "Some picked")
+        capture("ie-02-export", app: app)
+        let csv = app.buttons["Spreadsheets (CSV)"]
+        XCTAssertTrue(scrollTo(csv, in: app), "No file type choice")
+        csv.tap()
+        run.tap()
+        let share = app.otherElements["ActivityListView"]
+        XCTAssertTrue(share.waitForExistence(timeout: 15), "The share sheet did not open")
+        capture("ie-03b-share", app: app)
+        app.terminate()
+
+        // From the NX Shortcuts ⋯ menu only that list starts picked.
+        app.launch()
+        goToLibrary("nxShortcuts", in: app)
+        app.buttons["nx-more"].tap()
+        let menuExport = app.buttons["Export shortcuts"]
+        XCTAssertTrue(menuExport.waitForExistence(timeout: 5), "No Export shortcuts in the menu")
+        XCTAssertTrue(app.buttons["Import shortcuts"].exists)
+        capture("ie-04-menu", app: app)
+        menuExport.tap()
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        XCTAssertEqual(run.label, "Export 1 category")
+        app.buttons["export-close"].tap()
+
+        // Import opens the iPhone's Files screen. It belongs to another app, so this only takes its picture.
+        app.tabBars.buttons["Settings"].tap()
+        let importRow = app.buttons["settings-import"]
+        XCTAssertTrue(importRow.waitForExistence(timeout: 5))
+        importRow.tap()
+        sleep(4)
+        capture("ie-06-files", app: app)
+    }
+
+    /// The whole import: several files, a code file with no machine in its name, choices, the result, and Undo.
+    func testImportScreensAndUndo() throws {
+        let files = [
+            "MyTools.csv": "Type,Name,T number,Diameter in,Flutes,Material,Operation,Machine,Surface speed sfm,Feed in per tooth or rev\n"
+                + "endMill,Imported EM,4,0.375,3,Sample aluminum,profile,Makino F5,900,0.003\nendMill,Imported EM,4,0.375,3,Sample steel,,,350,0.002\ndrill,Imported drill,12,0.201,,,,,,\n",
+            "GCodes.csv": "Code,Name,Group\nG0,Rapid from file,Motion\n",
+            "NXShortcuts.csv": "Group,Keys,Command\nFile,Ctrl+Alt+9,Save\nMine,Ctrl+Alt+8,Sample from file\n",
+            "Wrong.csv": "Foo,Bar\n1,2\n",
+        ]
+        let app = XCUIApplication()
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
+        app.launchEnvironment["UITEST_IMPORT_FILES"] = String(data: try JSONEncoder().encode(files), encoding: .utf8)
+        app.launch()
+        app.tabBars.buttons["Settings"].tap()
+        let run = app.buttons["import-run"]
+        let importRow = app.buttons["settings-import"]
+        XCTAssertTrue(importRow.waitForExistence(timeout: 5))
+        XCTAssertTrue(tap(importRow, until: run), "The Import screen did not open")
+        XCTAssertEqual(run.label, "Pick the machine first")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'does not know these columns'")).firstMatch.exists, "The wrong file does not say why")
+        let machine = app.buttons["file-machine-GCodes.csv"]
+        machine.tap()
+        let makino = app.buttons["Makino F5"]
+        XCTAssertTrue(makino.waitForExistence(timeout: 5))
+        makino.tap()
+        XCTAssertTrue(app.buttons["pick-tools"].waitForExistence(timeout: 5))
+        XCTAssertEqual(run.label, "Import 5 changes")
+        capture("ie-08-import", app: app)
+
+        // NX: one different, one new. Keep mine for the different one, then go back to the file's.
+        let openNX = app.buttons["open-nxShortcuts"]
+        XCTAssertTrue(scrollTo(openNX, in: app))
+        let choice = app.buttons["choice-Save"]
+        XCTAssertTrue(tap(openNX, until: choice), "The NX shortcuts in the file did not open")
+        capture("ie-10-import-items", app: app)
+        choice.tap()
+        app.buttons["Keep mine"].firstMatch.tap()
+        let done = app.buttons["items-done"]
+        XCTAssertEqual(done.label, "Done · 1 change")
+        done.tap()
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        XCTAssertEqual(run.label, "Import 4 changes")
+        let openCodes = app.buttons["open-codes-MakinoF5"]
+        XCTAssertTrue(scrollTo(openCodes, in: app))
+        XCTAssertTrue(tap(openCodes, until: app.buttons["choice-G codes"]), "The Makino F5 files did not open")
+        capture("ie-11-import-codes", app: app)
+        done.tap()
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        run.tap()
+        let close = app.buttons["result-done"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "No Import finished screen")
+        capture("ie-12-result", app: app)
+        close.tap()
+
+        let undo = app.buttons["settings-undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "No Undo last import in Settings")
+        capture("ie-13-settings-undo", app: app)
+        XCTAssertTrue(tap(app.buttons["settings-restore"], until: app.buttons["restore-MakinoF5-gCode"]), "The imported file is not offered for restore")
+        capture("ie-14-restore", app: app)
+        goToLibrary("tools", in: app)
+        let tool = app.staticTexts["Imported EM"]
+        XCTAssertTrue(tool.waitForExistence(timeout: 5), "The imported tool is not in My Tools")
+        XCTAssertTrue(app.staticTexts["Imported drill"].exists)
+        capture("ie-15-tools", app: app)
+
+        app.tabBars.buttons["Settings"].tap()
+        if !undo.waitForExistence(timeout: 3) { app.buttons["back-link"].firstMatch.tap() }
+        let confirm = app.buttons["Undo import"].firstMatch
+        XCTAssertTrue(tap(undo, until: confirm), "Undo did not ask first")
+        confirm.tap()
+        XCTAssertTrue(waitForGone(undo, timeout: 10), "Undo is still offered")
+        app.tabBars.buttons["Library"].tap()
+        XCTAssertTrue(waitForGone(tool, timeout: 10), "Undo left the imported tool")
     }
 
     func testNXShortcutsAddEditDelete() throws {
@@ -1115,11 +1231,8 @@ final class SmokeUITests: XCTestCase {
 
         // Settings.
         app.tabBars.buttons["Settings"].tap()
-        XCTAssertTrue(app.buttons["code-files-MakinoF5"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["settings-export"].waitForExistence(timeout: 5))
         capture("v4-other-5-settings", app: app)
-        if tap(app.buttons["code-files-MakinoF5"], until: app.buttons["code-file-gCode"]) {
-            capture("v4-other-6-settings-files", app: app)
-        }
     }
 
     func testGermanDecimalField() throws {

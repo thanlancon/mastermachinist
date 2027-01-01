@@ -6,6 +6,13 @@ public enum MachineType: String, Codable, Sendable, CaseIterable, Identifiable {
     case vmc, hmc, mill, router, lathe, drillPress, other
     public var id: String { rawValue }
 
+    /// Reads "vmc", "VMC", or "Knee mill".
+    public init?(text: String) {
+        let key = text.trimmingCharacters(in: .whitespaces).lowercased()
+        guard let found = Self.allCases.first(where: { $0.rawValue.lowercased() == key || $0.title.lowercased() == key }) else { return nil }
+        self = found
+    }
+
     public var title: String {
         switch self {
         case .vmc: return "VMC"

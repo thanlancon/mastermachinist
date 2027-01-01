@@ -15,60 +15,6 @@ enum LibraryController {
         return created
     }
 
-    static func snapshot(
-        tools: [SDTool],
-        customMaterials: [SDCustomMaterial],
-        preference: SDPreference
-    ) -> LibrarySnapshot {
-        LibrarySnapshot(
-            exportedAt: Timestamp.now(),
-            defaultUnit: preference.defaultUnit,
-            customMaterials: customMaterials.map {
-                CustomMaterialSnapshot(id: $0.id, group: $0.groupName, name: $0.name)
-            },
-            tools: tools.map { $0.snapshot() },
-            machines: FeedsStore.shared.bench.machines,
-            manufacturers: FeedsStore.shared.manufacturers
-        )
-    }
-
-    static func apply(_ snapshot: LibrarySnapshot, mode: ImportMode, in context: ModelContext) throws {
-        let currentTools = (try? context.fetch(FetchDescriptor<SDTool>())) ?? []
-        let currentMaterials = (try? context.fetch(FetchDescriptor<SDCustomMaterial>())) ?? []
-        let preference = preference(in: context)
-        let base = self.snapshot(
-            tools: currentTools,
-            customMaterials: currentMaterials,
-            preference: preference
-        )
-        let result = LibraryMerge.apply(existing: base, incoming: snapshot, mode: mode)
-        if mode == .replace {
-            preference.defaultUnit = result.defaultUnit
-        }
-        for tool in currentTools { context.delete(tool) }
-        for material in currentMaterials { context.delete(material) }
-        for material in result.customMaterials {
-            let row = SDCustomMaterial(id: material.id, groupName: material.group, name: material.name)
-            context.insert(row)
-        }
-        for tool in result.tools {
-            insert(tool, in: context)
-        }
-        try context.save()
-        // Machines and manufacturers live with the Feeds data. An older backup has none and leaves them alone.
-        let feeds = FeedsStore.shared
-        if let machines = result.machines {
-            feeds.bench.machines = machines
-            if let selected = feeds.bench.selectedMachineID, !machines.contains(where: { $0.id == selected }) {
-                feeds.bench.selectedMachineID = nil
-            }
-        }
-        if let names = result.manufacturers {
-            feeds.manufacturers = ManufacturerList.normalized(names)
-        }
-        feeds.absorbManufacturers(result.tools.map(\.maker))
-    }
-
     static func insert(_ snapshot: ToolSnapshot, in context: ModelContext) {
         let tool = SDTool(id: snapshot.id, type: snapshot.type, name: snapshot.name)
         tool.apply(snapshot)

@@ -10,6 +10,8 @@ struct MachinesListView: View {
     @AppStorage("feedsUnit") private var unitRaw = UnitSystem.inch.rawValue
     @State private var opened: String?
     @State private var pendingDelete: MachineProfile?
+    @State private var importing = false
+    @State private var exporting = false
 
     private var unit: UnitSystem { UnitSystem(rawValue: unitRaw) ?? .inch }
 
@@ -50,11 +52,15 @@ struct MachinesListView: View {
             }
         }
         .navigationTitle("Machines")
+        .dataTransfer(.machines, importing: $importing, exporting: $exporting)
         .navigationDestination(item: $opened) { id in
             MachineEditorView(machineID: id).backLink("Machines")
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                MoreMenu(identifier: "machines-more") {
+                    TransferMenuItems(noun: "machines", importing: $importing, exporting: $exporting)
+                }
                 Button {
                     let machine = MachineProfile(name: "Machine \(store.bench.machines.count + 1)")
                     store.bench.machines.append(machine)

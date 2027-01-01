@@ -16,6 +16,16 @@ public struct NXShortcut: Codable, Identifiable, Hashable, Sendable {
         self.notes = notes
     }
 
+    /// Only keys and command are required, so a list made by hand still reads.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        group = try c.decodeIfPresent(String.self, forKey: .group) ?? ""
+        keys = try c.decode(String.self, forKey: .keys)
+        command = try c.decode(String.self, forKey: .command)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
+    }
+
     /// The group a shortcut with no group goes in.
     public static let defaultGroup = "My shortcuts"
 

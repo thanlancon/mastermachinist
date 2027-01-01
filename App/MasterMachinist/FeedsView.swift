@@ -26,6 +26,8 @@ struct MaterialPickerView: View {
     @State private var query = ""
     @State private var confirmRestoreAll = false
     @State private var openedEditor: String?
+    @State private var importing = false
+    @State private var exporting = false
 
     private var groups: [(String, [CutMaterial])] {
         let needle = LibraryText.normalize(query.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -112,7 +114,12 @@ struct MaterialPickerView: View {
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search materials")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if browsing {
+                    MoreMenu(identifier: "materials-more") {
+                        TransferMenuItems(noun: "materials", importing: $importing, exporting: $exporting)
+                    }
+                }
                 Button {
                     let base = store.currentMaterial.values
                     openedEditor = store.book.addCustom(from: base, name: "My \(base.name)")
@@ -124,6 +131,7 @@ struct MaterialPickerView: View {
             }
         }
         .navigationTitle("Materials")
+        .dataTransfer(.materials, importing: $importing, exporting: $exporting)
         .navigationDestination(item: $openedEditor) { id in
             CutMaterialEditor(materialID: id).backLink("Materials")
         }

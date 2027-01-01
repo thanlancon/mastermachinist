@@ -733,12 +733,18 @@ public struct MachineProfile: Codable, Equatable, Sendable, Identifiable {
         case id, name, limits, type, minRPM, maxIPM, peakTorque, peakTorqueRPM, spindleTaper, travelX, travelY, travelZ, notes
     }
 
+    /// Max RPM and horsepower written straight on the machine, as in the sample files.
+    private enum FlatKeys: String, CodingKey { case maxRPM, horsepower }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let flat = try decoder.container(keyedBy: FlatKeys.self)
         id = try c.decode(String.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
-        limits = try c.decodeIfPresent(MachineLimits.self, forKey: .limits) ?? MachineLimits()
-        type = MachineType(rawValue: (try? c.decodeIfPresent(String.self, forKey: .type)) ?? "") ?? .vmc
+        limits = try c.decodeIfPresent(MachineLimits.self, forKey: .limits)
+            ?? MachineLimits(maxRPM: try flat.decodeIfPresent(Double.self, forKey: .maxRPM) ?? 0,
+                             maxHorsepower: try flat.decodeIfPresent(Double.self, forKey: .horsepower) ?? 0)
+        type = MachineType(text: (try? c.decodeIfPresent(String.self, forKey: .type)) ?? "") ?? .vmc
         minRPM = try c.decodeIfPresent(Double.self, forKey: .minRPM) ?? 0
         maxIPM = try c.decodeIfPresent(Double.self, forKey: .maxIPM) ?? 0
         peakTorque = try c.decodeIfPresent(Double.self, forKey: .peakTorque) ?? 0
