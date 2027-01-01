@@ -41,7 +41,7 @@ The library is stored with SwiftData under a versioned schema (`App/MasterMachin
 
 ## Build on a Mac
 
-Install Xcode 15 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Install Xcode 27 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
 brew install xcodegen

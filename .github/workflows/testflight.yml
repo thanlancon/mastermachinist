@@ -51,7 +51,11 @@ env:
 
 jobs:
   testflight:
-    runs-on: macos-latest
+    # GitHub's Mac image with Xcode 27. macos-latest still has Xcode 26, and
+    # Apple stops taking Xcode 26 uploads in April 2027.
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     timeout-minutes: 60
     steps:
       - name: Check out code
