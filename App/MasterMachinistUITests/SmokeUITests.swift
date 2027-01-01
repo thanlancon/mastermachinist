@@ -461,6 +461,7 @@ final class SmokeUITests: XCTestCase {
         run.tap()
         let share = app.otherElements["ActivityListView"]
         XCTAssertTrue(share.waitForExistence(timeout: 15), "The share sheet did not open")
+        Thread.sleep(forTimeInterval: 3) // let the sheet finish sliding up
         capture("ie-03b-share", app: app)
         app.terminate()
 

@@ -720,7 +720,9 @@ private struct ImportItemsView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(item.item.title).font(.subheadline).foregroundStyle(Theme.label)
                                     Text("Mine: \(item.mine)").font(.caption).foregroundStyle(Theme.secondary)
+                                        .multilineTextAlignment(.leading)
                                     Text("File: \(item.file)").font(.caption).foregroundStyle(Theme.secondary)
+                                        .multilineTextAlignment(.leading)
                                 }
                                 Spacer(minLength: 0)
                             }
