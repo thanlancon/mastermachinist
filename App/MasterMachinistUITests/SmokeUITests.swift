@@ -1161,9 +1161,9 @@ final class SmokeUITests: XCTestCase {
         hideKeyboard(app)
         capture("v4-library2-5-manufacturers", app: app)
         // Its ⋯ menu starts the export with only this list picked.
-        let exportMakers = app.buttons["Export manufacturers"]
-        XCTAssertTrue(tap(app.buttons["manufacturers-more"], until: exportMakers), "No Export manufacturers in the menu")
-        XCTAssertTrue(app.buttons["Import manufacturers"].exists)
+        let exportMakers = app.buttons["Export list"]
+        XCTAssertTrue(tap(app.buttons["manufacturers-more"], until: exportMakers), "No Export list in the menu")
+        XCTAssertTrue(app.buttons["Import list"].exists)
         capture("v4-library2-6-manufacturers-menu", app: app)
         exportMakers.tap()
         let runExport = app.buttons["export-run"]

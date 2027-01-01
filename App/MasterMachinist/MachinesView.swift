@@ -341,7 +341,7 @@ struct ManufacturersView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 MoreMenu(identifier: "manufacturers-more") {
-                    TransferMenuItems(noun: "manufacturers", importing: $importing, exporting: $exporting)
+                    TransferMenuItems(noun: "list", importing: $importing, exporting: $exporting)
                 }
             }
         }
