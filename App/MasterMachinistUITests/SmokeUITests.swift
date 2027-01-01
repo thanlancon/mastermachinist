@@ -1160,6 +1160,17 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Test Maker"].waitForExistence(timeout: 5), "The new manufacturer is not on the list")
         hideKeyboard(app)
         capture("v4-library2-5-manufacturers", app: app)
+        // Its ⋯ menu starts the export with only this list picked.
+        let exportMakers = app.buttons["Export manufacturers"]
+        XCTAssertTrue(tap(app.buttons["manufacturers-more"], until: exportMakers), "No Export manufacturers in the menu")
+        XCTAssertTrue(app.buttons["Import manufacturers"].exists)
+        capture("v4-library2-6-manufacturers-menu", app: app)
+        exportMakers.tap()
+        let runExport = app.buttons["export-run"]
+        XCTAssertTrue(runExport.waitForExistence(timeout: 10), "The Export screen did not open")
+        XCTAssertEqual(runExport.label, "Export 1 category")
+        app.buttons["export-close"].tap()
+        XCTAssertTrue(waitForGone(runExport, timeout: 5), "The Export screen did not close")
         goToLibrary("tapChart", in: app)
         capture("v4-library2-3-tap-chart", app: app)
         goToLibrary("drillChart", in: app)

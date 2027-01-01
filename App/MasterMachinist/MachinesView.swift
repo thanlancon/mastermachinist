@@ -284,6 +284,8 @@ struct ManufacturersView: View {
     @State private var renaming: String?
     @State private var renameText = ""
     @State private var pendingDelete: String?
+    @State private var importing = false
+    @State private var exporting = false
 
     var body: some View {
         List {
@@ -335,6 +337,14 @@ struct ManufacturersView: View {
             }
         }
         .navigationTitle("Manufacturers")
+        .dataTransfer(.manufacturers, importing: $importing, exporting: $exporting)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                MoreMenu(identifier: "manufacturers-more") {
+                    TransferMenuItems(noun: "manufacturers", importing: $importing, exporting: $exporting)
+                }
+            }
+        }
         .task { store.absorbManufacturers(tools.map(\.maker)) }
         .alert("Rename manufacturer", isPresented: Binding(
             get: { renaming != nil },
