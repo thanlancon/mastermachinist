@@ -275,7 +275,7 @@ enum MachineText {
 
 // MARK: - Manufacturers
 
-/// Manage manufacturers (from the tool's Manufacturer picker): the list the tool Manufacturer picker shows. Renaming updates every tool with that name.
+/// The Manufacturers list in Library, also opened from the tool's Manufacturer picker: the list the tool Manufacturer picker shows. Renaming updates every tool with that name.
 struct ManufacturersView: View {
     @Environment(\.modelContext) private var context
     @ObservedObject private var store = FeedsStore.shared
@@ -284,6 +284,8 @@ struct ManufacturersView: View {
     @State private var renaming: String?
     @State private var renameText = ""
     @State private var pendingDelete: String?
+    @State private var importing = false
+    @State private var exporting = false
 
     var body: some View {
         List {
@@ -335,6 +337,14 @@ struct ManufacturersView: View {
             }
         }
         .navigationTitle("Manufacturers")
+        .dataTransfer(.manufacturers, importing: $importing, exporting: $exporting)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                MoreMenu(identifier: "manufacturers-more") {
+                    TransferMenuItems(noun: "list", importing: $importing, exporting: $exporting)
+                }
+            }
+        }
         .task { store.absorbManufacturers(tools.map(\.maker)) }
         .alert("Rename manufacturer", isPresented: Binding(
             get: { renaming != nil },

@@ -5,7 +5,6 @@ import MachinistCore
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
-    @ObservedObject private var store = FeedsStore.shared
     @ObservedObject private var transfers = TransferStore.shared
     @State private var importing = false
     @State private var exporting = false
@@ -28,16 +27,6 @@ struct SettingsView: View {
                     SectionTitle("Units")
                 } footer: {
                     Text("Every screen follows this, and the in | mm switch on any screen changes it too. Saved numbers stay the same.")
-                }
-                Section {
-                    NavigationLink {
-                        ManufacturersView().backLink("Settings")
-                    } label: {
-                        ValueRow(title: "Manufacturers", value: "\(store.manufacturers.count)")
-                    }
-                    .accessibilityIdentifier("settings-manufacturers")
-                } header: {
-                    SectionTitle("Shop lists")
                 }
                 Section {
                     actionRow("Export to a file", "Choose what to save", "settings-export") { exporting = true }

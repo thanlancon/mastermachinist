@@ -30,7 +30,7 @@ final class FeedsStore: ObservableObject {
     private static let turningKey = "turning.v1"
     private static let speedFeedKey = "speedFeed.v1"
 
-    /// The Manufacturers list (Settings > Manufacturers), A to Z.
+    /// The Manufacturers list (Library > Manufacturers), A to Z.
     @Published var manufacturers: [String] {
         didSet { UserDefaults.standard.set(manufacturers, forKey: Self.manufacturersKey) }
     }
