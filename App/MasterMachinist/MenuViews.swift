@@ -61,10 +61,10 @@ struct MenuRow: View {
 
 /// The screens the Library list opens.
 enum LibraryRoute: String, Hashable, CaseIterable {
-    case tools, materials, machines, tapChart, drillChart, nxShortcuts
+    case tools, materials, machines, manufacturers, tapChart, drillChart, nxShortcuts
 }
 
-/// The Library tab: My shop (My Tools, Materials, Machines), Charts (Tap, Drill), and CAD / CAM (NX Shortcuts).
+/// The Library tab: My shop (My Tools, Materials, Machines, Manufacturers), Charts (Tap, Drill), and CAD / CAM (NX Shortcuts).
 struct LibraryHomeView: View {
     @Query private var tools: [SDTool]
     @ObservedObject private var store = FeedsStore.shared
@@ -92,6 +92,7 @@ struct LibraryHomeView: View {
                         link(.tools, "My Tools", "wrench.and.screwdriver.fill", Theme.blue, count: tools.count)
                         link(.materials, "Materials", "cube.fill", .green, count: store.book.materials.count)
                         link(.machines, "Machines", "gearshape.fill", .orange, count: store.bench.machines.count)
+                        link(.manufacturers, "Manufacturers", "building.2.fill", .purple, count: store.manufacturers.count)
                     } header: {
                         SectionTitle("My shop")
                     }
@@ -118,6 +119,7 @@ struct LibraryHomeView: View {
                 case .tools: LibraryView().backLink("Library")
                 case .materials: LibraryMaterialsScreen().backLink("Library")
                 case .machines: LibraryMachinesScreen().backLink("Library")
+                case .manufacturers: ManufacturersView().backLink("Library")
                 case .tapChart: ChartScreen().backLink("Library")
                 case .drillChart: DrillChartScreen().backLink("Library")
                 case .nxShortcuts: NXShortcutsView().backLink("Library")
