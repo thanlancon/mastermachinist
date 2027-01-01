@@ -1076,11 +1076,17 @@ final class SmokeUITests: XCTestCase {
             _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"])
         }
         tapTab("codes-filter", "Macro", in: app)
+        // The laser call is far down the Probe tab, so search for it: dragging through a long list can stall a slow simulator.
+        let codeSearch = app.searchFields.firstMatch
+        XCTAssertTrue(codeSearch.waitForExistence(timeout: 5), "No search bar on the Makino codes")
+        codeSearch.tap()
+        codeSearch.typeText("G65 P9862 B3")
         let laser = app.buttons["code-row-G65 P9862 B3"]
-        if scrollTo(laser, in: app), tap(laser, until: app.staticTexts["code-detail-code"]) {
-            capture("v4-cnc2-3-macro-detail", app: app)
-            _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["codes-options"])
-        }
+        XCTAssertTrue(tap(laser, until: app.staticTexts["code-detail-code"]), "The laser call did not open from search")
+        capture("v4-cnc2-3-macro-detail", app: app)
+        XCTAssertTrue(tap(app.navigationBars.buttons.element(boundBy: 0), until: laser), "Back from the laser call did not happen")
+        endSearch(app)
+        XCTAssertTrue(app.buttons["codes-options"].waitForExistence(timeout: 5), "Search did not close")
         tapTab("codes-filter", "G", in: app)
         _ = tap(app.navigationBars.buttons.element(boundBy: 0), until: app.buttons["machine-MilltronicsVM"])
         if tap(app.buttons["machine-MilltronicsVM"], until: app.segmentedControls["codes-filter"].buttons["Probe"]) {

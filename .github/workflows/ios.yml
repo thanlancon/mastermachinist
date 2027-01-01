@@ -145,6 +145,9 @@ jobs:
                           continue
                       base = name.split("_0_")[0] if "_0_" in name else os.path.splitext(name)[0]
                       ext = os.path.splitext(exported)[1] or ".png"
+                      # Xcode keeps a screen recording of a failed test, too big for GitHub.
+                      if ext.lower() not in (".png", ".jpeg", ".jpg"):
+                          continue
                       shutil.copy(os.path.join(src, exported), os.path.join(dst, base + ext))
                       done.add(exported)
           for f in os.listdir(src):
