@@ -1,23 +1,15 @@
 import SwiftUI
 import SwiftData
-import UniformTypeIdentifiers
 import MachinistCore
 
 struct SettingsView: View {
     @Environment(\.modelContext) private var context
-    @Query private var tools: [SDTool]
-    @Query private var customs: [SDCustomMaterial]
-    @Query private var preferences: [SDPreference]
-
     @AppStorage(AppUnit.key) private var unitRaw = UnitSystem.inch.rawValue
     @ObservedObject private var store = FeedsStore.shared
-    @ObservedObject private var codes = CodeLibrary.shared
-    @State private var importer = false
-    @State private var pendingImport: LibrarySnapshot?
-    @State private var share: SharePayload?
-    @State private var alertMessage: String?
-
-    private var preference: SDPreference? { preferences.first }
+    @ObservedObject private var transfers = TransferStore.shared
+    @State private var importing = false
+    @State private var exporting = false
+    @State private var confirmUndo = false
 
     var body: some View {
         NavigationStack {
@@ -48,68 +40,48 @@ struct SettingsView: View {
                     SectionTitle("Shop lists")
                 }
                 Section {
-                    ForEach(codes.machines) { machine in
-                        NavigationLink {
-                            CodeFilesView(machine: machine).backLink("Settings")
+                    actionRow("Export to a file", "Choose what to save", "settings-export") { exporting = true }
+                    actionRow("Import from a file", "Choose what to bring in", "settings-import") { importing = true }
+                    if let undo = transfers.undo {
+                        Button {
+                            confirmUndo = true
                         } label: {
-                            ValueRow(title: machine.name, value: machine.kinds.count == 1 ? "1 file" : "\(machine.kinds.count) files")
+                            TitleSubtitle(title: "Undo last import", subtitle: "\(undo.date.formatted(date: .abbreviated, time: .shortened)) · \(undo.changes) \(undo.changes == 1 ? "change" : "changes")")
                         }
-                        .accessibilityIdentifier("code-files-\(machine.id)")
+                        .accessibilityIdentifier("settings-undo")
                     }
+                    NavigationLink {
+                        RestoreDataView().backLink("Settings")
+                    } label: {
+                        TitleSubtitle(title: "Restore built-in data", subtitle: "CNC codes, NX shortcuts, materials")
+                    }
+                    .accessibilityIdentifier("settings-restore")
                 } header: {
-                    SectionTitle("G-Code files")
+                    SectionTitle("Import & Export")
                 } footer: {
-                    Text("Import, share, or restore each machine's code files.")
-                }
-                Section {
-                    actionRow("Export JSON") { exportJSON() }
-                    actionRow("Export CSV") { exportCSV() }
-                    actionRow("Import") { importer = true }
-                } header: {
-                    SectionTitle("Backup")
-                } footer: {
-                    Text("JSON is a full backup: tools, materials, notes, favorites, machines, and manufacturers. CSV is the same library as a spreadsheet. Nothing is uploaded.")
+                    Text("Files go only where you save or send them.")
                 }
                 Section {
                     ValueRow(title: "Version", value: versionText)
                 } header: {
                     SectionTitle("About")
                 } footer: {
-                    Text("MasterMachinist by Happyhaa LLC. The library stays on this iPhone, with no account and no network. A lost phone loses the library unless you exported a backup.")
+                    Text("MasterMachinist by Happyhaa LLC. The library stays on this iPhone, with no account and no network. A lost phone loses the library unless you exported it to a file.")
                 }
             }
             .navigationTitle("Settings")
-            .fileImporter(isPresented: $importer, allowedContentTypes: [.json, .commaSeparatedText, .plainText, .text]) { result in
-                loadImport(result)
-            }
-            .confirmationDialog("How should this file be applied?", isPresented: Binding(
-                get: { pendingImport != nil },
-                set: { if !$0 { pendingImport = nil } }
-            ), titleVisibility: .visible) {
-                Button("Merge") { applyImport(.merge) }
-                Button("Replace library", role: .destructive) { applyImport(.replace) }
-                Button("Cancel", role: .cancel) { pendingImport = nil }
-            } message: {
-                Text("Merge adds tools and keeps what is already here. Replace removes this iPhone’s library and uses the file.")
-            }
-            .sheet(item: $share) { payload in
-                ActivityView(items: [payload.url]) { share = nil }
-            }
-            .alert("Backup", isPresented: Binding(get: { alertMessage != nil }, set: { if !$0 { alertMessage = nil } })) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(alertMessage ?? "")
-            }
+            .dataTransfer(nil, importing: $importing, exporting: $exporting)
+            .undoImport(isPresented: $confirmUndo)
             .task {
                 _ = LibraryController.preference(in: context)
             }
         }
     }
 
-    private func actionRow(_ title: String, action: @escaping () -> Void) -> some View {
+    private func actionRow(_ title: String, _ subtitle: String, _ identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Text(title)
+                TitleSubtitle(title: title, subtitle: subtitle)
                     .foregroundStyle(Theme.label)
                 Spacer()
                 Image(systemName: "chevron.right")
@@ -119,65 +91,12 @@ struct SettingsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 
     private var versionText: String {
         let short = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
         return "\(short) (\(build))"
-    }
-
-    private func currentSnapshot() -> LibrarySnapshot {
-        let preference = LibraryController.preference(in: context)
-        return LibraryController.snapshot(tools: tools, customMaterials: customs, preference: preference)
-    }
-
-    private func exportJSON() {
-        do {
-            let data = try BackupCodec.encodeJSON(currentSnapshot())
-            writeAndShare(data, name: "MasterMachinist-backup.json")
-        } catch {
-            alertMessage = error.localizedDescription
-        }
-    }
-
-    private func exportCSV() {
-        let text = BackupCodec.encodeCSV(currentSnapshot())
-        writeAndShare(Data(text.utf8), name: "MasterMachinist-library.csv")
-    }
-
-    private func writeAndShare(_ data: Data, name: String) {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-        do {
-            try data.write(to: url, options: .atomic)
-            share = SharePayload(url: url)
-        } catch {
-            alertMessage = "Could not write the backup file."
-        }
-    }
-
-    private func loadImport(_ result: Result<URL, Error>) {
-        do {
-            let url = try result.get()
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            let data = try Data(contentsOf: url)
-            pendingImport = try BackupCodec.decode(data: data)
-        } catch let error as BackupError {
-            alertMessage = error.description
-        } catch {
-            alertMessage = "Could not read that file."
-        }
-    }
-
-    private func applyImport(_ mode: ImportMode) {
-        guard let snapshot = pendingImport else { return }
-        do {
-            try LibraryController.apply(snapshot, mode: mode, in: context)
-            pendingImport = nil
-            alertMessage = mode == .merge ? "Merged into the library on this iPhone." : "Replaced the library on this iPhone."
-        } catch {
-            alertMessage = "Could not apply the backup."
-        }
     }
 }

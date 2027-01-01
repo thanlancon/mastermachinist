@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import MachinistCore
 
 // MARK: - Store
@@ -58,28 +57,6 @@ final class NXShortcutStore: ObservableObject {
         shortcuts = Self.defaultShortcuts()
     }
 
-    /// Replaces the list with a CSV file's shortcuts. Throws, and keeps the list, when the file cannot be read.
-    @discardableResult
-    func importCSV(_ data: Data) throws -> Int {
-        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-            throw NXShortcutError.noRows
-        }
-        let list = try NXShortcutList.parse(text)
-        shortcuts = list
-        return list.count
-    }
-
-    /// The list written to a temporary NXShortcuts.csv to share.
-    func exportFile() -> URL? {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("NXShortcuts.csv")
-        do {
-            try Data(NXShortcutList.csv(shortcuts).utf8).write(to: url, options: .atomic)
-            return url
-        } catch {
-            return nil
-        }
-    }
-
     private func save() {
         if let data = try? JSONEncoder().encode(shortcuts) {
             UserDefaults.standard.set(data, forKey: Self.key)
@@ -128,7 +105,7 @@ struct NXShortcutRow: View {
 
 // MARK: - List
 
-/// Library > NX Shortcuts: search, groups, + to add, tap to edit, swipe to delete, ⋯ for restore/import/share.
+/// Library > NX Shortcuts: search, groups, + to add, tap to edit, swipe to delete, ⋯ for restore, import, and export.
 struct NXShortcutsView: View {
     @ObservedObject private var store = NXShortcutStore.shared
     @State private var query = ""
@@ -136,9 +113,7 @@ struct NXShortcutsView: View {
     @State private var adding = false
     @State private var confirmRestore = false
     @State private var importing = false
-    @State private var pendingImport: Data?
-    @State private var share: SharePayload?
-    @State private var message: String?
+    @State private var exporting = false
 
     private var found: [NXShortcut] { NXShortcutList.search(store.shortcuts, query: query) }
 
@@ -179,10 +154,7 @@ struct NXShortcutsView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 MoreMenu(identifier: "nx-more") {
                     Button("Restore default shortcuts", systemImage: "arrow.counterclockwise") { confirmRestore = true }
-                    Button("Import CSV file", systemImage: "square.and.arrow.down") { importing = true }
-                    Button("Share CSV file", systemImage: "square.and.arrow.up") {
-                        if let url = store.exportFile() { share = SharePayload(url: url) }
-                    }
+                    TransferMenuItems(noun: "shortcuts", importing: $importing, exporting: $exporting)
                 }
                 Button {
                     adding = true
@@ -199,68 +171,17 @@ struct NXShortcutsView: View {
         .sheet(isPresented: $adding) {
             NXShortcutEditor(original: NXShortcut(group: lastGroupForNew, keys: "", command: ""), isNew: true)
         }
-        .sheet(item: $share) { payload in
-            ActivityView(items: [payload.url]) { share = nil }
-        }
         .confirmationDialog("Restore the default shortcuts?", isPresented: $confirmRestore, titleVisibility: .visible) {
             Button("Restore defaults", role: .destructive) { store.restoreDefaults() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Your changes, added shortcuts, and deletions are replaced by the list that came with the app. Share the CSV file first if you want to keep them.")
+            Text("Your changes, added shortcuts, and deletions are replaced by the list that came with the app. Export them first if you want to keep them.")
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { result in
-            readImport(result)
-        }
-        .confirmationDialog("Replace your shortcuts with this file?", isPresented: Binding(
-            get: { pendingImport != nil },
-            set: { if !$0 { pendingImport = nil } }
-        ), titleVisibility: .visible) {
-            Button("Replace shortcuts", role: .destructive) { applyImport() }
-            Button("Cancel", role: .cancel) { pendingImport = nil }
-        } message: {
-            Text("The list is replaced by the file. Columns: Group, Keys, Command, Notes (Keys and Command are needed).")
-        }
-        .alert("NX Shortcuts", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(message ?? "")
-        }
+        .dataTransfer(.nxShortcuts, importing: $importing, exporting: $exporting)
     }
 
     /// New shortcuts go in "My shortcuts" unless the user picks another group.
     private var lastGroupForNew: String { NXShortcut.defaultGroup }
-
-    private func readImport(_ result: Result<URL, Error>) {
-        do {
-            let url = try result.get()
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            let data = try Data(contentsOf: url)
-            guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-                message = "Not imported. The file could not be read."
-                return
-            }
-            _ = try NXShortcutList.parse(text)
-            pendingImport = data
-        } catch let error as NXShortcutError {
-            message = "Not imported. \(error.description)"
-        } catch {
-            message = "Not imported. The file could not be read."
-        }
-    }
-
-    private func applyImport() {
-        guard let data = pendingImport else { return }
-        pendingImport = nil
-        do {
-            let count = try store.importCSV(data)
-            message = "Imported \(count) shortcuts."
-        } catch let error as NXShortcutError {
-            message = "Not imported. \(error.description)"
-        } catch {
-            message = "Not imported. The file could not be read."
-        }
-    }
 }
 
 // MARK: - Editor

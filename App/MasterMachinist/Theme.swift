@@ -164,7 +164,7 @@ struct MetricColumn: View {
 
 struct SharePayload: Identifiable {
     let id = UUID()
-    let url: URL
+    let urls: [URL]
 }
 
 struct ActivityView: UIViewControllerRepresentable {

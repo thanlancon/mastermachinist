@@ -62,6 +62,8 @@ struct LibraryView: View {
     @State private var creatingType: ToolType?
     @State private var openTool: OpenTool?
     @State private var pendingDelete: SDTool?
+    @State private var importing = false
+    @State private var exporting = false
     @AppStorage("librarySort") private var sortRaw = LibrarySort.name.rawValue
     @AppStorage("libraryMachine") private var machineRaw = ToolMachine.mill.rawValue
 
@@ -94,6 +96,9 @@ struct LibraryView: View {
                         Section("Show") {
                             Toggle("Favorites only", isOn: $model.favoritesOnly)
                         }
+                        Section("Files") {
+                            TransferMenuItems(noun: "tools", importing: $importing, exporting: $exporting)
+                        }
                     }
                     Button {
                         choosingType = true
@@ -120,6 +125,7 @@ struct LibraryView: View {
                     openTool = OpenTool(id: id)
                 }
             }
+            .dataTransfer(.tools, importing: $importing, exporting: $exporting)
             .navigationDestination(item: $openTool) { item in
                 ToolDetailView(toolID: item.id).backLink("My Tools")
             }

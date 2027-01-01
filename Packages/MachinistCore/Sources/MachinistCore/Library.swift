@@ -88,6 +88,8 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
     public var operation: String
     /// The Machines list id of the machine these speeds are for (1.34). Empty for any machine.
     public var machineID: String
+    /// The machine's name, written to files so another phone can find its own copy of the machine. Blank inside the app.
+    public var machineName: String = ""
     /// A tap drill read from a backup made before 1.7. The tool turns it into a thread percent. Never written.
     var legacyTapDrillInches: Double?
 
@@ -127,6 +129,7 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, name, group, surfaceFeetPerMinute, chipInches, notes, sortIndex
         case depthOfCutInches, widthOfCutInches, peckInches, threadPercent, sourceID, operation, machineID
+        case machineName = "machine"
     }
 
     /// Names used by backups from 1.0 to 1.6.
@@ -137,7 +140,7 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
-        id = try values.decode(UUID.self, forKey: .id)
+        id = try values.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         name = try values.decodeIfPresent(String.self, forKey: .name) ?? ""
         group = try values.decodeIfPresent(String.self, forKey: .group) ?? ""
         surfaceFeetPerMinute = try values.decodeIfPresent(Double.self, forKey: .surfaceFeetPerMinute) ?? 0
@@ -151,6 +154,7 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         sourceID = try values.decodeIfPresent(String.self, forKey: .sourceID) ?? ""
         operation = try values.decodeIfPresent(String.self, forKey: .operation) ?? ""
         machineID = try values.decodeIfPresent(String.self, forKey: .machineID) ?? ""
+        machineName = try values.decodeIfPresent(String.self, forKey: .machineName) ?? ""
         if threadPercent == nil {
             let current = try legacy.decodeIfPresent(Double.self, forKey: .tapDrillInches)
             let older = try legacy.decodeIfPresent(Double.self, forKey: .drillInches)
@@ -177,6 +181,7 @@ public struct MaterialSnapshot: Codable, Equatable, Sendable, Identifiable {
         if !sourceID.isEmpty { try values.encode(sourceID, forKey: .sourceID) }
         if !operation.isEmpty { try values.encode(operation, forKey: .operation) }
         if !machineID.isEmpty { try values.encode(machineID, forKey: .machineID) }
+        if !machineName.isEmpty { try values.encode(machineName, forKey: .machineName) }
     }
 }
 
@@ -326,7 +331,11 @@ public struct ToolSnapshot: Codable, Equatable, Sendable, Identifiable {
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
         id = try values.decode(UUID.self, forKey: .id)
         type = try values.decode(ToolType.self, forKey: .kind)
-        specs = try values.decodeIfPresent(ToolSpecs.self, forKey: .specs) ?? ToolSpecs()
+        if let text = try? values.decodeIfPresent(String.self, forKey: .specs) {
+            specs = ToolSpecs(csv: text)
+        } else {
+            specs = try values.decodeIfPresent(ToolSpecs.self, forKey: .specs) ?? ToolSpecs()
+        }
         name = try values.decodeIfPresent(String.self, forKey: .name) ?? ""
         toolNumber = try values.decodeIfPresent(String.self, forKey: .toolNumber) ?? ""
         maker = try values.decodeIfPresent(String.self, forKey: .maker) ?? ""
@@ -431,7 +440,8 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     /// 3 (1.7): thread percent instead of a saved tap drill, tap type, and DOC, WOC, and peck per material.
     /// 2 (1.5): tap drill and thread type, no form taps, no chart edits. Versions 1 and 2 still read.
     /// 4 (1.32): NX tool types and their sizes (specs).
-    public static let formatVersion = 4
+    /// 5 (1.37): the Materials list, CNC code files, and NX shortcuts. A file can hold only some categories.
+    public static let formatVersion = 5
     public static let readableVersions = 1...formatVersion
 
     public var format: String
@@ -444,6 +454,18 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
     public var machines: [MachineProfile]?
     /// Manufacturers list (1.20). Nil in older backups.
     public var manufacturers: [String]?
+    /// Materials list (1.37). Nil in older backups.
+    public var materialList: [CutMaterialEntry]?
+    /// CNC code files (1.37). Nil in older backups.
+    public var codes: [CodeFileSnapshot]?
+    /// NX Shortcuts (1.37). Nil in older backups.
+    public var nxShortcuts: [NXShortcut]?
+
+    enum CodingKeys: String, CodingKey {
+        case format, version, exportedAt, defaultUnit, customMaterials, tools, machines, manufacturers
+        case materialList = "materials"
+        case codes, nxShortcuts
+    }
 
     public init(
         format: String = LibrarySnapshot.formatID,
@@ -453,7 +475,10 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         customMaterials: [CustomMaterialSnapshot] = [],
         tools: [ToolSnapshot] = [],
         machines: [MachineProfile]? = nil,
-        manufacturers: [String]? = nil
+        manufacturers: [String]? = nil,
+        materialList: [CutMaterialEntry]? = nil,
+        codes: [CodeFileSnapshot]? = nil,
+        nxShortcuts: [NXShortcut]? = nil
     ) {
         self.format = format
         self.version = version
@@ -463,6 +488,25 @@ public struct LibrarySnapshot: Codable, Equatable, Sendable {
         self.tools = tools
         self.machines = machines
         self.manufacturers = manufacturers
+        self.materialList = materialList
+        self.codes = codes
+        self.nxShortcuts = nxShortcuts
+    }
+
+    /// Only the format is required, so a file with one category, or one made by hand, still reads.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        format = try c.decodeIfPresent(String.self, forKey: .format) ?? Self.formatID
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? Self.formatVersion
+        exportedAt = try c.decodeIfPresent(String.self, forKey: .exportedAt)
+        defaultUnit = try c.decodeIfPresent(UnitSystem.self, forKey: .defaultUnit) ?? .inch
+        customMaterials = try c.decodeIfPresent([CustomMaterialSnapshot].self, forKey: .customMaterials) ?? []
+        tools = try c.decodeIfPresent([ToolSnapshot].self, forKey: .tools) ?? []
+        machines = try c.decodeIfPresent([MachineProfile].self, forKey: .machines)
+        manufacturers = try c.decodeIfPresent([String].self, forKey: .manufacturers)
+        materialList = try c.decodeIfPresent([CutMaterialEntry].self, forKey: .materialList)
+        codes = try c.decodeIfPresent([CodeFileSnapshot].self, forKey: .codes)
+        nxShortcuts = try c.decodeIfPresent([NXShortcut].self, forKey: .nxShortcuts)
     }
 
     public static let empty = LibrarySnapshot()
