@@ -413,6 +413,12 @@ public struct ImportCategoryPlan: Identifiable, Equatable, Sendable {
     public var missing: [TransferItem]
     public var id: String { category.id }
 
+    public init(category: DataCategory, items: [ImportItem], missing: [TransferItem]) {
+        self.category = category
+        self.items = items
+        self.missing = missing
+    }
+
     public func count(_ status: ImportStatus) -> Int { items.filter { $0.status == status }.count }
 }
 

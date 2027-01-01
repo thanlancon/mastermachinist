@@ -232,6 +232,52 @@ final class DataTransferTests: XCTestCase {
         XCTAssertEqual(mixed.files[1].state, .ready)
     }
 
+    func testAFileForOneCategory() throws {
+        let s = state()
+        func one(_ name: String, _ text: String, _ category: DataCategory?) -> ReadResult {
+            TransferReader.read([PickedFile(name: name, data: Data(text.utf8), category: category)], state: s, machines: codeMachines, now: now)
+        }
+        func failure(_ result: ReadResult) -> String { if case .failed(let message) = result.files[0].state { return message } else { return "no failure" } }
+        let machines = "Name,Type,Max RPM\nNew mill,VMC,9000\n", codes = "Code,Name\nG0,Rapid\n", keys = "Keys,Command\nF9,Do it\n"
+        XCTAssertEqual(failure(one("Machines.csv", machines, .nxShortcuts)), "Machines.csv is a Machines file, not NX Shortcuts.")
+        XCTAssertEqual(failure(one("NX.csv", keys, .codes("TRL16"))), "NX.csv is an NX Shortcuts file, not TRL16 codes.")
+        XCTAssertEqual(failure(one("GCodes.csv", codes, .tools)), "GCodes.csv is a G codes file, not My Tools.")
+        XCTAssertEqual(failure(one("MakinoF5_GCodes.csv", codes, .codes("TRL16"))), "MakinoF5_GCodes.csv is a Makino F5 codes file, not TRL16 codes.")
+        XCTAssertEqual(failure(one("Variables.csv", "Variable,Name\n#1,A\n", .codes("TRL16"))), "Variables.csv has Variables, and TRL16 has no list for them.")
+        XCTAssertEqual(one("Machines.csv", machines, .machines).incoming.machines?.count, 1)
+        XCTAssertEqual(one("Short.csv", "Name,Type\nNew lathe,Lathe\n", .machines).incoming.machines?.first?.type, .lathe)
+        XCTAssertEqual(one("Any.csv", keys, nil).files[0].category, .nxShortcuts)
+
+        // The row says the machine, so only an unknown list is asked for.
+        let plain = one("GCodes.csv", codes, .codes("TRL16")).files[0]
+        XCTAssertEqual(plain.target, CodeTarget(machine: "TRL16", kind: .gCode))
+        XCTAssertTrue(plain.choices.isEmpty)
+        XCTAssertEqual(one("stuff.csv", codes, .codes("TRL16")).files[0].state,
+                       .needsTarget([CodeTarget(machine: "TRL16", kind: .gCode), CodeTarget(machine: "TRL16", kind: .mCode)]))
+    }
+
+    func testABackupForOneCategoryAndAFileInPlaceOfItsPart() throws {
+        let s = state()
+        let json = try BackupCodec.encodeJSON(DataExport.snapshot(s, picks: allPicks(s), exportedAt: now))
+        func plans(_ files: [PickedFile]) -> [ImportCategoryPlan] {
+            DataImport.plan(TransferReader.read(files, state: s, machines: codeMachines, now: now).incoming, state: s)
+        }
+        for category in [DataCategory.tools, .materials, .machines, .manufacturers, .codes("MakinoF5"), .nxShortcuts] {
+            XCTAssertEqual(plans([PickedFile(name: "a.json", data: json, category: category)]).map(\.category), [category])
+        }
+        let none = TransferReader.read([PickedFile(name: "a.json", data: json, category: .codes("TRL16"))], state: s, machines: codeMachines, now: now)
+        XCTAssertEqual(none.files[0].state, .failed("a.json has no TRL16 codes in it."))
+
+        let sheet = PickedFile(name: "Machines.csv", data: Data("Name,Max RPM\nOther mill,9000\n".utf8), category: .machines)
+        for files in [[PickedFile(name: "a.json", data: json), sheet], [sheet, PickedFile(name: "a.json", data: json)]] {
+            let mixed = plans(files)
+            XCTAssertEqual(mixed.count, 6)
+            XCTAssertEqual(mixed.first { $0.category == .machines }?.items.map(\.item.title), ["Other mill"], "The sheet replaces the backup's machines")
+        }
+        XCTAssertEqual(TransferReader.read([PickedFile(name: "a.json", data: json), sheet], state: s, machines: codeMachines, now: now).files[0].detail,
+                       "Exported 2027-01-01 · 6 categories")
+    }
+
     func testCodeFilesAskForTheMachineOnlyWhenNeeded() throws {
         let s = state()
         let csv = "Code,Name\nG0,Rapid\nG2,Arc\n"

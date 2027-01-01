@@ -18,7 +18,8 @@ struct TransferMenuItems: View {
 }
 
 extension View {
-    /// Adds the import and export screens. `focus` is the category that starts picked; nil starts with everything.
+    /// Adds the import and export screens. With a `focus`, export starts with only that category picked and
+    /// import goes straight to choosing its file.
     func dataTransfer(_ focus: DataCategory?, importing: Binding<Bool>, exporting: Binding<Bool>) -> some View {
         modifier(DataTransferModifier(focus: focus, importing: importing, exporting: exporting))
     }
@@ -28,37 +29,42 @@ extension View {
         modifier(UndoImportModifier(isPresented: isPresented, onDone: onDone))
     }
 
-    /// Opens the iPhone's Files screen and hands over what was picked there.
-    func pickFiles(isPresented: Binding<Bool>, onPick: @escaping ([PickedFile]) -> Void) -> some View {
-        modifier(PickFilesModifier(isPresented: isPresented, onPick: onPick))
+    /// Opens the iPhone's Files screen and hands over what was picked there. Nil is the backup for every category.
+    func pickFiles(for category: DataCategory?, isPresented: Binding<Bool>, onPick: @escaping ([PickedFile]) -> Void) -> some View {
+        modifier(PickFilesModifier(category: category, isPresented: isPresented, onPick: onPick))
     }
 }
 
 private struct PickFilesModifier: ViewModifier {
+    let category: DataCategory?
     @Binding var isPresented: Bool
     let onPick: ([PickedFile]) -> Void
 
-    /// UI tests cannot work Apple's Files screen, so they pass the files as JSON: {"MyTools.csv": "Type,Name…"}.
-    private static var testFiles: [PickedFile]? {
+    /// UI tests cannot work Apple's Files screen, so they pass the files for each category as JSON:
+    /// {"tools": {"MyTools.csv": "Type,Name…"}, "backup": {…}}.
+    private static let testFiles: [String: [String: String]]? = {
         #if DEBUG
-        guard let text = ProcessInfo.processInfo.environment["UITEST_IMPORT_FILES"],
-              let files = try? JSONDecoder().decode([String: String].self, from: Data(text.utf8)) else { return nil }
-        return files.sorted { $0.key < $1.key }.map { PickedFile(name: $0.key, data: Data($0.value.utf8)) }
+        guard let text = ProcessInfo.processInfo.environment["UITEST_IMPORT_FILES"] else { return nil }
+        return try? JSONDecoder().decode([String: [String: String]].self, from: Data(text.utf8))
         #else
         return nil
         #endif
-    }
+    }()
+
+    /// A machine's codes are several files, and the backup can be a set of spreadsheets.
+    private var several: Bool { category?.isCodes ?? true }
 
     func body(content: Content) -> some View {
         if let files = Self.testFiles {
             content.onChange(of: isPresented) { _, shown in
                 guard shown else { return }
                 isPresented = false
-                onPick(files)
+                let chosen = files[category?.id ?? "backup"] ?? [:]
+                onPick(chosen.sorted { $0.key < $1.key }.map { PickedFile(name: $0.key, data: Data($0.value.utf8)) })
             }
         } else {
             content.fileImporter(isPresented: $isPresented, allowedContentTypes: [.json, .commaSeparatedText, .plainText, .text],
-                                 allowsMultipleSelection: true) { result in
+                                 allowsMultipleSelection: several) { result in
                 guard case .success(let urls) = result, !urls.isEmpty else { return }
                 onPick(ImportSession.load(urls))
             }
@@ -75,11 +81,17 @@ private struct DataTransferModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .pickFiles(isPresented: $importing) { files in
+            .pickFiles(for: focus, isPresented: focus == nil ? .constant(false) : $importing) { files in
                 // The Files screen has to finish closing before the next screen can open.
                 DispatchQueue.main.async {
                     session = ImportSession(files: files, focus: focus, state: TransferStore.shared.state(in: context))
                 }
+            }
+            .onChange(of: importing) { _, shown in
+                // From Settings the list of categories comes first.
+                guard shown, focus == nil else { return }
+                importing = false
+                session = ImportSession(state: TransferStore.shared.state(in: context))
             }
             .sheet(item: $session) { ImportView(session: $0) }
             .sheet(isPresented: $exporting) {
@@ -476,7 +488,9 @@ struct ImportView: View {
     @ObservedObject var session: ImportSession
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @State private var adding = false
+    /// What the Files screen was opened for; nil is the backup.
+    @State private var choosingFor: DataCategory?
+    @State private var choosing = false
     @State private var confirmRemoval = false
     @State private var failed = false
 
@@ -492,21 +506,42 @@ struct ImportView: View {
                 form
             }
         }
-        .interactiveDismissDisabled()
+        .interactiveDismissDisabled(!session.picked.isEmpty)
     }
 
     private var form: some View {
+        ScrollViewReader { scroll in
+            list
+                .onAppear {
+                    if let focus = session.focus { scroll.scrollTo(focus.id) }
+                }
+        }
+    }
+
+    private var list: some View {
         List {
             Section {
-                ForEach(session.files) { file in
-                    FileRow(file: file) { session.setTarget($0, for: file.id) }
-                        .swipeActions { Button("Remove", role: .destructive) { session.remove(file.id) } }
-                }
+                ForEach(TransferStore.shopCategories) { row($0) }
             } header: {
-                PickHeader(title: session.files.count == 1 ? "1 file" : "\(session.files.count) files", button: "Add files") { adding = true }
+                SectionTitle("My shop")
+            }
+            Section {
+                ForEach(TransferStore.codeCategories) { row($0) }
+            } header: {
+                SectionTitle("CNC codes")
+            }
+            Section {
+                row(.nxShortcuts)
+            } header: {
+                SectionTitle("CAD / CAM")
+            }
+            Section {
+                backupRow
+            } header: {
+                SectionTitle("Or")
             } footer: {
-                if session.files.contains(where: { !$0.choices.isEmpty }) {
-                    Text("The app asks for the machine only when the file name does not say it.")
+                if session.picked.isEmpty {
+                    Text("Choose a file for each category you want. Leave the others empty and they stay as they are.")
                 }
             }
             if !session.warnings.isEmpty {
@@ -519,11 +554,6 @@ struct ImportView: View {
                 }
             }
             if !session.plans.isEmpty {
-                Section {
-                    ForEach(session.plans) { row($0) }
-                } header: {
-                    SectionTitle(session.files.count == 1 ? "In this file" : "In these files")
-                }
                 Section {
                     Picker("If it is already on this iPhone", selection: $session.decisions.choice) {
                         Text("Keep mine").tag(ImportChoice.keepMine)
@@ -560,13 +590,14 @@ struct ImportView: View {
                 Button("Cancel") { dismiss() }
                     .accessibilityIdentifier("import-cancel")
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button(everything ? "None" : "All") {
-                    session.decisions.included = everything ? [] : Set(session.plans.map(\.category))
-                    session.decisions.off = [:]
+            if !session.plans.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(everything ? "None" : "All") {
+                        session.decisions.included = everything ? [] : Set(session.plans.map(\.category))
+                        session.decisions.off = [:]
+                    }
+                    .accessibilityIdentifier("import-all")
                 }
-                .disabled(session.plans.isEmpty)
-                .accessibilityIdentifier("import-all")
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -574,7 +605,7 @@ struct ImportView: View {
                 if session.removalCount > 0 { confirmRemoval = true } else { run() }
             }
         }
-        .pickFiles(isPresented: $adding) { session.add($0) }
+        .pickFiles(for: choosingFor, isPresented: $choosing) { session.choose($0, for: choosingFor) }
         .confirmationDialog("Remove \(session.removalCount) \(session.removalCount == 1 ? "item" : "items") from this iPhone?", isPresented: $confirmRemoval, titleVisibility: .visible) {
             Button("Import and remove", role: .destructive) { run() }
             Button("Cancel", role: .cancel) {}
@@ -588,8 +619,14 @@ struct ImportView: View {
         }
     }
 
+    private func choose(_ category: DataCategory?) {
+        choosingFor = category
+        choosing = true
+    }
+
     private var buttonTitle: String {
-        if session.needsTarget { return "Pick the machine first" }
+        if session.picked.isEmpty { return "Choose a file first" }
+        if session.needsTarget { return "Pick the code list first" }
         let count = session.changeCount
         return count == 0 ? "Nothing to import" : "Import \(count) \(count == 1 ? "change" : "changes")"
     }
@@ -598,11 +635,115 @@ struct ImportView: View {
         do { try session.run(in: context) } catch { failed = true }
     }
 
-    private func row(_ plan: ImportCategoryPlan) -> some View {
+    @ViewBuilder
+    private func row(_ category: DataCategory) -> some View {
+        Group {
+            if let asking = session.files(for: category).first(where: { if case .needsTarget = $0.state { return true } else { return false } }) {
+                listRow(category, asking)
+            } else if let plan = session.plan(category) {
+                planRow(plan)
+            } else {
+                emptyRow(category)
+            }
+        }
+        .id(category.id)
+    }
+
+    /// No file yet: the whole row opens the Files screen.
+    private func emptyRow(_ category: DataCategory) -> some View {
+        Button {
+            choose(category)
+        } label: {
+            HStack(spacing: 10) {
+                TickImage(tick: .off)
+                    .frame(minWidth: 30, minHeight: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(TransferStore.title(category)).foregroundStyle(Theme.label)
+                    if session.problems[category] != nil {
+                        problem(category)
+                    } else if session.backup != nil {
+                        Text("Not in the backup").font(.caption).foregroundStyle(Theme.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                Text(category.isCodes ? "Choose files" : "Choose file")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.blue)
+                    .fixedSize()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("choose-\(category.id)")
+    }
+
+    /// A code file whose name does not say which of the machine's lists it is.
+    private func listRow(_ category: DataCategory, _ file: ReadFile) -> some View {
+        HStack(spacing: 10) {
+            TickImage(tick: .off)
+                .frame(minWidth: 30, minHeight: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(TransferStore.title(category))
+                Text("\(file.name): which list is it?").font(.caption).foregroundStyle(.orange)
+            }
+            Spacer(minLength: 8)
+            Menu {
+                ForEach(file.choices, id: \.self) { target in
+                    Button(target.kind.listTitle) { session.setTarget(target, for: file.id) }
+                }
+                Button("Remove this file", role: .destructive) { session.remove(file.id) }
+            } label: {
+                Text("Pick list ▾").font(.subheadline).fixedSize()
+            }
+            .accessibilityIdentifier("list-\(category.id)")
+        }
+    }
+
+    private var backupRow: some View {
+        Button {
+            choose(nil)
+        } label: {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(session.backup?.name ?? "Use one file for everything")
+                        .foregroundStyle(Theme.label)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(session.backup?.detail ?? "A backup (JSON) holds every category")
+                        .font(.caption)
+                        .foregroundStyle(Theme.secondary)
+                    if session.problems[nil] != nil { problem(nil) }
+                }
+                Spacer(minLength: 8)
+                Text(session.backup == nil ? "Choose file" : "Change")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.blue)
+                    .fixedSize()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("choose-backup")
+        .swipeActions {
+            if session.backup != nil {
+                Button("Remove", role: .destructive) { session.removeFiles(for: nil) }
+            }
+        }
+    }
+
+    private func problem(_ category: DataCategory?) -> some View {
+        Text(session.problems[category] ?? "")
+            .font(.caption)
+            .foregroundStyle(.red)
+            .multilineTextAlignment(.leading)
+    }
+
+    private func planRow(_ plan: ImportCategoryPlan) -> some View {
         let included = session.decisions.included.contains(plan.category)
         let off = session.decisions.off[plan.category, default: []].count
         let total = plan.items.count
         let isOn = included && off < total - plan.count(.same) || included && plan.count(.same) == total
+        let names = session.files(for: plan.category).map(\.name)
         return CategoryRow(category: plan.category, tick: !isOn ? .off : off == 0 ? .on : .some, count: "\(isOn ? total - off : 0) of \(total)") {
             if isOn && off == 0 {
                 session.decisions.included.remove(plan.category)
@@ -611,10 +752,15 @@ struct ImportView: View {
                 session.decisions.off[plan.category] = []
             }
         } detail: {
+            Text(names.isEmpty ? "From the backup" : names.joined(separator: ", "))
+                .font(.caption)
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(2)
             counts(plan)
                 .font(.caption)
+            if session.problems[plan.category] != nil { problem(plan.category) }
         } destination: {
-            ImportItemsView(session: session, plan: plan)
+            ImportItemsView(session: session, category: plan.category)
                 .backLink("Import")
         }
     }
@@ -633,56 +779,15 @@ struct ImportView: View {
     }
 }
 
-/// A picked file: what the app found in it, or why it cannot be used.
-private struct FileRow: View {
-    let file: ReadFile
-    let pick: (CodeTarget) -> Void
-
-    private func title(_ target: CodeTarget) -> String {
-        let machine = TransferStore.title(.codes(target.machine))
-        return Set(file.choices.map(\.kind)).count > 1 ? "\(machine) · \(target.kind.listTitle)" : machine
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(file.name)
-                    .font(.subheadline)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                switch file.state {
-                case .ready: Text(file.detail).font(.caption).foregroundStyle(Theme.secondary)
-                case .needsTarget: Text("\(file.detail). Which machine?").font(.caption).foregroundStyle(.orange)
-                case .failed(let message): Text(message).font(.caption).foregroundStyle(.red)
-                }
-            }
-            Spacer(minLength: 4)
-            if !file.choices.isEmpty {
-                Menu {
-                    ForEach(file.choices, id: \.self) { target in
-                        Button(title(target)) { pick(target) }
-                    }
-                } label: {
-                    Text("\(file.target.map(title) ?? "Choose") ▾").font(.subheadline)
-                }
-                .accessibilityIdentifier("file-machine-\(file.name)")
-            } else if file.state == .ready {
-                Text("Ready").font(.subheadline.weight(.semibold)).foregroundStyle(.green)
-            } else {
-                Text("Not used").font(.subheadline).foregroundStyle(Theme.secondary)
-            }
-        }
-    }
-}
-
 /// One category of a file: new, different, and same items.
 private struct ImportItemsView: View {
     @ObservedObject var session: ImportSession
-    let plan: ImportCategoryPlan
+    let category: DataCategory
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
+    @State private var choosing = false
 
-    private var category: DataCategory { plan.category }
+    private var plan: ImportCategoryPlan { session.plan(category) ?? ImportCategoryPlan(category: category, items: [], missing: []) }
 
     private func items(_ status: ImportStatus) -> [ImportItem] { plan.items.filter { $0.status == status && $0.item.matches(query) } }
 
@@ -703,6 +808,7 @@ private struct ImportItemsView: View {
         let new = items(.new), different = items(.different), same = items(.same)
         let pickable = new + different
         List {
+            if query.isEmpty { fileSection }
             if !new.isEmpty {
                 Section {
                     ForEach(new) { item in
@@ -744,7 +850,7 @@ private struct ImportItemsView: View {
                     Text("These match what you have, so there is nothing to do.")
                 }
             }
-            if new.isEmpty && different.isEmpty && same.isEmpty {
+            if new.isEmpty && different.isEmpty && same.isEmpty && !query.isEmpty {
                 ContentUnavailableView.search(text: query)
             }
         }
@@ -767,6 +873,61 @@ private struct ImportItemsView: View {
         .safeAreaInset(edge: .bottom) {
             let count = session.decisions.changeCount(plan)
             BottomButton(title: "Done · \(count) \(count == 1 ? "change" : "changes")", identifier: "items-done") { dismiss() }
+        }
+        .pickFiles(for: category, isPresented: $choosing) { session.choose($0, for: category) }
+    }
+
+    /// Where these items come from, with a way to change it.
+    private var fileSection: some View {
+        let files = session.files(for: category)
+        return Section {
+            if files.isEmpty, let backup = session.backup {
+                fileRow(backup, detail: "From the backup", button: "Change", identifier: "file-change") { choosing = true }
+            }
+            ForEach(files) { file in
+                if category.isCodes {
+                    fileRow(file, detail: file.detail, button: "Remove", identifier: "file-remove-\(file.name)") {
+                        if files.count == 1 { dismiss() }
+                        session.remove(file.id)
+                    }
+                } else {
+                    fileRow(file, detail: file.detail, button: "Change", identifier: "file-change") { choosing = true }
+                }
+            }
+            if let problem = session.problems[category] {
+                Text(problem).font(.caption).foregroundStyle(.red)
+            }
+            if category.isCodes, !files.isEmpty {
+                Button("Add or change files") { choosing = true }
+                    .font(.subheadline)
+                    .accessibilityIdentifier("file-change")
+            } else if !files.isEmpty {
+                Button("Remove this file") {
+                    dismiss()
+                    session.removeFiles(for: category)
+                }
+                .font(.subheadline)
+                .accessibilityIdentifier("file-remove")
+            }
+        } header: {
+            SectionTitle(files.count > 1 ? "Files" : "File")
+        }
+    }
+
+    private func fileRow(_ file: ReadFile, detail: String, button: String, identifier: String, action: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(file.name)
+                    .font(.subheadline)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(detail).font(.caption).foregroundStyle(Theme.secondary)
+            }
+            Spacer(minLength: 4)
+            Button(button, action: action)
+                .font(.subheadline)
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier(identifier)
         }
     }
 

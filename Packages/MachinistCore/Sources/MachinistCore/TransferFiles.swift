@@ -8,6 +8,8 @@ public enum TransferError: Error, Equatable, CustomStringConvertible {
     case unknownColumns
     case row(Int, String)
     case noRows
+    /// A file chosen for one category that holds something else. The text is the whole message.
+    case wrongFile(String)
 
     public var description: String {
         switch self {
@@ -16,6 +18,7 @@ public enum TransferError: Error, Equatable, CustomStringConvertible {
         case .unknownColumns: return "The app does not know these columns. Keep the header row from an exported file."
         case .row(let number, let message): return "Row \(number): \(message)"
         case .noRows: return "The file has a header but no rows."
+        case .wrongFile(let message): return message
         }
     }
 }
@@ -322,12 +325,15 @@ public struct PickedFile: Identifiable, Sendable {
     public var data: Data
     /// Set by the user for a code CSV whose name does not say where it goes.
     public var target: CodeTarget?
+    /// The category it was chosen for; only that part of the file is used. Nil takes everything in the file.
+    public var category: DataCategory?
 
-    public init(id: UUID = UUID(), name: String, data: Data, target: CodeTarget? = nil) {
+    public init(id: UUID = UUID(), name: String, data: Data, target: CodeTarget? = nil, category: DataCategory? = nil) {
         self.id = id
         self.name = name
         self.data = data
         self.target = target
+        self.category = category
     }
 }
 
@@ -347,6 +353,8 @@ public struct ReadFile: Identifiable, Equatable, Sendable {
     public var target: CodeTarget?
     /// The targets to offer when the user may change a picked one.
     public var choices: [CodeTarget] = []
+    /// The one category a CSV holds. Nil for a backup, and for a code CSV whose machine is not known yet.
+    public var category: DataCategory?
 }
 
 public struct ReadResult: Sendable {
@@ -367,6 +375,34 @@ public enum TransferReader {
         return found ?? (table.has("Variable") ? .variable : nil)
     }
 
+    private static func title(_ category: DataCategory, _ machines: [CodeMachine]) -> String {
+        switch category {
+        case .tools: return "My Tools"
+        case .materials: return "Materials"
+        case .machines: return "Machines"
+        case .manufacturers: return "Manufacturers"
+        case .codes(let id): return "\(machines.first { $0.id == id }?.name ?? id) codes"
+        case .nxShortcuts: return "NX Shortcuts"
+        }
+    }
+
+    private static func wrong(_ file: PickedFile, holds: String, _ machines: [CodeMachine]) -> TransferError {
+        let article = holds.hasPrefix("NX") || holds.hasPrefix("M codes") ? "an" : "a"
+        return .wrongFile("\(file.name) is \(article) \(holds) file, not \(file.category.map { title($0, machines) } ?? "a backup").")
+    }
+
+    /// The part of a backup that is for the categories `keep` allows.
+    private static func part(_ snapshot: LibrarySnapshot, _ keep: (DataCategory) -> Bool) -> LibrarySnapshot {
+        var result = snapshot
+        if !keep(.tools) { result.tools = []; result.customMaterials = [] }
+        if !keep(.materials) { result.materialList = nil }
+        if !keep(.machines) { result.machines = nil }
+        if !keep(.manufacturers) { result.manufacturers = nil }
+        result.codes = snapshot.codes?.filter { keep(.codes($0.machine)) }
+        if !keep(.nxShortcuts) { result.nxShortcuts = nil }
+        return result
+    }
+
     private static func content(of file: PickedFile) throws -> (Content, TransferTable?) {
         guard !file.data.isEmpty else { throw TransferError.empty }
         guard file.data.count <= maxBytes else { throw TransferError.notText }
@@ -379,6 +415,8 @@ public enum TransferReader {
         if table.has("Code") || table.has("Variable") || table.has("Item"), table.has("Name") { return (.codes(kind(of: table, name: file.name)), table) }
         if table.has("Mill carbide sfm") || table.has("Material ID") { return (.materials, table) }
         if table.has("Max RPM") || table.has("Max feed IPM") { return (.machines, table) }
+        // Chosen for Machines, a sheet with only the basic columns is a machine list, not tools.
+        if file.category == .machines, table.has("Name"), !["Tool ID", "Flutes", "Diameter in", "Material"].contains(where: table.has) { return (.machines, table) }
         if table.has("Tool ID") || (table.has("Type") && table.has("Name")) { return (.tools, table) }
         if table.headers.filter({ !$0.isEmpty }) == ["name"] || table.headers.first == "manufacturer" { return (.manufacturers, table) }
         throw TransferError.unknownColumns
@@ -386,6 +424,7 @@ public enum TransferReader {
 
     /// Reads every picked file into one document. Each file works out its own category from its columns.
     /// A file that cannot be read says why and the others still load. When two files hold the same item, the later file wins.
+    /// A file chosen for one category takes the place of a backup's part for that category.
     public static func read(_ files: [PickedFile], state: TransferState, machines codeMachines: [CodeMachine], now: String) -> ReadResult {
         var result = ReadResult()
         var tools: [ToolSnapshot] = [], custom: [CustomMaterialSnapshot] = [], materials: [CutMaterialEntry] = []
@@ -406,17 +445,27 @@ public enum TransferReader {
         }
         var out = [ReadFile?](repeating: nil, count: files.count)
         var toolTables: [(Int, TransferTable)] = []
+        let claimed = Set(files.compactMap(\.category))
         for (index, file) in files.enumerated() {
             var info = ReadFile(id: file.id, name: file.name, detail: "", state: .ready)
             do {
                 let (content, table) = try content(of: file)
+                func expect(_ category: DataCategory) throws {
+                    guard file.category == nil || file.category == category else { throw wrong(file, holds: title(category, codeMachines), codeMachines) }
+                    info.category = category
+                }
                 switch content {
-                case .json(let snapshot), .oldCSV(let snapshot):
+                case .json(let whole), .oldCSV(let whole):
+                    let snapshot = part(whole) { file.category == nil ? !claimed.contains($0) : $0 == file.category }
                     let known = (snapshot.codes ?? []).filter { code in codeMachines.contains { $0.id == code.machine && $0.kinds.contains(code.kind) } }
                     for code in snapshot.codes ?? [] where !known.contains(code) {
                         result.warnings.append("This app has no \(code.kind.listTitle) for a machine called \(code.machine), so that part is left out.")
                     }
                     for code in known { _ = try CodeReference.entries(kind: code.kind, csv: code.csv) }
+                    if let category = file.category, snapshot.tools.isEmpty, (snapshot.materialList ?? []).isEmpty, (snapshot.machines ?? []).isEmpty,
+                       (snapshot.manufacturers ?? []).isEmpty, known.isEmpty, (snapshot.nxShortcuts ?? []).isEmpty {
+                        throw TransferError.wrongFile("\(file.name) has no \(title(category, codeMachines)) in it.")
+                    }
                     put(snapshot.tools, into: &tools) { $0.id }
                     put(snapshot.customMaterials, into: &custom) { $0.id }
                     put(snapshot.materialList ?? [], into: &materials) { $0.id }
@@ -424,23 +473,29 @@ public enum TransferReader {
                     makers += snapshot.manufacturers ?? []
                     put(known, into: &codes) { $0.key }
                     put(snapshot.nxShortcuts ?? [], into: &shortcuts) { $0.id }
-                    let count = [!snapshot.tools.isEmpty, snapshot.materialList?.isEmpty == false, snapshot.machines?.isEmpty == false,
-                                 snapshot.manufacturers?.isEmpty == false, snapshot.nxShortcuts?.isEmpty == false].filter { $0 }.count + Set(known.map(\.machine)).count
-                    info.detail = [snapshot.exportedAt.map { "Exported \($0.prefix(10))" }, count == 1 ? "1 category" : "\(count) categories"]
+                    let machineIDs = Set((whole.codes ?? []).map(\.machine)).filter { id in codeMachines.contains { $0.id == id } }
+                    let count = [!whole.tools.isEmpty, whole.materialList?.isEmpty == false, whole.machines?.isEmpty == false,
+                                 whole.manufacturers?.isEmpty == false, whole.nxShortcuts?.isEmpty == false].filter { $0 }.count + machineIDs.count
+                    info.detail = [whole.exportedAt.map { "Exported \($0.prefix(10))" }, count == 1 ? "1 category" : "\(count) categories"]
                         .compactMap { $0 }.joined(separator: " · ")
                 case .tools:
+                    try expect(.tools)
                     info.detail = "My Tools"
                     if let table { toolTables.append((index, table)) }
                 case .materials:
+                    try expect(.materials)
                     info.detail = "Materials"
                     if let table { put(try TransferCSV.readMaterials(table, state: state), into: &materials) { $0.id } }
                 case .machines:
+                    try expect(.machines)
                     info.detail = "Machines"
                     if let table { put(try TransferCSV.readMachines(table, state: state), into: &machines) { $0.id } }
                 case .manufacturers:
+                    try expect(.manufacturers)
                     info.detail = "Manufacturers"
                     makers += (table?.rows ?? []).compactMap(\.first)
                 case .shortcuts:
+                    try expect(.nxShortcuts)
                     info.detail = "NX Shortcuts"
                     shortcuts += try NXShortcutList.parse(String(data: file.data, encoding: .utf8) ?? String(data: file.data, encoding: .isoLatin1) ?? "")
                 case .codes(let kind):
@@ -448,16 +503,23 @@ public enum TransferReader {
                     let named = codeMachines.first { file.name.lowercased().hasPrefix($0.id.lowercased() + "_") }
                     var choices = codeMachines.flatMap { machine in machine.kinds.map { CodeTarget(machine: machine.id, kind: $0) } }
                     if let kind { choices = choices.filter { $0.kind == kind } }
+                    if let category = file.category {
+                        guard case .codes(let id) = category else { throw wrong(file, holds: info.detail, codeMachines) }
+                        if let named, named.id != id { throw wrong(file, holds: title(.codes(named.id), codeMachines), codeMachines) }
+                        choices = choices.filter { $0.machine == id }
+                        if choices.isEmpty { throw TransferError.wrongFile("\(file.name) has \(info.detail), and \(codeMachines.first { $0.id == id }?.name ?? id) has no list for them.") }
+                    }
                     var target = file.target
                     if target == nil, let named, let kind, named.kinds.contains(kind) { target = CodeTarget(machine: named.id, kind: kind) }
-                    if target == nil || file.target != nil { info.choices = choices }
                     if target == nil, choices.count == 1 { target = choices[0] }
+                    if target == nil || file.target != nil { info.choices = choices }
                     info.target = target
                     guard let target else {
                         info.state = .needsTarget(choices)
                         break
                     }
                     info.detail = target.kind.listTitle
+                    info.category = .codes(target.machine)
                     let csv = String(data: file.data, encoding: .utf8) ?? String(data: file.data, encoding: .isoLatin1) ?? ""
                     guard !(try CodeReference.entries(kind: target.kind, csv: csv)).isEmpty,
                           let code = CodeFileSnapshot(machine: target.machine, kind: target.kind, csv: csv) else { throw TransferError.noRows }

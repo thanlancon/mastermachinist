@@ -63,6 +63,50 @@ final class TransferStoreTests: XCTestCase {
         XCTAssertNil(TransferStore(url: url).undo)
     }
 
+    /// Each category has its own file, a wrong file changes nothing, and picks made in one category outlast a file chosen for another.
+    func testAFileForEachCategory() throws {
+        let state = TransferState(tools: [], machines: [MachineProfile(id: "m", name: "Mill")], manufacturers: ["OSG"], codes: [], nxShortcuts: [])
+        func file(_ name: String, _ text: String) -> PickedFile { PickedFile(name: name, data: Data(text.utf8)) }
+        let session = ImportSession(state: state)
+        XCTAssertTrue(session.plans.isEmpty)
+        session.choose([file("MyTools.csv", "Type,Name\nendMill,A\ndrill,B\n")], for: .tools)
+        XCTAssertEqual(session.changeCount, 2)
+        session.decisions.off[.tools] = ["0"]
+        XCTAssertEqual(session.changeCount, 1)
+
+        session.choose([file("NX.csv", "Keys,Command\nF9,Do it\n")], for: .machines)
+        XCTAssertEqual(session.problems[.machines], "NX.csv is an NX Shortcuts file, not Machines.")
+        XCTAssertNil(session.plan(.machines))
+        session.choose([file("Machines.csv", "Name,Max RPM\nMill,9000\n")], for: .machines)
+        XCTAssertNil(session.problems[.machines])
+        XCTAssertEqual(session.changeCount, 2, "The tool turned off stays off")
+        session.choose([file("Empty.csv", "")], for: .machines)
+        XCTAssertEqual(session.problems[.machines], "Empty.csv: The file is empty.")
+        XCTAssertEqual(session.files(for: .machines).map(\.name), ["Machines.csv"], "The good file stays")
+
+        // A machine keeps one file for each list, and asks when the name does not say which.
+        let codes = "Code,Name\nG0,Rapid\n", lathe = DataCategory.codes("TRL16")
+        session.choose([file("GCodes.csv", codes), file("stuff.csv", codes)], for: lathe)
+        XCTAssertTrue(session.needsTarget)
+        let asking = try XCTUnwrap(session.files(for: lathe).first { $0.name == "stuff.csv" })
+        session.setTarget(CodeTarget(machine: "TRL16", kind: .mCode), for: asking.id)
+        XCTAssertFalse(session.needsTarget)
+        XCTAssertEqual(session.plan(lathe)?.items.count, 2)
+        session.choose([file("GCodes 2.csv", codes)], for: lathe)
+        XCTAssertEqual(Set(session.files(for: lathe).map(\.name)), ["GCodes 2.csv", "stuff.csv"])
+
+        // The backup fills what has no file of its own. A spreadsheet chosen there goes to its category.
+        let backup = LibrarySnapshot(machines: [MachineProfile(id: "x", name: "Other")], manufacturers: ["Kennametal"])
+        session.choose([PickedFile(name: "b.json", data: try BackupCodec.encodeJSON(backup))], for: nil)
+        XCTAssertEqual(session.plan(.machines)?.items.map(\.item.title), ["Mill"])
+        XCTAssertEqual(session.plan(.manufacturers)?.count(.new), 1)
+        session.removeFiles(for: .machines)
+        XCTAssertEqual(session.plan(.machines)?.items.map(\.item.title), ["Other"])
+        session.choose([file("NX.csv", "Keys,Command\nF9,Do it\n")], for: nil)
+        XCTAssertEqual(session.files(for: .nxShortcuts).map(\.name), ["NX.csv"])
+        XCTAssertEqual(session.backup?.name, "b.json")
+    }
+
     func testExportWritesFiles() throws {
         let snapshot = LibrarySnapshot(machines: [MachineProfile(id: "m", name: "Mill")], manufacturers: ["OSG"])
         let csv = try TransferFileWriter.write(snapshot, format: .csv)

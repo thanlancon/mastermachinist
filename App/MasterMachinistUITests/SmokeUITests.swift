@@ -489,12 +489,14 @@ final class SmokeUITests: XCTestCase {
 
     /// The whole import: several files, a code file with no machine in its name, choices, the result, and Undo.
     func testImportScreensAndUndo() throws {
+        let shortcuts = "Group,Keys,Command\nFile,Ctrl+Alt+9,Save\nMine,Ctrl+Alt+8,Sample from file\n"
         let files = [
-            "MyTools.csv": "Type,Name,T number,Diameter in,Flutes,Material,Operation,Machine,Surface speed sfm,Feed in per tooth or rev\n"
-                + "endMill,Imported EM,4,0.375,3,Sample aluminum,profile,Makino F5,900,0.003\nendMill,Imported EM,4,0.375,3,Sample steel,,,350,0.002\ndrill,Imported drill,12,0.201,,,,,,\n",
-            "GCodes.csv": "Code,Name,Group\nG0,Rapid from file,Motion\n",
-            "NXShortcuts.csv": "Group,Keys,Command\nFile,Ctrl+Alt+9,Save\nMine,Ctrl+Alt+8,Sample from file\n",
-            "Wrong.csv": "Foo,Bar\n1,2\n",
+            "tools": ["MyTools.csv": "Type,Name,T number,Diameter in,Flutes,Material,Operation,Machine,Surface speed sfm,Feed in per tooth or rev\n"
+                + "endMill,Imported EM,4,0.375,3,Sample aluminum,profile,Makino F5,900,0.003\nendMill,Imported EM,4,0.375,3,Sample steel,,,350,0.002\ndrill,Imported drill,12,0.201,,,,,,\n"],
+            "codes-MakinoF5": ["GCodes.csv": "Code,Name,Group\nG0,Rapid from file,Motion\n"],
+            "nxShortcuts": ["NXShortcuts.csv": shortcuts],
+            "machines": ["Wrong.csv": shortcuts],
+            "backup": ["Sample-backup.json": #"{"format":"mastermachinist.library","version":5,"tools":[],"customMaterials":[],"manufacturers":["Sample Maker A","Sample Maker B"]}"#],
         ]
         let app = XCUIApplication()
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-uiTestResetStore"]
@@ -505,16 +507,27 @@ final class SmokeUITests: XCTestCase {
         let importRow = app.buttons["settings-import"]
         XCTAssertTrue(importRow.waitForExistence(timeout: 5))
         XCTAssertTrue(tap(importRow, until: run), "The Import screen did not open")
-        XCTAssertEqual(run.label, "Pick the machine first")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'does not know these columns'")).firstMatch.exists, "The wrong file does not say why")
-        let machine = app.buttons["file-machine-GCodes.csv"]
-        machine.tap()
-        let makino = app.buttons["Makino F5"]
-        XCTAssertTrue(makino.waitForExistence(timeout: 5))
-        makino.tap()
-        XCTAssertTrue(app.buttons["pick-tools"].waitForExistence(timeout: 5))
+        XCTAssertEqual(run.label, "Choose a file first")
+        for id in ["tools", "materials", "machines", "manufacturers", "codes-MakinoF5"] {
+            XCTAssertTrue(app.buttons["choose-\(id)"].exists, "No Choose file for \(id)")
+        }
+        capture("ic-1-import-list", app: app)
+
+        // A file for each category. A wrong one says why and is not used.
+        XCTAssertTrue(tap(app.buttons["choose-tools"], until: app.buttons["pick-tools"]), "My Tools did not take its file")
+        XCTAssertEqual(run.label, "Import 2 changes")
+        let wrong = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'is an NX Shortcuts file, not Machines'")).firstMatch
+        XCTAssertTrue(tap(app.buttons["choose-machines"], until: wrong), "The wrong file does not say why")
+        XCTAssertTrue(app.buttons["choose-machines"].exists)
+        let chooseCodes = app.buttons["choose-codes-MakinoF5"]
+        XCTAssertTrue(scrollTo(chooseCodes, in: app))
+        XCTAssertTrue(tap(chooseCodes, until: app.buttons["pick-codes-MakinoF5"]), "Makino F5 did not take its file")
+        let chooseNX = app.buttons["choose-nxShortcuts"]
+        XCTAssertTrue(scrollTo(chooseNX, in: app))
+        XCTAssertTrue(tap(chooseNX, until: app.buttons["pick-nxShortcuts"]), "NX Shortcuts did not take its file")
         XCTAssertEqual(run.label, "Import 5 changes")
-        capture("ie-08-import", app: app)
+        app.swipeDown()
+        capture("ic-2-files-chosen", app: app)
 
         // NX: one different, one new. Keep mine for the different one, then go back to the file's.
         let openNX = app.buttons["open-nxShortcuts"]
@@ -529,6 +542,7 @@ final class SmokeUITests: XCTestCase {
         done.tap()
         XCTAssertTrue(run.waitForExistence(timeout: 5))
         XCTAssertEqual(run.label, "Import 4 changes")
+        app.swipeDown()
         let openCodes = app.buttons["open-codes-MakinoF5"]
         XCTAssertTrue(scrollTo(openCodes, in: app))
         XCTAssertTrue(tap(openCodes, until: app.buttons["choice-G codes"]), "The Makino F5 files did not open")
@@ -560,6 +574,26 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(waitForGone(undo, timeout: 10), "Undo is still offered")
         app.tabBars.buttons["Library"].tap()
         XCTAssertTrue(waitForGone(tool, timeout: 10), "Undo left the imported tool")
+
+        // One backup for everything, then a file of its own for one category.
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertTrue(tap(importRow, until: run), "The Import screen did not open again")
+        let backup = app.buttons["choose-backup"]
+        XCTAssertTrue(scrollTo(backup, in: app), "No row for one backup file")
+        backup.tap()
+        let makers = app.buttons["pick-manufacturers"]
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Sample-backup.json'")).firstMatch.waitForExistence(timeout: 10), "The backup's name does not show")
+        app.swipeDown()
+        XCTAssertTrue(makers.waitForExistence(timeout: 5), "The backup did not fill Manufacturers")
+        XCTAssertEqual(run.label, "Import 2 changes")
+        XCTAssertTrue(tap(app.buttons["choose-tools"], until: app.buttons["pick-tools"]), "My Tools did not take its file with a backup")
+        XCTAssertEqual(run.label, "Import 4 changes")
+        capture("ic-4-backup", app: app)
+        XCTAssertTrue(tap(app.buttons["open-tools"], until: app.buttons["file-remove"]), "My Tools does not show its file")
+        capture("ic-3-category", app: app)
+        XCTAssertTrue(tap(app.buttons["file-remove"], until: app.buttons["choose-tools"]), "Removing the file did not empty My Tools")
+        XCTAssertEqual(run.label, "Import 2 changes")
+        app.buttons["import-cancel"].tap()
     }
 
     func testNXShortcutsAddEditDelete() throws {
