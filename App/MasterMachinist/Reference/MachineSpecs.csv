@@ -1,0 +1,5 @@
+ID,Name,Type,Spindle taper,Min RPM,Max RPM,Max feed IPM,Power HP,Peak torque ft-lb,Peak torque RPM,Travel X in,Travel Y in,Travel Z in,Notes
+MakinoF5,Makino F5,VMC,,,20000,787.4,,,,35.4331,19.685,17.7165,"Pro6 control. From the F5 parameter backup: max RPM (3772), max cutting feed 20,000 mm/min (1430), travel from the soft limits (900 x 500 x 450 mm). Power, torque and taper were not in the files."
+TRM20,TRM20,VMC,CAT40,,10000,,20,,,,,,"Milltronics 9000 CNC control. 10K 40 taper spindle, 24 tool arm ATC (BT40 is an option). 20 HP is the spindle drive rating; check the motor plate. Table load 600 kg (1,323 lb)."
+MK4II,MK4II,Knee mill,,,,,,,,,,,"Milltronics VK4-II, 9000 CNC control. The parts list shows a 5 HP drive; check the spindle motor plate before using it as a limit. Table load 600 kg (1,324 lb)."
+TRL16,TRL16,Lathe,A2-5,,4000,,15,,,,,,"Milltronics 9000T CNC control. A2-5 spindle nose, 4K spindle transmission, 8 station electric turret. 15 HP is the spindle inverter rating."
