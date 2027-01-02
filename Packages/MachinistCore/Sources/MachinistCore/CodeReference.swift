@@ -5,6 +5,15 @@ import Foundation
 /// Reads comma-separated text: quoted fields, doubled quotes, commas and line breaks inside quotes,
 /// CRLF or LF line ends, and a leading byte-order mark.
 public enum CSVReader {
+    /// The app keeps a code list on the phone as the same table it ships with.
+    static func text(_ rows: [[String]]) -> String {
+        func field(_ text: String) -> String {
+            guard text.contains(where: { $0 == "," || $0 == "\"" || $0.isNewline }) else { return text }
+            return "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        return rows.map { $0.map(field).joined(separator: ",") }.joined(separator: "\n") + "\n"
+    }
+
     public static func rows(_ text: String) -> [[String]] {
         var rows: [[String]] = []
         var row: [String] = []
@@ -237,8 +246,8 @@ public enum CodeReferenceError: Error, Equatable, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .empty(let kind): return "\(kind.fileName).csv has no rows."
-        case .missingColumn(let kind, let name): return "\(kind.fileName).csv has no \(name) column."
+        case .empty(let kind): return "\(kind.fileName) has no rows."
+        case .missingColumn(let kind, let name): return "\(kind.fileName) has no \(name) column."
         }
     }
 }

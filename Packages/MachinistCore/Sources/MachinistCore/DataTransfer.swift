@@ -92,7 +92,7 @@ public struct CodeFileSnapshot: Codable, Equatable, Sendable {
 
     public var key: String { machine + "/" + kind.fileName }
 
-    public var csv: String { TransferCSV.text([columns] + rows) }
+    public var csv: String { CSVReader.text([columns] + rows) }
 
     private enum CodingKeys: String, CodingKey { case machine, file, columns, rows }
 
@@ -259,18 +259,6 @@ public enum DataExport {
             nxShortcuts: picked(.nxShortcuts, state.nxShortcuts) { $0.id.uuidString }
         )
     }
-
-    /// One CSV per category, and one per code file, by file name. They start with a mark that lets Excel read ° and × right.
-    public static func csvFiles(_ snapshot: LibrarySnapshot) -> [(name: String, text: String)] {
-        var files: [(name: String, text: String)] = []
-        if !snapshot.tools.isEmpty { files.append(("MyTools.csv", TransferCSV.tools(snapshot.tools))) }
-        if let list = snapshot.materialList { files.append(("Materials.csv", TransferCSV.materials(list))) }
-        if let list = snapshot.machines { files.append(("Machines.csv", TransferCSV.machines(list))) }
-        if let list = snapshot.manufacturers { files.append(("Manufacturers.csv", TransferCSV.text([["Name"]] + list.map { [$0] }))) }
-        for file in snapshot.codes ?? [] { files.append(("\(file.machine)_\(file.kind.fileName).csv", file.csv)) }
-        if let list = snapshot.nxShortcuts { files.append(("NXShortcuts.csv", NXShortcutList.csv(list))) }
-        return files.map { ($0.name, "\u{feff}" + $0.text) }
-    }
 }
 
 // MARK: - Comparing
@@ -353,7 +341,7 @@ struct TransferFields: Equatable {
         f.add("Name", entry.values.name)
         f.add("Group", entry.values.group)
         f.add("Hardness", entry.values.hardness)
-        for (column, field) in TransferCSV.materialNumbers { f.add(column, entry.values[field]) }
+        for (column, field) in TransferNumbers.material { f.add(column, entry.values[field]) }
         f.add("Notes", entry.values.notes)
         return f
     }
@@ -363,7 +351,7 @@ struct TransferFields: Equatable {
         f.add("Name", machine.name)
         f.add("Type", machine.type.title)
         f.add("Spindle taper", machine.spindleTaper)
-        for (column, path) in TransferCSV.machineNumbers { f.add(column, machine[keyPath: path]) }
+        for (column, path) in TransferNumbers.machine { f.add(column, machine[keyPath: path]) }
         f.add("Notes", machine.notes)
         return f
     }
@@ -412,6 +400,12 @@ public struct ImportCategoryPlan: Identifiable, Equatable, Sendable {
     /// What the phone has in this category that the file does not. Never code files or built-in materials.
     public var missing: [TransferItem]
     public var id: String { category.id }
+
+    public init(category: DataCategory, items: [ImportItem], missing: [TransferItem]) {
+        self.category = category
+        self.items = items
+        self.missing = missing
+    }
 
     public func count(_ status: ImportStatus) -> Int { items.filter { $0.status == status }.count }
 }

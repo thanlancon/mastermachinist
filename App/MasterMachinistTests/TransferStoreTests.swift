@@ -28,14 +28,17 @@ final class TransferStoreTests: XCTestCase {
         let before = store.state(in: context)
         XCTAssertEqual(before.codes.count, library.machines.reduce(0) { $0 + $1.kinds.count })
 
-        let files = [
-            PickedFile(name: "MyTools.csv", data: Data("Tool ID,Type,Name,Manufacturer,Diameter in\n\(old.id.uuidString),endMill,Old EM,,0.25\n,drill,New drill,Test Maker 7,0.201\n".utf8)),
-            PickedFile(name: "Machines.csv", data: Data("Name,Type,Max RPM\nTest lathe 7,Lathe,4000\n".utf8)),
-            PickedFile(name: "MakinoF5_GCodes.csv", data: Data("Code,Name\nG0,Test rapid\n".utf8)),
-            PickedFile(name: "NXShortcuts.csv", data: Data("Keys,Command\nF2,Test command 7\n".utf8)),
-        ]
-        let read = TransferReader.read(files, state: before, machines: library.machines, now: Timestamp.now())
-        XCTAssertEqual(read.files.map(\.state), Array(repeating: .ready, count: 4))
+        var changed = old
+        changed.diameterInches = 0.25
+        let code = try XCTUnwrap(CodeFileSnapshot(machine: makino.id, kind: .gCode, csv: "Code,Name\nG0,Test rapid\n"))
+        let data = try BackupCodec.encodeJSON(LibrarySnapshot(
+            tools: [changed, ToolSnapshot(id: UUID(), kind: .drill, name: "New drill", maker: "Test Maker 7", diameterInches: 0.201)],
+            machines: [MachineProfile(id: "test-lathe-7", name: "Test lathe 7")],
+            codes: [code],
+            nxShortcuts: [NXShortcut(group: "Mine", keys: "F2", command: "Test command 7")]))
+        let read = TransferReader.read(PickedFile(name: "All.json", data: data), machines: library.machines)
+        XCTAssertNil(read.problem)
+        XCTAssertEqual(read.detail, "4 categories")
         let plans = DataImport.plan(read.incoming, state: before)
         let results = try store.apply(read.incoming, state: before, plans: plans, decisions: DataImport.startingDecisions(plans), in: context)
         XCTAssertEqual(results.reduce(0) { $0 + $1.changes }, 5)
@@ -43,7 +46,7 @@ final class TransferStoreTests: XCTestCase {
         let after = store.state(in: context)
         XCTAssertEqual(Set(after.tools.map(\.name)), ["Old EM", "New drill"])
         XCTAssertEqual(after.tools.first { $0.id == old.id }?.diameterInches, 0.25)
-        XCTAssertEqual(after.tools.first { $0.id == old.id }?.materials.count, 1, "The sheet has no Material column, so the materials stay")
+        XCTAssertEqual(after.tools.first { $0.id == old.id }?.materials.count, 1)
         XCTAssertTrue(after.machines.contains { $0.name == "Test lathe 7" })
         XCTAssertTrue(after.manufacturers.contains("Test Maker 7"))
         XCTAssertEqual(library.entries(makino, of: .gCode).map(\.name), ["Test rapid"])
@@ -63,12 +66,41 @@ final class TransferStoreTests: XCTestCase {
         XCTAssertNil(TransferStore(url: url).undo)
     }
 
-    func testExportWritesFiles() throws {
-        let snapshot = LibrarySnapshot(machines: [MachineProfile(id: "m", name: "Mill")], manufacturers: ["OSG"])
-        let csv = try TransferFileWriter.write(snapshot, format: .csv)
-        XCTAssertEqual(csv.map(\.lastPathComponent), ["Machines.csv", "Manufacturers.csv"])
-        let json = try TransferFileWriter.write(snapshot, format: .json, date: Date(timeIntervalSince1970: 1_800_000_000))
-        XCTAssertEqual(json.map(\.lastPathComponent), ["MasterMachinist-2027-01-15.json"])
-        XCTAssertEqual(try BackupCodec.decode(data: Data(contentsOf: json[0])).machines, snapshot.machines)
+    /// A wrong file says why and brings in nothing. Another file takes its place, and a list's own menu starts with only that list.
+    func testImportSessionReadsOneFile() throws {
+        let state = TransferState(tools: [], machines: [MachineProfile(id: "m", name: "Mill")], manufacturers: ["OSG"], codes: [], nxShortcuts: [])
+        let session = ImportSession(file: PickedFile(name: "MyTools.csv", data: Data("Type,Name\nendMill,A\n".utf8)), state: state)
+        XCTAssertEqual(session.file.problem, "This is not a JSON file. Use a file exported from this app.")
+        XCTAssertTrue(session.plans.isEmpty)
+        XCTAssertEqual(session.changeCount, 0)
+
+        let data = try BackupCodec.encodeJSON(LibrarySnapshot(
+            tools: [ToolSnapshot(id: UUID(), name: "A"), ToolSnapshot(id: UUID(), name: "B")],
+            manufacturers: ["OSG", "Kennametal"],
+            nxShortcuts: [NXShortcut(group: "Mine", keys: "F9", command: "Do it")]))
+        let good = PickedFile(name: "All.json", data: data)
+        session.decisions.choice = .keepMine
+        session.use(good)
+        XCTAssertNil(session.file.problem)
+        XCTAssertEqual(session.fileName, "All.json")
+        XCTAssertEqual(session.decisions.choice, .keepMine, "The choice outlasts a change of file")
+        XCTAssertNil(session.plan(.machines), "Machines are not in the file")
+        XCTAssertEqual(session.plan(.manufacturers)?.count(.new), 1)
+        XCTAssertEqual(session.changeCount, 4)
+
+        let focused = ImportSession(file: good, focus: .nxShortcuts, state: state)
+        XCTAssertEqual(focused.decisions.included, [.nxShortcuts])
+        XCTAssertEqual(focused.changeCount, 1)
+    }
+
+    func testExportWritesOneFile() throws {
+        let snapshot = LibrarySnapshot(machines: [MachineProfile(id: "m", name: "Mill")], manufacturers: ["OSG"],
+                                       nxShortcuts: [NXShortcut(group: "Mine", keys: "F9", command: "Do it")])
+        let url = try TransferFileWriter.write(snapshot, date: Date(timeIntervalSince1970: 1_800_000_000))
+        XCTAssertEqual(url.lastPathComponent, "MasterMachinist-2027-01-15.json")
+        let read = try BackupCodec.decode(data: Data(contentsOf: url))
+        XCTAssertEqual(read.machines, snapshot.machines)
+        XCTAssertEqual(read.manufacturers, snapshot.manufacturers)
+        XCTAssertEqual(read.nxShortcuts?.map(\.command), ["Do it"])
     }
 }

@@ -73,4 +73,4 @@ The app does not collect data. `PrivacyInfo.xcprivacy` declares no tracking, no 
 
 ## Backup
 
-Settings > Import & Export, or the ⋯ menu on a list, moves data by category: My Tools, Materials, Machines, Manufacturers, each machine's CNC code files, and NX Shortcuts. JSON (`mastermachinist.library`, version 5) holds every picked category in one file. CSV is one file per category. Import reads several files at once, finds each category by its columns, and shows what is new, different, or the same before anything changes. The last import can be undone. Older JSON and CSV backups still read.
+Settings > Import & Export, or the ⋯ menu on a list, moves data by category: My Tools, Materials, Machines, Manufacturers, each machine's CNC code files, and NX Shortcuts. Everything picked goes in one JSON file (`mastermachinist.library`, version 5); CSV is not used for import or export. Import opens that file, lists the same categories as Export, and shows what is new, different, or the same before anything changes. The last import can be undone. Older JSON backups still read.

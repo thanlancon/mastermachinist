@@ -181,32 +181,21 @@ final class TransferStore: ObservableObject {
 
 // MARK: - Files
 
-/// Writes the picked items to files to share.
+/// Writes the picked items to one JSON file to share.
 enum TransferFileWriter {
-    enum Format: String, CaseIterable { case json, csv }
-
-    static func write(_ snapshot: LibrarySnapshot, format: Format, date: Date = Date()) throws -> [URL] {
+    static func write(_ snapshot: LibrarySnapshot, date: Date = Date()) throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Export-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        switch format {
-        case .json:
-            let day = DateFormatter()
-            day.locale = Locale(identifier: "en_US_POSIX")
-            day.dateFormat = "yyyy-MM-dd"
-            let url = folder.appendingPathComponent("MasterMachinist-\(day.string(from: date)).json")
-            try BackupCodec.encodeJSON(snapshot).write(to: url, options: .atomic)
-            return [url]
-        case .csv:
-            return try DataExport.csvFiles(snapshot).map { file in
-                let url = folder.appendingPathComponent(file.name)
-                try Data(file.text.utf8).write(to: url, options: .atomic)
-                return url
-            }
-        }
+        let day = DateFormatter()
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        let url = folder.appendingPathComponent("MasterMachinist-\(day.string(from: date)).json")
+        try BackupCodec.encodeJSON(snapshot).write(to: url, options: .atomic)
+        return url
     }
 }
 
-/// One import, from the picked files to the result.
+/// One import, from the picked file to the result.
 @MainActor
 final class ImportSession: ObservableObject, Identifiable {
     let id = UUID()
@@ -214,45 +203,27 @@ final class ImportSession: ObservableObject, Identifiable {
     let focus: DataCategory?
     let state: TransferState
 
-    @Published private(set) var picked: [PickedFile] = []
-    @Published private(set) var files: [ReadFile] = []
-    @Published private(set) var warnings: [String] = []
+    @Published private(set) var fileName = ""
+    @Published private(set) var file = ReadResult()
     @Published private(set) var plans: [ImportCategoryPlan] = []
     @Published var decisions = ImportDecisions()
     @Published var results: [ImportCategoryResult]?
 
-    private var incoming = LibrarySnapshot()
-
-    init(files: [PickedFile], focus: DataCategory?, state: TransferState) {
+    init(file: PickedFile, focus: DataCategory? = nil, state: TransferState) {
         self.focus = focus
         self.state = state
-        add(files)
+        use(file)
     }
 
-    func add(_ files: [PickedFile]) {
-        picked += files
-        read()
-    }
+    func plan(_ category: DataCategory) -> ImportCategoryPlan? { plans.first { $0.category == category } }
 
-    func remove(_ id: UUID) {
-        picked.removeAll { $0.id == id }
-        read()
-    }
-
-    func setTarget(_ target: CodeTarget, for id: UUID) {
-        guard let index = picked.firstIndex(where: { $0.id == id }) else { return }
-        picked[index].target = target
-        read()
-    }
-
-    private func read() {
-        let result = TransferReader.read(picked, state: state, machines: CodeLibrary.shared.machines, now: Timestamp.now())
-        files = result.files
-        warnings = result.warnings
-        incoming = result.incoming
-        plans = DataImport.plan(incoming, state: state, unit: AppUnit.current)
+    /// Reads a file in place of the one before.
+    func use(_ picked: PickedFile) {
+        fileName = picked.name
+        file = TransferReader.read(picked, machines: CodeLibrary.shared.machines)
+        plans = DataImport.plan(file.incoming, state: state, unit: AppUnit.current)
         var start = DataImport.startingDecisions(plans)
-        if let focus, plans.contains(where: { $0.category == focus }) { start.included.formIntersection([focus]) }
+        if let focus { start.included.formIntersection([focus]) }
         start.choice = decisions.choice
         start.removeMissing = decisions.removeMissing
         decisions = start
@@ -260,18 +231,15 @@ final class ImportSession: ObservableObject, Identifiable {
 
     var changeCount: Int { plans.reduce(0) { $0 + decisions.changeCount($1) } }
     var removalCount: Int { plans.reduce(0) { $0 + decisions.removalCount($1) } }
-    var needsTarget: Bool { files.contains { if case .needsTarget = $0.state { return true } else { return false } } }
 
     func run(in context: ModelContext) throws {
-        results = try TransferStore.shared.apply(incoming, state: state, plans: plans, decisions: decisions, in: context)
+        results = try TransferStore.shared.apply(file.incoming, state: state, plans: plans, decisions: decisions, in: context)
     }
 
-    /// Copies the picked files into memory. A file that cannot be opened still shows, as empty.
-    static func load(_ urls: [URL]) -> [PickedFile] {
-        urls.map { url in
-            let accessed = url.startAccessingSecurityScopedResource()
-            defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-            return PickedFile(name: url.lastPathComponent, data: (try? Data(contentsOf: url)) ?? Data())
-        }
+    /// Copies the picked file into memory. A file that cannot be opened reads as empty.
+    static func load(_ url: URL) -> PickedFile {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        return PickedFile(name: url.lastPathComponent, data: (try? Data(contentsOf: url)) ?? Data())
     }
 }

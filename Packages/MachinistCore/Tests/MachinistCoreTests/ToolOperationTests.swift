@@ -74,10 +74,7 @@ final class ToolOperationTests: XCTestCase {
         let library = LibrarySnapshot(tools: [tool])
         let json = try BackupCodec.decodeJSON(BackupCodec.encodeJSON(library))
         XCTAssertEqual(json.tools.first?.materials.map(\.operation), ["facing", ""])
-        let csv = try BackupCodec.decodeCSV(BackupCodec.encodeCSV(library))
-        XCTAssertEqual(csv.tools.first?.materials.map(\.operation), ["facing", ""])
         XCTAssertEqual(json.tools.first?.materials.map(\.machineID), ["default-TRM20", ""])
-        XCTAssertEqual(csv.tools.first?.materials.map(\.machineID), ["default-TRM20", ""])
         XCTAssertTrue(LibraryText.matches(tool, query: "facing"))
         XCTAssertFalse(LibraryText.matches(tool, query: "slot"))
     }

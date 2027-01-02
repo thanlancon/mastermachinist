@@ -38,9 +38,9 @@ final class DataTransferTests: XCTestCase {
         return Dictionary(uniqueKeysWithValues: categories.map { ($0, Set(DataExport.items($0, in: s).map(\.id))) })
     }
 
-    private func read(_ files: [(String, String)], _ s: TransferState) -> ReadResult {
-        TransferReader.read(files.map { PickedFile(name: $0.0, data: Data($0.1.utf8)) }, state: s, machines: codeMachines, now: now)
-    }
+    private func read(_ data: Data) -> ReadResult { TransferReader.read(PickedFile(name: "a.json", data: data), machines: codeMachines) }
+    private func read(_ text: String) -> ReadResult { read(Data(text.utf8)) }
+    private func json(_ parts: String) -> String { #"{"format":"mastermachinist.library","version":5,\#(parts)}"# }
 
     private func importAll(_ incoming: LibrarySnapshot, into s: TransferState, _ edit: (inout ImportDecisions) -> Void = { _ in }) -> (state: TransferState, results: [ImportCategoryResult]) {
         let plans = DataImport.plan(incoming, state: s)
@@ -62,9 +62,9 @@ final class DataTransferTests: XCTestCase {
     func testJSONHoldsEveryCategoryAndReadsBackTheSame() throws {
         let s = state()
         let data = try BackupCodec.encodeJSON(DataExport.snapshot(s, picks: allPicks(s), exportedAt: now))
-        let result = TransferReader.read([PickedFile(name: "a.json", data: data)], state: s, machines: codeMachines, now: now)
-        XCTAssertEqual(result.files.first?.state, .ready)
-        XCTAssertEqual(result.files.first?.detail, "Exported 2027-01-01 · 6 categories")
+        let result = read(data)
+        XCTAssertNil(result.problem)
+        XCTAssertEqual(result.detail, "Exported 2027-01-01 · 6 categories")
         assertAllSame(result.incoming, s)
 
         // A new phone gets everything, links and ids included.
@@ -78,31 +78,6 @@ final class DataTransferTests: XCTestCase {
         XCTAssertEqual(fresh.nxShortcuts, s.nxShortcuts)
     }
 
-    func testCSVFilesReadBackTheSame() throws {
-        let s = state()
-        let files = DataExport.csvFiles(DataExport.snapshot(s, picks: allPicks(s), exportedAt: now))
-        XCTAssertEqual(files.map(\.name), ["MyTools.csv", "Materials.csv", "Machines.csv", "Manufacturers.csv", "MakinoF5_GCodes.csv", "NXShortcuts.csv"])
-        let result = read(files.map { ($0.name, $0.text) }, s)
-        XCTAssertEqual(result.files.map(\.state), Array(repeating: .ready, count: 6))
-        XCTAssertEqual(result.warnings, [])
-        assertAllSame(result.incoming, s)
-
-        // On an empty phone the tools still link to the machine that comes in with them, whichever file is first.
-        let empty = TransferState()
-        let fresh = importAll(read(files.map { ($0.name, $0.text) }, empty).incoming, into: empty).state
-        let tool = try XCTUnwrap(fresh.tools.first { $0.id == s.tools[0].id })
-        XCTAssertEqual(tool.materials.map(\.machineID), ["m1", ""])
-        XCTAssertEqual(tool.materials.map(\.operation), ["profile", "slot"])
-        XCTAssertEqual(tool.specs, s.tools[0].specs)
-        XCTAssertEqual(tool.notes, "two\nlines")
-        let tap = try XCTUnwrap(fresh.tools.first { $0.id == s.tools[1].id })
-        XCTAssertEqual(tap.threadSeries, .unc)
-        XCTAssertEqual(tap.threadSize, "1/4-20")
-        XCTAssertEqual(tap.materials[0].threadPercent, 70)
-        XCTAssertEqual(fresh.machines, s.machines)
-        XCTAssertEqual(fresh.materialList.count, s.materialList.count)
-    }
-
     func testExportHoldsOnlyThePickedItems() throws {
         let s = state()
         let snapshot = DataExport.snapshot(s, picks: [.tools: [s.tools[2].id.uuidString], .nxShortcuts: []], exportedAt: now)
@@ -111,7 +86,6 @@ final class DataTransferTests: XCTestCase {
         XCTAssertNil(snapshot.machines)
         XCTAssertNil(snapshot.codes)
         XCTAssertNil(snapshot.nxShortcuts)
-        XCTAssertEqual(DataExport.csvFiles(snapshot).map(\.name), ["MyTools.csv"])
     }
 
     /// Keep mine, Use the file, Keep both, and items turned off.
@@ -171,84 +145,40 @@ final class DataTransferTests: XCTestCase {
         other.tools = []
         let file = DataExport.snapshot(s, picks: [.tools: [s.tools[0].id.uuidString], .machines: ["m1"]], exportedAt: now)
         let data = try BackupCodec.encodeJSON(file)
-        let incoming = TransferReader.read([PickedFile(name: "a.json", data: data)], state: other, machines: codeMachines, now: now).incoming
+        let incoming = read(data).incoming
         let result = importAll(incoming, into: other).state
         XCTAssertEqual(result.machines, other.machines)
         XCTAssertEqual(result.tools[0].materials[0].machineID, "other")
         // The tool alone, without its machine in the file, finds the machine by name.
         let alone = try BackupCodec.encodeJSON(DataExport.snapshot(s, picks: [.tools: [s.tools[0].id.uuidString]], exportedAt: now))
-        let second = TransferReader.read([PickedFile(name: "a.json", data: alone)], state: other, machines: codeMachines, now: now).incoming
+        let second = read(alone).incoming
         XCTAssertEqual(importAll(second, into: other).state.tools[0].materials[0].machineID, "other")
     }
 
-    func testToolRowsTypedInExcel() throws {
-        let s = state()
-        let csv = """
-        Type,Name,T number,Diameter in,Flutes,Thread,Material,Operation,Machine,Surface speed sfm
-        End mill,New EM,7,0.375,3,,6061,Facing,sample mill,"1,200"
-        End mill,New EM,7,0.375,3,,1018,,Nobody's mill,300
-        tap,M8 tap,8,,,M8 × 1.25,,,,
-        drill,#7,,0.201,,,,,,
-        """
-        let result = read([("MyTools.csv", csv)], s)
-        XCTAssertEqual(result.files[0].state, .ready)
-        XCTAssertEqual(result.warnings.count, 1)
-        XCTAssertTrue(result.warnings[0].contains("Nobody's mill"))
-        let tools = result.incoming.tools
-        XCTAssertEqual(tools.map(\.name), ["New EM", "M8 tap", "#7"])
-        XCTAssertEqual(tools[0].materials.map(\.surfaceFeetPerMinute), [1200, 300])
-        XCTAssertEqual(tools[0].materials.map(\.machineID), ["m1", ""])
-        XCTAssertEqual(tools[0].materials[0].operation, "facing")
-        XCTAssertEqual(tools[1].threadSeries, .metricCoarse)
-        XCTAssertEqual(tools[1].pitchInches, 1.25 / 25.4, accuracy: 1e-9)
-        XCTAssertEqual(tools[1].majorDiameterInches, 8 / 25.4, accuracy: 1e-9)
-        // No Tool ID: the drill already here is found by type, name, and T number. Columns the sheet lacks keep their values.
-        XCTAssertEqual(tools[2].id, s.tools[2].id)
-        XCTAssertEqual(tools[2].pointAngleDegrees, 135)
-        // Importing the same sheet twice adds nothing the second time.
-        let once = importAll(result.incoming, into: s).state
-        let again = DataImport.plan(read([("MyTools.csv", csv)], once).incoming, state: once)
-        XCTAssertEqual(again[0].count(.same), 3, "\(again[0].items.map { [$0.item.title, $0.mine, $0.file] })")
-    }
-
     func testBadFilesSayWhatIsWrong() {
-        let s = state()
-        func failure(_ name: String, _ text: String) -> String {
-            if case .failed(let message) = read([(name, text)], s).files[0].state { return message }
-            return "no failure"
+        XCTAssertEqual(read("").problem, "The file is empty.")
+        // CSV is not read, whatever it holds.
+        for text in ["Type,Name\nendMill,A\n", "Keys,Command\nF9,Do it\n", "# MasterMachinist CSV version 4.\nrecord_type,id\n"] {
+            XCTAssertEqual(read(text).problem, "This is not a JSON file. Use a file exported from this app.")
         }
-        XCTAssertEqual(failure("a.csv", ""), "The file is empty.")
-        XCTAssertTrue(failure("a.csv", "Foo,Bar\n1,2\n").contains("does not know these columns"))
-        XCTAssertTrue(failure("MyTools.csv", "Type,Name,Diameter in\nendMill,A,\"0,5\"\n").hasPrefix("Row 2: Diameter in"))
-        XCTAssertTrue(failure("MyTools.csv", "Type,Name\nendMill,A\nlaser,B\n").hasPrefix("Row 3: The app has no tool type"))
-        XCTAssertTrue(failure("MyTools.csv", "Type,Name,Material,Operation\nendMill,A,6061,Facng\n").contains("no operation \"Facng\""))
-        XCTAssertTrue(failure("Machines.csv", "Name,Max RPM\nX,-5\n").contains("Max RPM"))
-        XCTAssertTrue(failure("MyTools.csv", "Type,Name\n").contains("no rows"))
-        XCTAssertTrue(failure("a.json", "{\"format\":\"other\"}").contains("not a MasterMachinist backup"))
-        XCTAssertTrue(failure("a.json", "{\"format\":\"mastermachinist.library\",\"version\":99}").contains("Update the app"))
-        // One bad file does not stop the others.
-        let mixed = read([("bad.csv", "Foo\n1\n"), ("NXShortcuts.csv", "Keys,Command\nF9,Do it\n")], s)
-        XCTAssertEqual(mixed.incoming.nxShortcuts?.count, 1)
-        XCTAssertEqual(mixed.files[1].state, .ready)
+        XCTAssertEqual(read("{\"format\":\"other\"}").problem?.contains("not a MasterMachinist backup"), true)
+        XCTAssertEqual(read("{\"format\":\"mastermachinist.library\",\"version\":99}").problem?.contains("Update the app"), true)
+        XCTAssertEqual(read("{\"format\":").problem?.contains("could not be read"), true)
+        let codes = read(json(#""tools":[],"manufacturers":["OSG"],"codes":[{"machine":"MakinoF5","file":"GCodes","rows":[{"Name":"Rapid"}]}]"#))
+        XCTAssertEqual(codes.problem, "GCodes has no Code column.")
+        XCTAssertNil(codes.incoming.manufacturers, "A file with a problem brings nothing in")
     }
 
-    func testCodeFilesAskForTheMachineOnlyWhenNeeded() throws {
+    func testACodeListReplacesTheOneHere() throws {
         let s = state()
-        let csv = "Code,Name\nG0,Rapid\nG2,Arc\n"
-        XCTAssertEqual(read([("MakinoF5_GCodes 2.csv", csv)], s).files[0].target, CodeTarget(machine: "MakinoF5", kind: .gCode))
-        let plain = read([("GCodes.csv", csv)], s)
-        XCTAssertEqual(plain.files[0].state, .needsTarget([CodeTarget(machine: "MakinoF5", kind: .gCode), CodeTarget(machine: "TRL16", kind: .gCode)]))
-        XCTAssertEqual(plain.incoming.codes, [])
-        if case .needsTarget(let choices) = read([("stuff.csv", csv)], s).files[0].state { XCTAssertEqual(choices.count, 4) } else { XCTFail("Not asked") }
-
-        let picked = TransferReader.read([PickedFile(name: "GCodes.csv", data: Data(csv.utf8), target: CodeTarget(machine: "MakinoF5", kind: .gCode))],
-                                         state: s, machines: codeMachines, now: now)
-        XCTAssertEqual(picked.files[0].choices.count, 2, "A picked machine can be changed")
-        let plans = DataImport.plan(picked.incoming, state: s)
-        XCTAssertEqual(plans[0].category, .codes("MakinoF5"))
+        let result = read(json(#""tools":[],"codes":[{"machine":"MakinoF5","file":"GCodes","rows":[{"Code":"G0","Name":"Rapid"},{"Code":"G2","Name":"Arc, clockwise"}]},{"machine":"Gone","file":"GCodes","rows":[{"Code":"G0","Name":"Rapid"}]}]"#))
+        XCTAssertEqual(result.warnings.count, 1)
+        let plans = DataImport.plan(result.incoming, state: s)
+        XCTAssertEqual(plans.map(\.category), [.codes("MakinoF5")])
         XCTAssertEqual(plans[0].items[0].file, "2 codes, 1 new or changed")
-        let result = importAll(picked.incoming, into: s).state
-        XCTAssertEqual(result.codes[0].rows.map(\.[0]), ["G0", "G2"])
+        let after = importAll(result.incoming, into: s).state.codes[0]
+        // The list is kept on the phone as a table, and reads back with its commas.
+        XCTAssertEqual(try CodeReference.entries(kind: .gCode, csv: after.csv).map(\.name), ["Rapid", "Arc, clockwise"])
     }
 
     func testOlderBackupsStillRead() throws {
@@ -257,9 +187,7 @@ final class DataTransferTests: XCTestCase {
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: try BackupCodec.encodeJSON(old)) as? [String: Any])
         object["version"] = 4
         let data = try JSONSerialization.data(withJSONObject: object)
-        let json = TransferReader.read([PickedFile(name: "MasterMachinist-backup.json", data: data)], state: s, machines: codeMachines, now: now)
-        assertAllSame(json.incoming, s, categories: 3)
-        assertAllSame(read([("MasterMachinist-library.csv", BackupCodec.encodeCSV(old))], s).incoming, s, categories: 1)
+        assertAllSame(read(data).incoming, s, categories: 3)
     }
 
     /// The sample JSON Kevin was sent: flat machine limits, sizes as text, and no ids on materials or shortcuts.
@@ -275,8 +203,8 @@ final class DataTransferTests: XCTestCase {
          "nxShortcuts":[{"keys":"F12","command":"Another"}]}
         """
         let empty = TransferState()
-        let result = read([("sample.json", text)], empty)
-        XCTAssertEqual(result.files[0].state, .ready)
+        let result = read(text)
+        XCTAssertNil(result.problem)
         let fresh = importAll(result.incoming, into: empty).state
         XCTAssertEqual(fresh.tools[0].specs.number(.cornerRadius), 0.03)
         XCTAssertEqual(fresh.tools[0].materials[0].machineID, "sample-lathe")
@@ -289,7 +217,7 @@ final class DataTransferTests: XCTestCase {
 
     func testShortcutsMatchWithoutIDs() throws {
         let s = state()
-        let result = read([("NXShortcuts.csv", "Group,Keys,Command,Notes\nFile,Ctrl+S,Save,\nView,F9,Snap view,n\n")], s)
+        let result = read(json(#""tools":[],"nxShortcuts":[{"group":"File","keys":"Ctrl+S","command":"Save"},{"group":"View","keys":"F9","command":"Snap view","notes":"n"}]"#))
         let plan = try XCTUnwrap(DataImport.plan(result.incoming, state: s).first)
         XCTAssertEqual(plan.items.map(\.status), [.same, .different])
         XCTAssertEqual(plan.items[1].file, "Keys F9")

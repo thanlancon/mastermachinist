@@ -28,39 +28,40 @@ extension View {
         modifier(UndoImportModifier(isPresented: isPresented, onDone: onDone))
     }
 
-    /// Opens the iPhone's Files screen and hands over what was picked there.
-    func pickFiles(isPresented: Binding<Bool>, onPick: @escaping ([PickedFile]) -> Void) -> some View {
-        modifier(PickFilesModifier(isPresented: isPresented, onPick: onPick))
+    /// Opens the iPhone's Files screen and hands over the file picked there.
+    func pickFile(isPresented: Binding<Bool>, onPick: @escaping (PickedFile) -> Void) -> some View {
+        modifier(PickFileModifier(isPresented: isPresented, onPick: onPick))
     }
 }
 
-private struct PickFilesModifier: ViewModifier {
+private struct PickFileModifier: ViewModifier {
     @Binding var isPresented: Bool
-    let onPick: ([PickedFile]) -> Void
+    let onPick: (PickedFile) -> Void
 
-    /// UI tests cannot work Apple's Files screen, so they pass the files as JSON: {"MyTools.csv": "Type,Name…"}.
-    private static var testFiles: [PickedFile]? {
+    /// UI tests cannot work Apple's Files screen, so they pass the files as JSON: [["Name.json", "{…}"]].
+    /// Each time a file is asked for, the next one is used.
+    @MainActor private static var testFiles: [[String]]? = {
         #if DEBUG
-        guard let text = ProcessInfo.processInfo.environment["UITEST_IMPORT_FILES"],
-              let files = try? JSONDecoder().decode([String: String].self, from: Data(text.utf8)) else { return nil }
-        return files.sorted { $0.key < $1.key }.map { PickedFile(name: $0.key, data: Data($0.value.utf8)) }
+        guard let text = ProcessInfo.processInfo.environment["UITEST_IMPORT_FILES"] else { return nil }
+        return try? JSONDecoder().decode([[String]].self, from: Data(text.utf8))
         #else
         return nil
         #endif
-    }
+    }()
 
     func body(content: Content) -> some View {
-        if let files = Self.testFiles {
+        if Self.testFiles != nil {
             content.onChange(of: isPresented) { _, shown in
                 guard shown else { return }
                 isPresented = false
-                onPick(files)
+                guard let next = Self.testFiles?.first, next.count == 2 else { return }
+                Self.testFiles?.removeFirst()
+                onPick(PickedFile(name: next[0], data: Data(next[1].utf8)))
             }
         } else {
-            content.fileImporter(isPresented: $isPresented, allowedContentTypes: [.json, .commaSeparatedText, .plainText, .text],
-                                 allowsMultipleSelection: true) { result in
-                guard case .success(let urls) = result, !urls.isEmpty else { return }
-                onPick(ImportSession.load(urls))
+            content.fileImporter(isPresented: $isPresented, allowedContentTypes: [.json]) { result in
+                guard case .success(let url) = result else { return }
+                onPick(ImportSession.load(url))
             }
         }
     }
@@ -75,10 +76,10 @@ private struct DataTransferModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .pickFiles(isPresented: $importing) { files in
+            .pickFile(isPresented: $importing) { file in
                 // The Files screen has to finish closing before the next screen can open.
                 DispatchQueue.main.async {
-                    session = ImportSession(files: files, focus: focus, state: TransferStore.shared.state(in: context))
+                    session = ImportSession(file: file, focus: focus, state: TransferStore.shared.state(in: context))
                 }
             }
             .sheet(item: $session) { ImportView(session: $0) }
@@ -272,7 +273,6 @@ struct ExportView: View {
     private let items: [DataCategory: [TransferItem]]
     @Environment(\.dismiss) private var dismiss
     @State private var picks: [DataCategory: Set<String>]
-    @State private var format = TransferFileWriter.Format.json
     @State private var share: SharePayload?
     @State private var shared = false
     @State private var failed = false
@@ -306,23 +306,8 @@ struct ExportView: View {
                     row(.nxShortcuts)
                 } header: {
                     SectionTitle("CAD / CAM")
-                }
-                Section {
-                    Picker("Save as", selection: $format) {
-                        Text("One file (JSON)").tag(TransferFileWriter.Format.json)
-                        Text("Spreadsheets (CSV)").tag(TransferFileWriter.Format.csv)
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("export-format")
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                } header: {
-                    SectionTitle("Save as")
                 } footer: {
-                    Text("One file holds everything you pick, and is best for a backup. CSV opens in Excel, one file per category.")
-                }
-                Section {
-                    NavigationLink("How to edit the files in Excel") { ExcelHelpView().backLink("Export") }
+                    Text("Everything you pick goes in one JSON file.")
                 }
             }
             .listStyle(.insetGrouped)
@@ -377,7 +362,7 @@ struct ExportView: View {
     private func export() {
         do {
             let snapshot = DataExport.snapshot(state, picks: picks, exportedAt: Timestamp.now(), unit: AppUnit.current)
-            share = SharePayload(urls: try TransferFileWriter.write(snapshot, format: format))
+            share = SharePayload(urls: [try TransferFileWriter.write(snapshot)])
             shared = true
         } catch {
             failed = true
@@ -476,7 +461,7 @@ struct ImportView: View {
     @ObservedObject var session: ImportSession
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @State private var adding = false
+    @State private var choosing = false
     @State private var confirmRemoval = false
     @State private var failed = false
 
@@ -496,22 +481,55 @@ struct ImportView: View {
     }
 
     private var form: some View {
+        ScrollViewReader { scroll in
+            list
+                .onAppear {
+                    if let focus = session.focus { scroll.scrollTo(focus.id) }
+                }
+        }
+    }
+
+    private var list: some View {
         List {
             Section {
-                ForEach(session.files) { file in
-                    FileRow(file: file) { session.setTarget($0, for: file.id) }
-                        .swipeActions { Button("Remove", role: .destructive) { session.remove(file.id) } }
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(session.fileName)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text(session.file.problem ?? session.file.detail)
+                            .font(.caption)
+                            .foregroundStyle(session.file.problem == nil ? Theme.secondary : Color.red)
+                    }
+                    Spacer(minLength: 8)
+                    Button("Change") { choosing = true }
+                        .font(.subheadline)
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("file-change")
                 }
             } header: {
-                PickHeader(title: session.files.count == 1 ? "1 file" : "\(session.files.count) files", button: "Add files") { adding = true }
-            } footer: {
-                if session.files.contains(where: { !$0.choices.isEmpty }) {
-                    Text("The app asks for the machine only when the file name does not say it.")
+                SectionTitle("File")
+            }
+            if session.file.problem == nil {
+                Section {
+                    ForEach(TransferStore.shopCategories) { row($0) }
+                } header: {
+                    SectionTitle("My shop")
+                }
+                Section {
+                    ForEach(TransferStore.codeCategories) { row($0) }
+                } header: {
+                    SectionTitle("CNC codes")
+                }
+                Section {
+                    row(.nxShortcuts)
+                } header: {
+                    SectionTitle("CAD / CAM")
                 }
             }
-            if !session.warnings.isEmpty {
+            if !session.file.warnings.isEmpty {
                 Section {
-                    ForEach(session.warnings, id: \.self) { warning in
+                    ForEach(session.file.warnings, id: \.self) { warning in
                         Label(warning, systemImage: "exclamationmark.triangle")
                             .font(.footnote)
                             .foregroundStyle(.orange)
@@ -519,11 +537,6 @@ struct ImportView: View {
                 }
             }
             if !session.plans.isEmpty {
-                Section {
-                    ForEach(session.plans) { row($0) }
-                } header: {
-                    SectionTitle(session.files.count == 1 ? "In this file" : "In these files")
-                }
                 Section {
                     Picker("If it is already on this iPhone", selection: $session.decisions.choice) {
                         Text("Keep mine").tag(ImportChoice.keepMine)
@@ -560,21 +573,22 @@ struct ImportView: View {
                 Button("Cancel") { dismiss() }
                     .accessibilityIdentifier("import-cancel")
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button(everything ? "None" : "All") {
-                    session.decisions.included = everything ? [] : Set(session.plans.map(\.category))
-                    session.decisions.off = [:]
+            if !session.plans.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(everything ? "None" : "All") {
+                        session.decisions.included = everything ? [] : Set(session.plans.map(\.category))
+                        session.decisions.off = [:]
+                    }
+                    .accessibilityIdentifier("import-all")
                 }
-                .disabled(session.plans.isEmpty)
-                .accessibilityIdentifier("import-all")
             }
         }
         .safeAreaInset(edge: .bottom) {
-            BottomButton(title: buttonTitle, identifier: "import-run", enabled: session.changeCount > 0 && !session.needsTarget) {
+            BottomButton(title: buttonTitle, identifier: "import-run", enabled: session.changeCount > 0) {
                 if session.removalCount > 0 { confirmRemoval = true } else { run() }
             }
         }
-        .pickFiles(isPresented: $adding) { session.add($0) }
+        .pickFile(isPresented: $choosing) { session.use($0) }
         .confirmationDialog("Remove \(session.removalCount) \(session.removalCount == 1 ? "item" : "items") from this iPhone?", isPresented: $confirmRemoval, titleVisibility: .visible) {
             Button("Import and remove", role: .destructive) { run() }
             Button("Cancel", role: .cancel) {}
@@ -589,7 +603,6 @@ struct ImportView: View {
     }
 
     private var buttonTitle: String {
-        if session.needsTarget { return "Pick the machine first" }
         let count = session.changeCount
         return count == 0 ? "Nothing to import" : "Import \(count) \(count == 1 ? "change" : "changes")"
     }
@@ -598,7 +611,27 @@ struct ImportView: View {
         do { try session.run(in: context) } catch { failed = true }
     }
 
-    private func row(_ plan: ImportCategoryPlan) -> some View {
+    private func row(_ category: DataCategory) -> some View {
+        Group {
+            if let plan = session.plan(category) {
+                planRow(plan)
+            } else {
+                HStack(spacing: 10) {
+                    TickImage(tick: .off)
+                        .frame(minWidth: 30, minHeight: 34)
+                    Text(TransferStore.title(category))
+                    Spacer(minLength: 8)
+                    Text("Not in the file").font(.subheadline)
+                }
+                .foregroundStyle(Theme.secondary)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("absent-\(category.id)")
+            }
+        }
+        .id(category.id)
+    }
+
+    private func planRow(_ plan: ImportCategoryPlan) -> some View {
         let included = session.decisions.included.contains(plan.category)
         let off = session.decisions.off[plan.category, default: []].count
         let total = plan.items.count
@@ -614,7 +647,7 @@ struct ImportView: View {
             counts(plan)
                 .font(.caption)
         } destination: {
-            ImportItemsView(session: session, plan: plan)
+            ImportItemsView(session: session, category: plan.category)
                 .backLink("Import")
         }
     }
@@ -633,56 +666,14 @@ struct ImportView: View {
     }
 }
 
-/// A picked file: what the app found in it, or why it cannot be used.
-private struct FileRow: View {
-    let file: ReadFile
-    let pick: (CodeTarget) -> Void
-
-    private func title(_ target: CodeTarget) -> String {
-        let machine = TransferStore.title(.codes(target.machine))
-        return Set(file.choices.map(\.kind)).count > 1 ? "\(machine) · \(target.kind.listTitle)" : machine
-    }
-
-    var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(file.name)
-                    .font(.subheadline)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                switch file.state {
-                case .ready: Text(file.detail).font(.caption).foregroundStyle(Theme.secondary)
-                case .needsTarget: Text("\(file.detail). Which machine?").font(.caption).foregroundStyle(.orange)
-                case .failed(let message): Text(message).font(.caption).foregroundStyle(.red)
-                }
-            }
-            Spacer(minLength: 4)
-            if !file.choices.isEmpty {
-                Menu {
-                    ForEach(file.choices, id: \.self) { target in
-                        Button(title(target)) { pick(target) }
-                    }
-                } label: {
-                    Text("\(file.target.map(title) ?? "Choose") ▾").font(.subheadline)
-                }
-                .accessibilityIdentifier("file-machine-\(file.name)")
-            } else if file.state == .ready {
-                Text("Ready").font(.subheadline.weight(.semibold)).foregroundStyle(.green)
-            } else {
-                Text("Not used").font(.subheadline).foregroundStyle(Theme.secondary)
-            }
-        }
-    }
-}
-
 /// One category of a file: new, different, and same items.
 private struct ImportItemsView: View {
     @ObservedObject var session: ImportSession
-    let plan: ImportCategoryPlan
+    let category: DataCategory
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
 
-    private var category: DataCategory { plan.category }
+    private var plan: ImportCategoryPlan { session.plan(category) ?? ImportCategoryPlan(category: category, items: [], missing: []) }
 
     private func items(_ status: ImportStatus) -> [ImportItem] { plan.items.filter { $0.status == status && $0.item.matches(query) } }
 
@@ -952,37 +943,5 @@ struct RestoreDataView: View {
     private func date(_ target: CodeTarget) -> String {
         guard let machine = codes.machine(id: target.machine), let date = codes.importedDate(machine, target.kind) else { return "" }
         return "Imported \(date.formatted(.dateTime.month(.abbreviated).day()))"
-    }
-}
-
-/// How the CSV files are laid out.
-struct ExcelHelpView: View {
-    var body: some View {
-        List {
-            Section {
-                Text("Export as Spreadsheets (CSV), open the file in Excel, change it, save it as CSV UTF-8, then import it here.")
-                Text("Keep the header row. Columns are found by name, so you can move them. If you delete a column, the app keeps what it has for it. A blank cell clears the value.")
-                Text("Sizes are inches and speeds are sfm, even when the app shows mm. Write decimals with a point, like 0.5.")
-            } header: {
-                SectionTitle("Editing")
-            }
-            Section {
-                Text("A tool has one row for each of its materials, with the tool's own columns repeated.")
-                Text("To add a tool, leave Tool ID blank. Keep the IDs that are there: they tell the app which tool to update.")
-                Text("Write threads with their type, like 1/4-20 UNC. Excel can turn a plain 1/4-20 into a date.")
-            } header: {
-                SectionTitle("My Tools")
-            }
-            Section {
-                Text("Code (Variable in Variables.csv) and Name are needed. Any column the app does not know shows as its own section on the code's page.")
-                Text("In Letters, write each letter as \"X: what it does\" and split them with \";\". Add [#2] at the end to show the macro variable it fills, or [=1] in Parameters to show the value set.")
-            } header: {
-                SectionTitle("CNC codes")
-            }
-        }
-        .font(.subheadline)
-        .listStyle(.insetGrouped)
-        .navigationTitle("Editing in Excel")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }

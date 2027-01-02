@@ -2,7 +2,7 @@ import XCTest
 import MachinistCore
 @testable import MasterMachinist
 
-/// The G-Code reference reads Machines.csv and each machine's CSV files; an imported file replaces one until restored.
+/// The G-Code reference reads Machines.csv and each machine's built-in lists; an imported list replaces one until restored.
 @MainActor
 final class CodeLibraryTests: XCTestCase {
     private func makeLibrary() -> (CodeLibrary, URL) {
@@ -35,8 +35,7 @@ final class CodeLibraryTests: XCTestCase {
         let mCount = library.entries(makino, of: .mCode).count
         let vmCount = library.entries(vm, of: .gCode).count
         let csv = "Code,Name,Group,Summary,Letters,Shop Note\r\nG0,Rapid,Motion,Fast move,X: end X; Y: end Y,Watch the clamps\r\nG1,Feed,Motion,Cut,,\r\n"
-        let count = try library.importFile(Data(csv.utf8), machine: makino, as: .gCode)
-        XCTAssertEqual(count, 2)
+        try library.setImported([ImportUndo.CodeFile(machine: makino.id, kind: .gCode, text: csv)])
         XCTAssertEqual(library.entries(makino, of: .gCode).count, 2)
         XCTAssertEqual(library.entries(makino, of: .mCode).count, mCount, "Other files stay")
         XCTAssertEqual(library.entries(vm, of: .gCode).count, vmCount, "Other machines stay")
@@ -51,20 +50,10 @@ final class CodeLibraryTests: XCTestCase {
         XCTAssertNil(library.importedDate(makino, .gCode))
     }
 
-    func testBadFileIsRejectedAndOldFileStays() throws {
-        let (library, _) = makeLibrary()
-        let trl = try machine(library, "TRL16")
-        let before = library.entries(trl, of: .mCode).count
-        XCTAssertThrowsError(try library.importFile(Data("Name,Summary\nSpindle,On\n".utf8), machine: trl, as: .mCode))
-        XCTAssertThrowsError(try library.importFile(Data("Code,Name\n".utf8), machine: trl, as: .mCode))
-        XCTAssertEqual(library.entries(trl, of: .mCode).count, before)
-        XCTAssertNil(library.importedDate(trl, .mCode))
-    }
-
     func testImportedFileSurvivesANewLibrary() throws {
         let (library, folder) = makeLibrary()
         let makino = try machine(library, "MakinoF5")
-        try library.importFile(Data("Variable,Name\n#100,Counter\n".utf8), machine: makino, as: .variable)
+        try library.setImported([ImportUndo.CodeFile(machine: makino.id, kind: .variable, text: "Variable,Name\n#100,Counter\n")])
         let again = CodeLibrary(bundle: .main, folder: folder)
         XCTAssertEqual(again.entries(makino, of: .variable).map(\.code), ["#100"])
     }

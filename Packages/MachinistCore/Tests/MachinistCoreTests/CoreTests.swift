@@ -447,23 +447,6 @@ final class CoreTests: XCTestCase {
         let json = try BackupCodec.encodeJSON(original)
         let decoded = try BackupCodec.decode(data: json)
         XCTAssertEqual(decoded, original)
-
-        let csv = BackupCodec.encodeCSV(original)
-        XCTAssertFalse(csv.contains("form"))
-        XCTAssertFalse(csv.contains("chart"))
-        let fromCSV = try BackupCodec.decode(data: Data(csv.utf8))
-        XCTAssertEqual(fromCSV.tools.count, 2)
-        XCTAssertEqual(fromCSV.tools[0].name, original.tools[0].name)
-        XCTAssertEqual(fromCSV.tools[0].notes, "line one\nline two")
-        XCTAssertEqual(fromCSV.tools[0].materials[0].surfaceFeetPerMinute, 800, accuracy: 1e-6)
-        XCTAssertEqual(fromCSV.tools[0].materials[0].chipInches, 0.004, accuracy: 1e-9)
-        XCTAssertEqual(fromCSV.tools[0].materials[0].depthOfCutInches, 0.25, accuracy: 1e-12)
-        XCTAssertEqual(fromCSV.tools[0].materials[0].widthOfCutInches, 0.1, accuracy: 1e-12)
-        XCTAssertEqual(fromCSV.tools[1], tap)
-        XCTAssertEqual(fromCSV.tools[1].tapType, .threadMill)
-        XCTAssertEqual(fromCSV.tools[1].threadPercent, 78.5, accuracy: 1e-12)
-        XCTAssertEqual(fromCSV.customMaterials.first?.name, "MIC-6")
-        XCTAssertEqual(fromCSV.defaultUnit, .inch)
     }
 
     /// Backups from 1.0 to 1.4 (version 1) still import: the cut drill becomes the thread % it gives,
@@ -492,47 +475,6 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(tap.tapType, .straight)
         XCTAssertEqual(tap.threadsPerInch, 20, accuracy: 1e-9)
         XCTAssertEqual(tap.materials[0].threadPercent ?? 0, 78.5, accuracy: 1e-9)
-
-        let csv = """
-        # MasterMachinist CSV version 1.
-        record_type,id,kind,name,thread,tpi,pitch_in,major_in,includes_cut,includes_form,cut_drill_in,cut_drill_name,form_drill_in,form_drill_name,material_id,material,material_drill_in,material_drill_name,chart_hidden
-        tool,6F9619FF-8B86-D011-B42D-00C04FC964FF,tap,Ten,#10-32 UNF,32,0.03125,0.19,true,false,0.159,#21,,,6F9619FF-8B86-D011-B42D-00C04FC96400,6061,0.161,#20,
-        chart,unc-cut-4-40,,,,,,,,,,,,,,,,,true
-        """
-        let fromCSV = try BackupCodec.decode(data: Data(csv.utf8))
-        XCTAssertEqual(fromCSV.tools.count, 1)
-        XCTAssertEqual(fromCSV.tools[0].threadSize, "#10-32")
-        XCTAssertEqual(fromCSV.tools[0].threadSeries, .unf)
-        XCTAssertEqual(fromCSV.tools[0].threadPercent, 76.4, accuracy: 1e-9)
-        XCTAssertEqual(fromCSV.tools[0].tapDrills?.inch.drill.name, "#21")
-        XCTAssertEqual(fromCSV.tools[0].materials[0].threadPercent ?? 0, 71.4, accuracy: 1e-9)
-    }
-
-    func testExcelCSVKeepsUnitPrecisionAndLineEndings() throws {
-        let toolID = UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!
-        let materialID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
-        var tool = ToolSnapshot(id: toolID, kind: .endMill, name: "Excel end mill")
-        tool.diameterInches = 0.0123456789
-        tool.fluteCount = 4
-        tool.materials = [MaterialSnapshot(
-            id: materialID,
-            name: "6061",
-            surfaceFeetPerMinute: 800,
-            chipInches: 0.0123456789,
-            notes: "ran fine",
-            sortIndex: 0
-        )]
-        let original = LibrarySnapshot(defaultUnit: .metric, tools: [tool])
-        var csv = BackupCodec.encodeCSV(original)
-        XCTAssertTrue(csv.contains("default_unit"))
-        XCTAssertTrue(csv.contains("metric"))
-        csv = "\u{feff}" + csv.replacingOccurrences(of: "\n", with: "\r\n")
-        let decoded = try BackupCodec.decode(data: Data(csv.utf8))
-        XCTAssertEqual(decoded.defaultUnit, .metric)
-        XCTAssertEqual(decoded.tools[0].diameterInches, 0.0123456789)
-        XCTAssertEqual(decoded.tools[0].materials[0].chipInches, 0.0123456789)
-        XCTAssertEqual(decoded.tools[0].materials[0].notes, "ran fine")
-        XCTAssertEqual(decoded.tools[0].name, "Excel end mill")
     }
 
     func testMergeAndReplace() {
@@ -680,16 +622,13 @@ final class CoreTests: XCTestCase {
         XCTAssertNil(ToolSpeedDefaultsMath.source(id: "", name: "Unobtainium", in: book))
     }
 
-    func testToolMaterialAndSourceRoundTripInJSONAndCSV() throws {
+    func testToolMaterialAndSourceRoundTripInJSON() throws {
         var tool = ToolSnapshot(id: UUID(), kind: .endMill, name: "Half", diameterInches: 0.5, fluteCount: 3, toolMaterial: .hss)
         tool.materials = [MaterialSnapshot(id: UUID(), name: "Aluminum 6061-T6", surfaceFeetPerMinute: 400, chipInches: 0.004, sourceID: "al-6061")]
         let library = LibrarySnapshot(defaultUnit: .inch, customMaterials: [], tools: [tool])
         let json = try JSONDecoder().decode(LibrarySnapshot.self, from: JSONEncoder().encode(library))
         XCTAssertEqual(json.tools.first?.toolMaterial, .hss)
         XCTAssertEqual(json.tools.first?.materials.first?.sourceID, "al-6061")
-        let csv = try BackupCodec.decodeCSV(BackupCodec.encodeCSV(library))
-        XCTAssertEqual(csv.tools.first?.toolMaterial, .hss)
-        XCTAssertEqual(csv.tools.first?.materials.first?.sourceID, "al-6061")
         // Older backups have neither: carbide and no source.
         let old = try JSONDecoder().decode(ToolSnapshot.self, from: Data(#"{"id":"0B6F3C2E-6D0A-4C47-9E4B-1F2A3B4C5D6E","kind":"drill","materials":[{"id":"7A1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D","name":"4140"}]}"#.utf8))
         XCTAssertEqual(old.toolMaterial, .carbide)
@@ -833,7 +772,7 @@ final class CoreTests: XCTestCase {
         }
     }
 
-    func testMaterialThreadPercentAndCutsRoundTripInJSONAndCSV() throws {
+    func testMaterialThreadPercentAndCutsRoundTripInJSON() throws {
         let material = MaterialSnapshot(id: UUID(), name: "304", surfaceFeetPerMinute: 20, threadPercent: 71.4)
         let plain = MaterialSnapshot(id: UUID(), name: "6061", surfaceFeetPerMinute: 50)
         var tool = ToolSnapshot(id: UUID(), kind: .tap, name: "10-32")
@@ -851,13 +790,6 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(json.tools[0].threadPercent(for: json.tools[0].materials[1]), 75)
         let ownDrills = TapChart.tapDrills(majorInches: 0.19, pitchInches: 1.0 / 32, percent: json.tools[0].threadPercent(for: json.tools[0].materials[0]))
         XCTAssertEqual(ownDrills?.inch.drill.name, "#20")
-
-        let csv = try BackupCodec.decodeCSV(BackupCodec.encodeCSV(library))
-        let byName = Dictionary(uniqueKeysWithValues: (csv.tools.first?.materials ?? []).map { ($0.name, $0) })
-        XCTAssertEqual(byName["304"]?.threadPercent ?? 0, 71.4, accuracy: 1e-9)
-        XCTAssertNil(byName["6061"]?.threadPercent)
-        XCTAssertEqual(csv.tools[1].materials[0].depthOfCutInches, 0.75, accuracy: 1e-12)
-        XCTAssertEqual(csv.tools[1].materials[0].peckInches, 0.1, accuracy: 1e-12)
 
         // A backup written before 1.3 has no drill keys and still reads.
         let old = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"6061","group":"","surfaceFeetPerMinute":50,"chipInches":0,"notes":"","sortIndex":0}"#
