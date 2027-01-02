@@ -46,12 +46,4 @@ final class ExportTests: XCTestCase {
         XCTAssertEqual(decoded.tools, original.tools)
         XCTAssertEqual(decoded.machines, original.machines)
     }
-
-    func testCSVLeavesZerosBlankAndReadsBack() throws {
-        let original = library()
-        let csv = BackupCodec.encodeCSV(original)
-        XCTAssertFalse(csv.contains(",false,"), "favorite=false should be blank")
-        let decoded = try BackupCodec.decodeCSV(csv)
-        XCTAssertEqual(decoded.tools, original.tools)
-    }
 }

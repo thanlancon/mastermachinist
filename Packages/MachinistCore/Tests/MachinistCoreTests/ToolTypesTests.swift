@@ -37,14 +37,6 @@ final class ToolTypesTests: XCTestCase {
         let back = try BackupCodec.decode(data: json)
         XCTAssertEqual(back.tools.first?.type, .odTurn)
         XCTAssertEqual(back.tools.first?.specs, tool.specs)
-
-        let csv = BackupCodec.encodeCSV(library)
-        let fromCSV = try BackupCodec.decodeCSV(csv)
-        let read = try XCTUnwrap(fromCSV.tools.first)
-        XCTAssertEqual(read.type, .odTurn)
-        XCTAssertEqual(read.specs.number(.cornerRadius), 1.0 / 32, accuracy: 1e-12)
-        XCTAssertEqual(read.specs.text(.insertShape), "C 80°")
-        XCTAssertEqual(read.specs.text(.holder), "MCLNR, 16-4D", "; and = are replaced so the CSV reads back")
     }
 
     func testOldThreadMillingTapReadsAsThreadMill() throws {

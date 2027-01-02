@@ -45,17 +45,6 @@ final class NXShortcutTests: XCTestCase {
         XCTAssertThrowsError(try NXShortcutList.parse(""))
     }
 
-    func testCSVRoundTrip() throws {
-        let list = [
-            NXShortcut(group: "Edit", keys: "Ctrl+J", command: "Object Display", notes: "Color, layer, and \"translucency\""),
-            NXShortcut(group: "", keys: "Ctrl+Shift+E", command: "Export Parasolid"),
-        ]
-        let back = try NXShortcutList.parse(NXShortcutList.csv(list))
-        XCTAssertEqual(back.map(\.notes), list.map(\.notes))
-        XCTAssertEqual(back.map(\.keys), list.map(\.keys))
-        XCTAssertEqual(back.map(\.group), list.map(\.group))
-    }
-
     func testKeyParts() {
         XCTAssertEqual(NXShortcutList.keyParts("Ctrl+Shift+A"), ["Ctrl", "Shift", "A"])
         XCTAssertEqual(NXShortcutList.keyParts(" Ctrl + B "), ["Ctrl", "B"])

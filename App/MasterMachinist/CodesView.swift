@@ -85,21 +85,6 @@ final class CodeLibrary: ObservableObject {
         self.problemsByMachine = problemsByMachine
     }
 
-    /// Checks the file, then uses it in place of this machine's file. Returns the number of rows.
-    @discardableResult
-    func importFile(_ data: Data, machine: CodeMachine, as kind: CodeKind) throws -> Int {
-        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
-            throw CodeImportError.unreadable
-        }
-        let rows = try CodeReference.entries(kind: kind, csv: text, machine: machine.id)
-        guard !rows.isEmpty else { throw CodeReferenceError.empty(kind) }
-        let url = importedURL(machine, kind)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(text.utf8).write(to: url, options: .atomic)
-        reload()
-        return rows.count
-    }
-
     /// The imported copy's text, or nil when the app's own file is in use.
     func importedText(machineID: String, kind: CodeKind) -> String? {
         guard let machine = machine(id: machineID) else { return nil }
@@ -146,12 +131,6 @@ final class CodeLibrary: ObservableObject {
             defaults.set(CodeFavorites.encode(Set(moved)), forKey: CodeFavorites.key)
         }
     }
-}
-
-enum CodeImportError: Error, CustomStringConvertible {
-    case unreadable
-
-    var description: String { "The file is not text. Save it from Excel as CSV UTF-8." }
 }
 
 /// Starred entries, kept on this phone.

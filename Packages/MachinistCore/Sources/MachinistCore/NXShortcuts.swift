@@ -84,19 +84,6 @@ public enum NXShortcutList {
         return list
     }
 
-    /// The list as CSV text with the same columns the app reads (Group, Keys, Command, Notes).
-    public static func csv(_ list: [NXShortcut]) -> String {
-        func field(_ text: String) -> String {
-            guard text.contains(where: { $0 == "," || $0 == "\"" || $0 == "\n" || $0 == "\r" }) else { return text }
-            return "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\""
-        }
-        var lines = ["Group,Keys,Command,Notes"]
-        for s in list {
-            lines.append([s.group, s.keys, s.command, s.notes].map(field).joined(separator: ","))
-        }
-        return lines.joined(separator: "\n") + "\n"
-    }
-
     public static func keyParts(_ keys: String) -> [String] {
         let trimmed = keys.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
