@@ -41,6 +41,8 @@ public struct ReadResult: Sendable {
     public var problem: String?
     public var incoming = LibrarySnapshot()
     public var warnings: [String] = []
+
+    public init() {}
 }
 
 /// The number columns of a material and a machine, by the names the import screens show.
